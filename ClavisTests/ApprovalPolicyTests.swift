@@ -62,6 +62,7 @@ final class ApprovalPolicyTests: XCTestCase {
         incoming.accessPolicy = .allowSilent
         let sanitized = KeyStore.sanitizedForUpdate(incoming, existing: existing)
         XCTAssertEqual(sanitized.accessPolicy, .ask)
+        XCTAssertFalse(sanitized.isPolicyEditable)
         XCTAssertTrue(sanitized.isListedInAgent)
     }
 

@@ -43,7 +43,8 @@ actor KeyStore {
         name: String,
         comment: String,
         protection: KeyProtection,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
         let x963 = try KeychainService.createSecureEnclaveKey(id: id, protection: protection)
@@ -55,7 +56,8 @@ actor KeyStore {
             kind: .secureEnclaveP256,
             publicKeyBlob: blob,
             protection: protection,
-            accessPolicy: accessPolicy
+            accessPolicy: accessPolicy,
+            policyEditable: policyEditable
         )
         records.append(record)
         save()
@@ -67,7 +69,8 @@ actor KeyStore {
         name: String,
         comment: String,
         protection: KeyProtection,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
         let privateKey = Curve25519.Signing.PrivateKey()
@@ -81,7 +84,8 @@ actor KeyStore {
             kind: .softwareEd25519,
             publicKeyBlob: blob,
             protection: protection,
-            accessPolicy: accessPolicy
+            accessPolicy: accessPolicy,
+            policyEditable: policyEditable
         )
         records.append(record)
         save()
@@ -93,7 +97,8 @@ actor KeyStore {
         name: String,
         comment: String,
         protection: KeyProtection,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
         let privateKey = P256.Signing.PrivateKey()
@@ -107,7 +112,8 @@ actor KeyStore {
             kind: .softwareP256,
             publicKeyBlob: blob,
             protection: protection,
-            accessPolicy: accessPolicy
+            accessPolicy: accessPolicy,
+            policyEditable: policyEditable
         )
         records.append(record)
         save()
@@ -119,7 +125,8 @@ actor KeyStore {
         _ imported: ImportedPrivateKey,
         name: String?,
         protection: KeyProtection,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) throws -> KeyRecord {
         if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
             throw KeychainError.invalidImportedKey("这个密钥已经存在。")
@@ -133,7 +140,8 @@ actor KeyStore {
             kind: imported.kind,
             publicKeyBlob: imported.publicKeyBlob,
             protection: protection,
-            accessPolicy: accessPolicy
+            accessPolicy: accessPolicy,
+            policyEditable: policyEditable
         )
         records.append(record)
         save()
@@ -146,7 +154,8 @@ actor KeyStore {
         comment: String,
         slot: String,
         publicKeyBlob: Data,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) throws -> KeyRecord {
         guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
             throw KeychainError.invalidImportedKey("YubiKey PIV 公钥不是 P-256。")
@@ -161,6 +170,7 @@ actor KeyStore {
             publicKeyBlob: publicKeyBlob,
             protection: .userPresence,
             accessPolicy: accessPolicy,
+            policyEditable: policyEditable,
             pivSlot: slot
         )
         records.append(record)
@@ -173,6 +183,7 @@ actor KeyStore {
     nonisolated static func sanitizedForUpdate(_ record: KeyRecord, existing: KeyRecord) -> KeyRecord {
         var sanitized = record
         sanitized.accessPolicy = existing.accessPolicy
+        sanitized.policyEditable = existing.policyEditable
         return sanitized
     }
 
@@ -182,10 +193,13 @@ actor KeyStore {
         save()
     }
 
-    func updatePolicy(id: UUID, policy: KeyAccessPolicy) {
-        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+    @discardableResult
+    func updatePolicy(id: UUID, policy: KeyAccessPolicy) -> Bool {
+        guard let index = records.firstIndex(where: { $0.id == id }),
+              records[index].isPolicyEditable else { return false }
         records[index].accessPolicy = policy
         save()
+        return true
     }
 
     func markUsed(id: UUID) {
@@ -290,6 +304,7 @@ actor KeyStore {
             createdAt: key.createdAt,
             protection: key.protection,
             accessPolicy: key.accessPolicy,
+            policyEditable: key.policyEditable,
             isListedInAgent: key.isListedInAgent,
             pivSlot: key.pivSlot,
             needsReenrollment: needsReenrollment

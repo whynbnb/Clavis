@@ -206,13 +206,15 @@ final class AppModel {
         name: String,
         comment: String,
         protection: KeyProtection,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) async throws {
         let record = try await keyStore.addSecureEnclaveKey(
             name: name,
             comment: comment,
             protection: protection,
-            accessPolicy: accessPolicy
+            accessPolicy: accessPolicy,
+            policyEditable: policyEditable
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
@@ -223,7 +225,8 @@ final class AppModel {
         name: String,
         comment: String,
         protection: KeyProtection,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) async throws {
         let record: KeyRecord
         switch kind {
@@ -232,14 +235,16 @@ final class AppModel {
                 name: name,
                 comment: comment,
                 protection: protection,
-                accessPolicy: accessPolicy
+                accessPolicy: accessPolicy,
+                policyEditable: policyEditable
             )
         case .softwareP256:
             record = try await keyStore.addSoftwareP256Key(
                 name: name,
                 comment: comment,
                 protection: protection,
-                accessPolicy: accessPolicy
+                accessPolicy: accessPolicy,
+                policyEditable: policyEditable
             )
         default:
             throw KeychainError.invalidImportedKey("不支持的软件密钥类型。")
@@ -252,14 +257,16 @@ final class AppModel {
         pem: String,
         name: String?,
         protection: KeyProtection,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) async throws {
         let imported = try OpenSSHKeyParser.parse(pem: pem)
         let record = try await keyStore.addImportedKey(
             imported,
             name: name,
             protection: protection,
-            accessPolicy: accessPolicy
+            accessPolicy: accessPolicy,
+            policyEditable: policyEditable
         )
         await audit.append(AuditEvent(kind: .keyImported, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
@@ -269,14 +276,16 @@ final class AppModel {
         _ info: PIVSlotInfo,
         name: String,
         comment: String,
-        accessPolicy: KeyAccessPolicy = .ask
+        accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool = false
     ) async throws {
         let record = try await keyStore.addPIVKey(
             name: name,
             comment: comment,
             slot: info.slot,
             publicKeyBlob: info.publicKeyBlob,
-            accessPolicy: accessPolicy
+            accessPolicy: accessPolicy,
+            policyEditable: policyEditable
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
@@ -292,8 +301,10 @@ final class AppModel {
     }
 
     func updateKeyPolicy(_ record: KeyRecord, policy: KeyAccessPolicy) async {
-        guard record.kind != .yubikeyPIV, record.accessPolicy != policy else { return }
-        await keyStore.updatePolicy(id: record.id, policy: policy)
+        guard record.kind != .yubikeyPIV,
+              record.isPolicyEditable,
+              record.accessPolicy != policy else { return }
+        guard await keyStore.updatePolicy(id: record.id, policy: policy) else { return }
         await audit.append(
             AuditEvent(
                 kind: .keyPolicyChanged,

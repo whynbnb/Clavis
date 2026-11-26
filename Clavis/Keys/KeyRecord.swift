@@ -98,6 +98,9 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     var createdAt: Date
     var protection: KeyProtection
     var accessPolicy: KeyAccessPolicy
+    /// Whether the access policy may be changed after creation. Old records
+    /// and backups omit this field, which means read-only.
+    var policyEditable: Bool?
     var isListedInAgent: Bool
     var pivSlot: String?
     /// Imported metadata without private material (for example a Secure
@@ -114,6 +117,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         createdAt: Date = Date(),
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        policyEditable: Bool? = false,
         isListedInAgent: Bool = true,
         pivSlot: String? = nil,
         needsReenrollment: Bool = false,
@@ -127,12 +131,14 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         self.createdAt = createdAt
         self.protection = protection
         self.accessPolicy = accessPolicy
+        self.policyEditable = policyEditable
         self.isListedInAgent = isListedInAgent
         self.pivSlot = pivSlot
         self.needsReenrollment = needsReenrollment
         self.lastUsedAt = lastUsedAt
     }
 
+    var isPolicyEditable: Bool { policyEditable ?? false }
     var fingerprint: String { SSHKeyFormat.fingerprint(publicKeyBlob) }
     var algorithm: SSHKeyAlgorithm { kind.algorithm }
     var isUsable: Bool { !needsReenrollment }

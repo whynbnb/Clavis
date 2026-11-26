@@ -181,7 +181,7 @@ struct KeyDetailView: View {
 
                 Divider()
 
-                if isEditingPolicy {
+                if isEditingPolicy, record.isPolicyEditable {
                     Picker("默认策略", selection: $draftPolicy) {
                         ForEach(KeyAccessPolicy.allCases, id: \.self) { policy in
                             Text(policy.displayName).tag(policy)
@@ -230,7 +230,7 @@ struct KeyDetailView: View {
                             .foregroundStyle(.secondary)
                         Spacer()
                         Text(record.accessPolicy.displayName)
-                        if record.kind != .yubikeyPIV {
+                        if record.isPolicyEditable, record.kind != .yubikeyPIV {
                             Button("修改") {
                                 draftPolicy = record.accessPolicy
                                 policyRiskAccepted = false
@@ -253,11 +253,19 @@ struct KeyDetailView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Text(record.kind == .yubikeyPIV
-                         ? "YubiKey 固定为每次询问。"
-                         : "默认只读；需要时点击「修改」。修改会记录到活动日志。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if record.kind == .yubikeyPIV {
+                        Text("YubiKey 固定为每次询问。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if record.isPolicyEditable {
+                        Text("此密钥允许修改策略；点击「修改」调整，改动会记录到活动日志。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("此密钥的策略在创建时设为只读，之后不能修改。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Divider()

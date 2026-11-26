@@ -30,6 +30,7 @@ struct AddKeySheet: View {
     @State private var comment = ""
     @State private var protection: KeyProtection = .userPresence
     @State private var accessPolicy: KeyAccessPolicy = .ask
+    @State private var policyEditable = false
     @State private var silentRiskAccepted = false
     @State private var importText = ""
     @State private var importFileName = ""
@@ -96,6 +97,13 @@ struct AddKeySheet: View {
                             .font(.caption)
                             .foregroundStyle(accessPolicy.isHighRisk ? .red : .secondary)
 
+                        Toggle("允许之后修改策略", isOn: $policyEditable)
+                        Text(policyEditable
+                             ? "之后可在密钥详情中点击「修改」调整；改动会写入活动日志。"
+                             : "策略在创建后锁定为只读。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
                         if accessPolicy == .allowSession, model.settings.sessionGrantDuration <= 0 {
                             Label("「会话复用」在设置中已关闭，选择该策略仍会每次询问。", systemImage: "exclamationmark.triangle.fill")
                                 .font(.caption)
@@ -115,9 +123,6 @@ struct AddKeySheet: View {
                                 .font(.caption)
                         }
 
-                        Text("默认只读；之后可在密钥详情中点击「修改」调整。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -322,7 +327,8 @@ struct AddKeySheet: View {
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,
-                    accessPolicy: accessPolicy
+                    accessPolicy: accessPolicy,
+                    policyEditable: policyEditable
                 )
             case .ed25519:
                 try await model.addSoftwareKey(
@@ -330,14 +336,16 @@ struct AddKeySheet: View {
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,
-                    accessPolicy: accessPolicy
+                    accessPolicy: accessPolicy,
+                    policyEditable: policyEditable
                 )
             case .importKey:
                 try await model.importKey(
                     pem: importText,
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,
-                    accessPolicy: accessPolicy
+                    accessPolicy: accessPolicy,
+                    policyEditable: policyEditable
                 )
             case .yubiKey:
                 return
