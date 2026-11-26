@@ -50,7 +50,7 @@ final class ApprovalPolicyTests: XCTestCase {
         )
     }
 
-    func testKeyStoreUpdateCannotChangeAccessPolicy() {
+    func testGeneralKeyUpdatePreservesAccessPolicy() {
         let existing = KeyRecord(
             name: "Test",
             kind: .softwareEd25519,

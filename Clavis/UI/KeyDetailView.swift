@@ -7,6 +7,9 @@ struct KeyDetailView: View {
     @State private var draftName: String
     @State private var draftComment: String
     @State private var confirmDelete = false
+    @State private var isEditingPolicy = false
+    @State private var draftPolicy: KeyAccessPolicy = .ask
+    @State private var policyRiskAccepted = false
 
     init(record: KeyRecord) {
         self.record = record
@@ -48,6 +51,10 @@ struct KeyDetailView: View {
             Text(record.kind.isHardwareBound
                  ? "YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。"
                  : "密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。")
+        }
+        .onChange(of: record.accessPolicy) { _, _ in
+            isEditingPolicy = false
+            policyRiskAccepted = false
         }
     }
 
@@ -174,23 +181,84 @@ struct KeyDetailView: View {
 
                 Divider()
 
-                LabeledContent("默认策略", value: record.accessPolicy.displayName)
-                Text(record.accessPolicy.detail)
-                    .font(.caption)
-                    .foregroundStyle(record.accessPolicy.isHighRisk ? .red : .secondary)
-                if record.accessPolicy.isHighRisk {
-                    Label("任何能连接 agent socket 的本地进程都可以触发这个密钥的签名；若要求认证，仍需通过 Touch ID / 密码。", systemImage: "exclamationmark.shield.fill")
+                if isEditingPolicy {
+                    Picker("默认策略", selection: $draftPolicy) {
+                        ForEach(KeyAccessPolicy.allCases, id: \.self) { policy in
+                            Text(policy.displayName).tag(policy)
+                        }
+                    }
+                    Text(draftPolicy.detail)
                         .font(.caption)
-                        .foregroundStyle(.red)
-                }
-                if record.kind == .yubikeyPIV {
-                    Text("YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过 PIN。")
+                        .foregroundStyle(draftPolicy.isHighRisk ? .red : .secondary)
+                    if draftPolicy.isHighRisk {
+                        Label("任何能连接 agent socket 的本地进程都可以触发这个密钥的签名；若要求认证，仍需通过 Touch ID / 密码。", systemImage: "exclamationmark.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                        if record.protection == .none {
+                            Text("当前认证方式为「不要求认证」：保存后签名将完全不经过确认。")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                        Toggle("我了解风险，仍要保存「不询问」", isOn: $policyRiskAccepted)
+                            .font(.caption)
+                    }
+                    if draftPolicy == .allowSession, model.settings.sessionGrantDuration <= 0 {
+                        Text("「会话复用」在设置中已关闭，这个策略会退化为每次询问。")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    HStack {
+                        Button("取消") {
+                            isEditingPolicy = false
+                            policyRiskAccepted = false
+                        }
+                        Spacer()
+                        Button("保存") {
+                            let newPolicy = draftPolicy
+                            Task {
+                                await model.updateKeyPolicy(record, policy: newPolicy)
+                                isEditingPolicy = false
+                                policyRiskAccepted = false
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(draftPolicy.isHighRisk && !policyRiskAccepted)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        Text("默认策略")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.accessPolicy.displayName)
+                        if record.kind != .yubikeyPIV {
+                            Button("修改") {
+                                draftPolicy = record.accessPolicy
+                                policyRiskAccepted = false
+                                isEditingPolicy = true
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+                    Text(record.accessPolicy.detail)
+                        .font(.caption)
+                        .foregroundStyle(record.accessPolicy.isHighRisk ? .red : .secondary)
+                    if record.accessPolicy.isHighRisk {
+                        Label("任何能连接 agent socket 的本地进程都可以触发这个密钥的签名；若要求认证，仍需通过 Touch ID / 密码。", systemImage: "exclamationmark.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    if record.kind == .yubikeyPIV {
+                        Text("YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过 PIN。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(record.kind == .yubikeyPIV
+                         ? "YubiKey 固定为每次询问。"
+                         : "默认只读；需要时点击「修改」。修改会记录到活动日志。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text("默认策略仅在创建时设置，之后不能修改。如需调整，请删除并重新添加密钥。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
 
                 Divider()
 

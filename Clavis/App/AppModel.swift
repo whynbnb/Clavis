@@ -291,6 +291,20 @@ final class AppModel {
         await refresh()
     }
 
+    func updateKeyPolicy(_ record: KeyRecord, policy: KeyAccessPolicy) async {
+        guard record.kind != .yubikeyPIV, record.accessPolicy != policy else { return }
+        await keyStore.updatePolicy(id: record.id, policy: policy)
+        await audit.append(
+            AuditEvent(
+                kind: .keyPolicyChanged,
+                keyName: record.name,
+                keyFingerprint: record.fingerprint,
+                detail: "\(record.accessPolicy.displayName) → \(policy.displayName)"
+            )
+        )
+        await refresh()
+    }
+
     func deleteKey(_ record: KeyRecord) async {
         do {
             try await keyStore.delete(id: record.id)

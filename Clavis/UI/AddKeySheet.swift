@@ -115,7 +115,7 @@ struct AddKeySheet: View {
                                 .font(.caption)
                         }
 
-                        Text("访问策略只在创建时设置，之后不能修改。")
+                        Text("默认只读；之后可在密钥详情中点击「修改」调整。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

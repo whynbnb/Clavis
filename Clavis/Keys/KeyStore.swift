@@ -9,9 +9,11 @@ struct KeyFile: Codable {
 
 actor KeyStore {
     private var records: [KeyRecord]
+    private let storageURL: URL
 
-    init() {
-        records = Self.loadRecords()
+    init(storageURL: URL = AppPaths.keysFile) {
+        self.storageURL = storageURL
+        records = Self.loadRecords(from: storageURL)
     }
 
     // MARK: - Queries
@@ -166,9 +168,8 @@ actor KeyStore {
         return record
     }
 
-    /// Access policy is chosen when the key is created and is intentionally
-    /// immutable afterwards. Preserve the stored value even if a caller hands
-    /// us a modified record.
+    /// General metadata updates must not change the access policy. Use
+    /// `updatePolicy` for an explicit, user-initiated policy change.
     nonisolated static func sanitizedForUpdate(_ record: KeyRecord, existing: KeyRecord) -> KeyRecord {
         var sanitized = record
         sanitized.accessPolicy = existing.accessPolicy
@@ -178,6 +179,12 @@ actor KeyStore {
     func update(_ record: KeyRecord) {
         guard let index = records.firstIndex(where: { $0.id == record.id }) else { return }
         records[index] = Self.sanitizedForUpdate(record, existing: records[index])
+        save()
+    }
+
+    func updatePolicy(id: UUID, policy: KeyAccessPolicy) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].accessPolicy = policy
         save()
     }
 
@@ -305,8 +312,8 @@ actor KeyStore {
 
     // MARK: - Persistence
 
-    private static func loadRecords() -> [KeyRecord] {
-        guard let data = try? Data(contentsOf: AppPaths.keysFile) else { return [] }
+    private static func loadRecords(from url: URL) -> [KeyRecord] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
         guard let file = try? JSONDecoder.clavis.decode(KeyFile.self, from: data) else {
             ClavisLog.keys.error("keys.json could not be decoded")
             return []
@@ -318,8 +325,8 @@ actor KeyStore {
         let file = KeyFile(version: 1, keys: records)
         do {
             let data = try JSONEncoder.clavis.encode(file)
-            try data.write(to: AppPaths.keysFile, options: [.atomic])
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: AppPaths.keysFile.path)
+            try data.write(to: storageURL, options: [.atomic])
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: storageURL.path)
         } catch {
             ClavisLog.keys.error("Failed to save keys metadata: \(error.localizedDescription, privacy: .public)")
         }
