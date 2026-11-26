@@ -67,20 +67,45 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
   -configuration Debug -destination 'platform=macOS' test
 ```
 
-### 签名
+### 签名与加固
 
-`project.yml` 当前使用本机已有的 **Apple Development** 证书和 Team `N92PMG7782`，采用 Manual signing：
+仓库默认使用 **ad-hoc 签名**，不包含任何开发者证书、Team ID 或个人信息：
 
 ```yaml
 CODE_SIGN_STYLE: Manual
-CODE_SIGN_IDENTITY: "Apple Development"
-DEVELOPMENT_TEAM: "N92PMG7782"
+CODE_SIGN_IDENTITY: "-"
+DEVELOPMENT_TEAM: ""
 ```
 
-换一台机器时，把 `DEVELOPMENT_TEAM` / `CODE_SIGN_IDENTITY` 改成你自己的证书，或者改回 `CODE_SIGN_IDENTITY: "-"` 做 ad-hoc 构建。
+ad-hoc 构建足以在本机运行，App Sandbox、smartcard、用户选择文件权限仍然生效。Release 构建通常已经带 Hardened Runtime；但启用了 debug dylib 的 Debug 构建会被 Xcode 关闭 runtime（提示 “Disabling hardened runtime with ad-hoc codesigning”）。脚本统一完成加固、显式 entitlements、校验和去隔离：
+
+```bash
+./scripts/self-sign.sh                        # Release 构建 + 自签 + Hardened Runtime
+./scripts/self-sign.sh --debug                # Debug 构建（关闭 debug dylib）+ Hardened Runtime
+./scripts/self-sign.sh /path/to/Clavis.app    # 给已有 app 重新签名
+```
+
+脚本会：
+
+- 用 `codesign --sign - --options runtime --timestamp=none` 重新签名；
+- 显式应用 `Clavis/Resources/Clavis.entitlements`；
+- 确保签名中没有 `get-task-allow`；
+- 校验签名和 `runtime` 标志；
+- 清除 `com.apple.quarantine`，方便拷贝到另一台 Mac。
+
+产物默认在 `build/Build/Products/Release/Clavis.app`。
+
+注意：
+
+- Hardened Runtime 下不能使用 Xcode 的 debug dylib（ad-hoc 没有 Team ID，库验证会拒绝它）。脚本对 `--debug` 会自动传 `ENABLE_DEBUG_DYLIB=NO`；直接给已有 Debug app 签名时会报错并提示重新构建。
+- ad-hoc 的 designated requirement 是二进制 cdhash；每次重建后第一次读取密钥可能要求输入登录钥匙串密码。密钥不会丢，点「始终允许」即可。
+- 仍然无法使用 Secure Enclave：需要带 `com.apple.application-identifier` 的 provisioning profile。
+- 想改用开发者签名：在 `project.yml` 或命令行覆盖 `CODE_SIGN_IDENTITY` / `DEVELOPMENT_TEAM`，不要把证书信息提交回仓库。
+
+Keychain 行为：
 
 - 有 provisioning profile（`com.apple.application-identifier`）时：使用 Data Protection Keychain，`kSecAttrAccessControl` / Touch ID ACL 生效，**Secure Enclave 密钥可用**。
-- 只有证书、没有 profile 时（包括当前这种 Manual signing 开发构建）：Clavis 自动回退到文件型 Keychain。文件型 Keychain 拒绝 `kSecAttrAccessControl`（`errSecMissingEntitlement -34018`），因此软件密钥改用 `WhenUnlockedThisDeviceOnly` 存储，并在每次使用前由应用内 LocalAuthentication 认证。**Secure Enclave 密钥无法持久化，添加界面会直接禁用并说明原因。**
+- ad-hoc 或没有 profile 的签名：Clavis 自动回退到文件型 Keychain。文件型 Keychain 拒绝 `kSecAttrAccessControl`（`errSecMissingEntitlement -34018`），因此软件密钥改用 `WhenUnlockedThisDeviceOnly` 存储，并在每次使用前由应用内 LocalAuthentication 认证。**Secure Enclave 密钥无法持久化，添加界面会直接禁用并说明原因。**
 - 正式分发：建议使用 Developer ID + notarization，并配置 provisioning profile，让 Data Protection Keychain 与 Secure Enclave 生效。
 
 当前 entitlements：
@@ -96,7 +121,7 @@ com.apple.security.smartcard
 ## 第一次使用
 
 1. 启动 Clavis。
-2. 在「密钥」中点击 `+`，添加 Secure Enclave、Ed25519 或导入 OpenSSH 私钥。
+2. 在「密钥」中点击 `+`，添加 Ed25519 或导入 OpenSSH 私钥。Secure Enclave 需要 provisioning profile；默认 ad-hoc 构建会禁用该选项。
 3. 把公钥复制到服务器：
 
    ```bash
@@ -232,6 +257,7 @@ Clavis/
   UI/           SwiftUI 视图
   Resources/    Info.plist、entitlements、Assets
 ClavisTests/    单元测试
+scripts/        自签名 + Hardened Runtime 脚本
 project.yml     XcodeGen 配置
 ```
 
@@ -305,7 +331,7 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 
 **重新构建后要求重新授权 Keychain**
 
-使用 ad-hoc 签名时，每次构建的代码签名要求都会变化。改用稳定的 Apple Development 证书，或接受开发期的重复授权。
+ad-hoc 签名的 designated requirement 是二进制 cdhash，每次重建都会变化。首次读取密钥时输入登录钥匙串密码并点「始终允许」即可；密钥和备份不受影响。需要减少提示时，使用稳定的开发者证书或 provisioning profile。
 
 **登录时启动失败**
 
@@ -320,6 +346,6 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 - 通知 action 无法输入 PIN，PIV 请求会回到面板。
 - 无 provisioning profile 的构建无法创建 Secure Enclave 密钥（Data Protection Keychain 不可用）；软件 Ed25519 / P-256 仍可正常使用。
 - 无 profile 时软件密钥没有 Keychain ACL，认证由应用内 LocalAuthentication 完成；这是开发回退模式，正式分发应使用 profile。
-- 当前 `project.yml` 的 Team 是开发机配置，分发前必须替换。
+- 默认是 ad-hoc 签名且不包含开发者信息；需要 Secure Enclave / Data Protection Keychain 时，自行配置 provisioning profile。
 - AppIcon 资源目录目前是占位，未包含最终图标。
 - 未做 notarization；正式发布前需要 Developer ID 流程。

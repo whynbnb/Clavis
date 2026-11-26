@@ -9,13 +9,21 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "15.0"
+    # The repository is self-signed (ad-hoc) by default and contains no
+    # personal certificate or Team ID. Use scripts/self-sign.sh to add
+    # Hardened Runtime, or override these settings with your own identity.
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "Apple Development"
-    DEVELOPMENT_TEAM: "N92PMG7782"
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
     PROVISIONING_PROFILE_SPECIFIER: ""
     ENABLE_HARDENED_RUNTIME: YES
+    # No get-task-allow in Release; Debug keeps it for lldb.
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
     SWIFT_STRICT_CONCURRENCY: complete
     CLANG_ENABLE_MODULES: YES
+  configs:
+    Debug:
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: YES
 targets:
   Clavis:
     type: application
@@ -56,7 +64,6 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_APP_SANDBOX: YES
         ENABLE_USER_SELECTED_FILES: readwrite
-        CODE_SIGN_INJECT_BASE_ENTITLEMENTS: YES
         OTHER_CODE_SIGN_FLAGS: ""
   ClavisTests:
     type: bundle.unit-test
@@ -69,9 +76,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.ClavisTests
         GENERATE_INFOPLIST_FILE: YES
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "Apple Development"
-        DEVELOPMENT_TEAM: "N92PMG7782"
 schemes:
   Clavis:
     build:
