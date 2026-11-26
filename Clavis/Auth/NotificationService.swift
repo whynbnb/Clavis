@@ -26,7 +26,7 @@ final class NotificationService {
         )
         let allowSession = UNNotificationAction(
             identifier: Self.allowSessionAction,
-            title: "允许 5 分钟",
+            title: "允许并复用",
             options: [.authenticationRequired, .foreground]
         )
         let deny = UNNotificationAction(

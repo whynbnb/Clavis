@@ -18,6 +18,9 @@ struct ApprovalView: View {
                     if let error = model.errorMessage {
                         errorBanner(error)
                     }
+                    if let hint = model.policyHint {
+                        policyHint(hint)
+                    }
                     warning
                 }
                 .padding(20)
@@ -115,6 +118,17 @@ struct ApprovalView: View {
         .background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
+    private func policyHint(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "info.circle")
+                .foregroundStyle(.secondary)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var warning: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.shield")
@@ -146,20 +160,27 @@ struct ApprovalView: View {
 
             Spacer()
 
-            if model.sessionGrantDuration > 0 {
-                Button("允许 5 分钟") {
+            if model.showsTimedButton {
+                Button("允许 \(model.durationLabel)") {
                     model.submit(remember: true)
                 }
                 .disabled(model.isAuthenticating)
             }
 
+            if model.showsOnceButton {
+                Button("仅允许一次") {
+                    model.submit(remember: false)
+                }
+                .disabled(model.isAuthenticating)
+            }
+
             Button {
-                model.submit(remember: false)
+                model.submit(remember: model.primaryRemembers)
             } label: {
                 if model.isAuthenticating {
                     ProgressView().controlSize(.small)
                 } else {
-                    Text("允许一次")
+                    Text(model.primaryTitle)
                 }
             }
             .buttonStyle(.borderedProminent)

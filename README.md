@@ -14,7 +14,7 @@ Clavis 是一个本地优先的 macOS SSH Agent，用 Swift 6 + SwiftUI 编写�
 | 多密钥、按密钥隔离 | 每个密钥独立的 Keychain item / Secure Enclave tag / PIV slot |
 | 本机认证 | LocalAuthentication：Touch ID 或登录密码，可按键配置 |
 | SSH Agent | 单进程内 Unix domain socket，支持 `identities` / `sign` / `lock` |
-| 确认方式 | 应用内确认面板 + 系统通知按钮（允许一次 / 允许 5 分钟 / 拒绝） |
+| 确认方式 | 应用内确认面板 + 系统通知按钮（允许一次 / 允许并复用 / 拒绝） |
 | 硬件密钥 | YubiKey PIV（P-256，9A / 9C / 9D / 9E），PIN 不落盘 |
 | 备份与迁移 | PBKDF2-HMAC-SHA256（600,000 次）+ AES-256-GCM 加密文件 |
 | 审计 | 本地 JSONL，记录签名、拒绝、超时、锁定、备份事件 |
@@ -157,7 +157,7 @@ com.apple.security.smartcard
 系统通知**可以**带操作按钮。Clavis 注册了 `UNNotificationCategory`：
 
 - `允许一次`
-- `允许 5 分钟`
+- `允许并复用`（具体是会话复用还是本次运行允许，由密钥策略决定）
 - `拒绝`
 - 关闭 / 划掉通知 → 拒绝（`.customDismissAction`）
 
@@ -184,6 +184,26 @@ com.apple.security.smartcard
 - 会话复用（0–300 秒，同一客户端 + 同一密钥）
 - 通知声音、前台通知、密码回退
 
+## Agent 访问策略
+
+每个密钥在**创建时**选择访问策略，之后不可修改（防止运行时被改成静默放行）。可选：
+
+| 策略 | 行为 |
+| --- | --- |
+| 每次询问 | 每次签名都显示确认面板。 |
+| 会话复用 | 首次询问；之后同一客户端在「会话复用」设定时长内自动允许。 |
+| 首次询问，本次运行允许 | 每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。 |
+| 不询问 | 不显示确认面板。若密钥要求认证，仍会触发 Touch ID / 登录密码；否则任何能连接 socket 的本地进程都可以直接签名。 |
+| 拒绝 | 不在 agent 中列出，并拒绝所有签名请求。 |
+
+说明：
+
+- 「不询问」风险最高；创建时需要在界面中显式确认。若同时选择「不要求认证」，签名将完全不经过任何确认。
+- YubiKey PIV 每次签名都需要 PIN，因此固定为「每次询问」；其他策略不会跳过 PIN。
+- 会话复用和本次运行允许都绑定**同一客户端 + 同一密钥**；不同的 SSH 程序（Terminal、VS Code、Fork 等）分别计算。
+- Agent 锁定、锁屏、睡眠、退出 Clavis 会清除所有复用授权。
+- 策略在密钥详情中只读显示；如需更改，只能删除并重新添加密钥。
+
 ## 安全模型
 
 ### 已保护
@@ -191,7 +211,7 @@ com.apple.security.smartcard
 - **静态密钥**：Secure Enclave 私钥不可导出；Keychain 私钥带访问控制（Data Protection Keychain 或文件型回退）；PIV 私钥留在卡内。
 - **内存**：软件密钥只在签名瞬间读取，缓冲区用 `memset_s` 清零；备份明文导出后立即擦除。
 - **隔离**：App Sandbox、无网络 entitlement、socket `0600`、每个密钥独立策略。
-- **认证**：`LAContext` 按密钥策略执行；`.biometryCurrentSet` 只接受当前录入的指纹。即使文件型 Keychain 回退不接受 access control，应用内的 LocalAuthentication 仍会执行。
+- **认证**：`LAContext` 按密钥的认证方式执行；`.biometryCurrentSet` 只接受当前录入的指纹。即使文件型 Keychain 回退不接受 access control，应用内的 LocalAuthentication 仍会执行。
 - **客户端识别**：通过 `LOCAL_PEERPID` 获取 PID，再用 `SecCodeCopyGuestWithAttributes` / 代码签名信息展示客户端名称、签名标识和 PID，并写入审计日志。
 - **审计**：签名、拒绝、超时、锁定、密钥增删、备份导入导出。
 - **锁定**：手动 / 锁屏 / 睡眠立即取消所有待确认请求、清除会话授权和 LAContext 复用。
@@ -221,7 +241,7 @@ Clavis 的硬件支持走 **YubiKey PIV**（CryptoTokenKit + PIV APDU），不�
 ```json
 {
   "format": "clavis-backup",
-  "version": 1,
+  "version": 2,
   "kdf": { "name": "PBKDF2-HMAC-SHA256", "iterations": 600000, "salt": "..." },
   "cipher": "AES-256-GCM",
   "payload": "..."
@@ -235,6 +255,7 @@ Clavis 的硬件支持走 **YubiKey PIV**（CryptoTokenKit + PIV APDU），不�
 - YubiKey 只备份公钥、slot 和注释；同一张卡插到新 Mac 即可继续用。
 - 导入时按公钥去重；损坏、版本过新、KDF 参数过弱都会拒绝。
 - 备份不会上传到任何服务器。
+- 含新增访问策略的备份使用 envelope/payload version 2；旧版 Clavis 会提示升级，而不是错误解析。
 
 迁移检查清单：
 
@@ -289,6 +310,7 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 | `CLAVIS_DEV_RESET=1` | 启动时删除已登记密钥的 Keychain item，并清空容器内 Clavis 数据（审计、socket） |
 | `CLAVIS_DEV_SEED=1` | 如果没有密钥，创建一个无认证的 Ed25519 测试密钥 |
 | `CLAVIS_DEV_SEED_PROTECTED=1` | 与 `CLAVIS_DEV_SEED` 配合，把测试密钥改为 Touch ID / 登录密码保护 |
+| `CLAVIS_DEV_SEED_POLICY` | 与 `CLAVIS_DEV_SEED` 配合，测试密钥策略：`ask` / `session` / `run` / `silent` / `deny` |
 | `CLAVIS_DEV_AUTOAPPROVE=1` | 跳过确认面板，直接批准签名；受保护密钥仍会触发本机认证（**仅用于自动化验证**） |
 
 示例：
@@ -321,7 +343,7 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 
 - 密钥策略是「不要求认证」。
 - 使用了「仅 Touch ID」但当前 Mac 没有可用指纹。
-- 会话复用仍在有效期内。
+- 「会话复用」或「首次询问，本次运行允许」的授权仍在有效期内。
 
 **YubiKey 找不到**
 

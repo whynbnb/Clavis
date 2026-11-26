@@ -26,6 +26,70 @@ final class ApprovalPanelModel: ObservableObject {
         request.createdAt.addingTimeInterval(timeout)
     }
 
+    var policy: KeyAccessPolicy { request.record.accessPolicy }
+
+    var durationLabel: String {
+        let seconds = Int(sessionGrantDuration)
+        if seconds >= 60, seconds % 60 == 0 {
+            return "\(seconds / 60) 分钟"
+        }
+        return "\(seconds) 秒"
+    }
+
+    /// What the prominent button does for the key's policy.
+    var primaryRemembers: Bool {
+        guard !request.requiresPIN else { return false }
+        switch policy {
+        case .allowSession: return sessionGrantDuration > 0
+        case .allowUntilQuit: return true
+        case .ask, .allowSilent, .deny: return false
+        }
+    }
+
+    var primaryTitle: String {
+        guard !request.requiresPIN else { return "允许一次" }
+        switch policy {
+        case .allowSession:
+            return sessionGrantDuration > 0 ? "允许并复用（\(durationLabel)）" : "允许一次"
+        case .allowUntilQuit:
+            return "允许（本次运行）"
+        default:
+            return "允许一次"
+        }
+    }
+
+    var showsOnceButton: Bool {
+        guard !request.requiresPIN else { return false }
+        switch policy {
+        case .allowSession: return sessionGrantDuration > 0
+        case .allowUntilQuit: return true
+        default: return false
+        }
+    }
+
+    var showsTimedButton: Bool {
+        guard !request.requiresPIN else { return false }
+        return policy == .ask && sessionGrantDuration > 0
+    }
+
+    var policyHint: String? {
+        if request.requiresPIN {
+            return "YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过此步骤。"
+        }
+        switch policy {
+        case .allowSession:
+            return sessionGrantDuration > 0
+                ? "本次允许后，同一客户端在 \(durationLabel)内不再询问。"
+                : "「会话复用」当前在设置中关闭；本次只会允许这一次。"
+        case .allowUntilQuit:
+            return "本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。"
+        case .allowSilent:
+            return "当前策略为不询问；此面板只会因 YubiKey PIN 出现。"
+        case .ask, .deny:
+            return nil
+        }
+    }
+
     func submit(remember: Bool) {
         guard !isAuthenticating else { return }
         errorMessage = nil

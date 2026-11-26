@@ -141,7 +141,7 @@ actor BackupService {
         }
 
         let payload = BackupPayload(
-            version: 1,
+            version: 2,
             exportedAt: Date(),
             app: "Clavis",
             keys: exportKeys
@@ -163,7 +163,7 @@ actor BackupService {
 
         let envelope = BackupEnvelope(
             format: "clavis-backup",
-            version: 1,
+            version: 2,
             createdAt: Date(),
             kdf: BackupKDF(
                 name: "PBKDF2-HMAC-SHA256",
@@ -186,7 +186,7 @@ actor BackupService {
             throw BackupError.invalidFormat
         }
         guard envelope.format == "clavis-backup" else { throw BackupError.invalidFormat }
-        guard envelope.version <= 1 else { throw BackupError.unsupportedVersion(envelope.version) }
+        guard envelope.version <= 2 else { throw BackupError.unsupportedVersion(envelope.version) }
         guard envelope.cipher == "AES-256-GCM" else { throw BackupError.invalidFormat }
         guard envelope.kdf.name == "PBKDF2-HMAC-SHA256",
               envelope.kdf.iterations >= 300_000,
@@ -217,7 +217,7 @@ actor BackupService {
         } catch {
             throw BackupError.corruptPayload
         }
-        guard payload.version <= 1, payload.app == "Clavis" else { throw BackupError.invalidFormat }
+        guard payload.version <= 2, payload.app == "Clavis" else { throw BackupError.invalidFormat }
 
         var summary = BackupImportSummary()
         for var key in payload.keys {

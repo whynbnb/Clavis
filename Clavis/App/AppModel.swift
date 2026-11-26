@@ -85,10 +85,19 @@ final class AppModel {
                 let protection: KeyProtection =
                     ProcessInfo.processInfo.environment["CLAVIS_DEV_SEED_PROTECTED"] == "1"
                     ? .userPresence : .none
+                let accessPolicy: KeyAccessPolicy
+                switch ProcessInfo.processInfo.environment["CLAVIS_DEV_SEED_POLICY"] {
+                case "session": accessPolicy = .allowSession
+                case "run": accessPolicy = .allowUntilQuit
+                case "silent": accessPolicy = .allowSilent
+                case "deny": accessPolicy = .deny
+                default: accessPolicy = .ask
+                }
                 _ = try await keyStore.addSoftwareEd25519Key(
                     name: "开发测试密钥",
                     comment: "dev@clavis",
-                    protection: protection
+                    protection: protection,
+                    accessPolicy: accessPolicy
                 )
                 devLog("CLAVIS_DEV_SEED: added key")
             } catch {
@@ -193,19 +202,45 @@ final class AppModel {
 
     // MARK: - Keys
 
-    func addSecureEnclaveKey(name: String, comment: String, protection: KeyProtection) async throws {
-        let record = try await keyStore.addSecureEnclaveKey(name: name, comment: comment, protection: protection)
+    func addSecureEnclaveKey(
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) async throws {
+        let record = try await keyStore.addSecureEnclaveKey(
+            name: name,
+            comment: comment,
+            protection: protection,
+            accessPolicy: accessPolicy
+        )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
     }
 
-    func addSoftwareKey(kind: KeyKind, name: String, comment: String, protection: KeyProtection) async throws {
+    func addSoftwareKey(
+        kind: KeyKind,
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) async throws {
         let record: KeyRecord
         switch kind {
         case .softwareEd25519:
-            record = try await keyStore.addSoftwareEd25519Key(name: name, comment: comment, protection: protection)
+            record = try await keyStore.addSoftwareEd25519Key(
+                name: name,
+                comment: comment,
+                protection: protection,
+                accessPolicy: accessPolicy
+            )
         case .softwareP256:
-            record = try await keyStore.addSoftwareP256Key(name: name, comment: comment, protection: protection)
+            record = try await keyStore.addSoftwareP256Key(
+                name: name,
+                comment: comment,
+                protection: protection,
+                accessPolicy: accessPolicy
+            )
         default:
             throw KeychainError.invalidImportedKey("不支持的软件密钥类型。")
         }
@@ -213,19 +248,35 @@ final class AppModel {
         await refresh()
     }
 
-    func importKey(pem: String, name: String?, protection: KeyProtection) async throws {
+    func importKey(
+        pem: String,
+        name: String?,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) async throws {
         let imported = try OpenSSHKeyParser.parse(pem: pem)
-        let record = try await keyStore.addImportedKey(imported, name: name, protection: protection)
+        let record = try await keyStore.addImportedKey(
+            imported,
+            name: name,
+            protection: protection,
+            accessPolicy: accessPolicy
+        )
         await audit.append(AuditEvent(kind: .keyImported, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
     }
 
-    func addPIVKey(_ info: PIVSlotInfo, name: String, comment: String) async throws {
+    func addPIVKey(
+        _ info: PIVSlotInfo,
+        name: String,
+        comment: String,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) async throws {
         let record = try await keyStore.addPIVKey(
             name: name,
             comment: comment,
             slot: info.slot,
-            publicKeyBlob: info.publicKeyBlob
+            publicKeyBlob: info.publicKeyBlob,
+            accessPolicy: accessPolicy
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()

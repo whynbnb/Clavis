@@ -80,7 +80,7 @@ struct SettingsView: View {
                             .monospacedDigit()
                     }
                     Slider(value: $settings.sessionGrantDuration, in: 0...300, step: 30)
-                    Text("同一客户端在此时长内重复签名时不再弹窗，但仍复用已经验证的 Touch ID 会话。锁定 agent、锁屏或睡眠会立即清除。")
+                    Text("「会话复用」策略和「允许并复用」按钮使用此时长；同一客户端在此时长内重复签名不再弹窗。锁定 agent、锁屏或睡眠会立即清除。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

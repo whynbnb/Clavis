@@ -29,6 +29,8 @@ struct AddKeySheet: View {
     @State private var autoName = ""
     @State private var comment = ""
     @State private var protection: KeyProtection = .userPresence
+    @State private var accessPolicy: KeyAccessPolicy = .ask
+    @State private var silentRiskAccepted = false
     @State private var importText = ""
     @State private var importFileName = ""
     @State private var showImporter = false
@@ -82,6 +84,40 @@ struct AddKeySheet: View {
                         Text(protectionExplanation)
                             .font(.caption)
                             .foregroundStyle(protection == .none ? .orange : .secondary)
+                    }
+
+                    Section("Agent 访问策略") {
+                        Picker("默认策略", selection: $accessPolicy) {
+                            ForEach(KeyAccessPolicy.allCases, id: \.self) { policy in
+                                Text(policy.displayName).tag(policy)
+                            }
+                        }
+                        Text(accessPolicy.detail)
+                            .font(.caption)
+                            .foregroundStyle(accessPolicy.isHighRisk ? .red : .secondary)
+
+                        if accessPolicy == .allowSession, model.settings.sessionGrantDuration <= 0 {
+                            Label("「会话复用」在设置中已关闭，选择该策略仍会每次询问。", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+
+                        if accessPolicy == .allowSilent {
+                            Label("任何能连接 agent socket 的本地进程都可以触发这个密钥的签名；若要求认证，仍需通过 Touch ID / 密码。", systemImage: "exclamationmark.shield.fill")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                            if protection == .none {
+                                Text("当前同时选择了「不要求认证」和「不询问」：签名将完全不经过任何确认。")
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                            }
+                            Toggle("我了解风险，仍要使用「不询问」", isOn: $silentRiskAccepted)
+                                .font(.caption)
+                        }
+
+                        Text("访问策略只在创建时设置，之后不能修改。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -180,6 +216,9 @@ struct AddKeySheet: View {
                         Text("Clavis 只读取公钥，签名在 YubiKey 内完成。PIN 不会保存；触摸策略由 YubiKey 自身决定。请在 YubiKey Manager 中先创建 9A 或 9C 槽位的 P-256 密钥。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Text("PIV 每次签名都需要 PIN，访问策略固定为每次询问。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -229,7 +268,12 @@ struct AddKeySheet: View {
         }
     }
 
+    private var policyReady: Bool {
+        accessPolicy != .allowSilent || silentRiskAccepted
+    }
+
     private var canAdd: Bool {
+        guard policyReady else { return false }
         switch mode {
         case .importKey:
             return !importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -260,6 +304,9 @@ struct AddKeySheet: View {
         case .userPresence:
             return "优先 Touch ID，失败时允许使用 macOS 登录密码。"
         case .none:
+            if accessPolicy == .allowSilent {
+                return "不要求认证且不询问：签名将完全不经过确认，任何能访问 socket 的本地进程都可以使用。"
+            }
             return "签名仍会显示确认面板，但不会触发 Touch ID。任何能访问 socket 的本地进程都可能在你离开时使用它。"
         }
     }
@@ -274,20 +321,23 @@ struct AddKeySheet: View {
                 try await model.addSecureEnclaveKey(
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
-                    protection: protection
+                    protection: protection,
+                    accessPolicy: accessPolicy
                 )
             case .ed25519:
                 try await model.addSoftwareKey(
                     kind: .softwareEd25519,
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
-                    protection: protection
+                    protection: protection,
+                    accessPolicy: accessPolicy
                 )
             case .importKey:
                 try await model.importKey(
                     pem: importText,
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                    protection: protection
+                    protection: protection,
+                    accessPolicy: accessPolicy
                 )
             case .yubiKey:
                 return

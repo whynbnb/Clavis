@@ -48,18 +48,45 @@ enum KeyProtection: String, Codable, Sendable, CaseIterable {
     }
 }
 
-enum KeyAccessPolicy: String, Codable, Sendable {
+enum KeyAccessPolicy: String, Codable, Sendable, CaseIterable {
+    /// Ask for every signature request.
     case ask
+    /// Ask once, then reuse the approval for the configured session duration.
     case allowSession
+    /// Ask once per client, then allow until Clavis quits or the agent locks.
+    case allowUntilQuit
+    /// Never show the approval panel. LocalAuthentication still applies when
+    /// the key requires it.
+    case allowSilent
+    /// Do not list or use the key.
     case deny
 
     var displayName: String {
         switch self {
         case .ask: "每次询问"
-        case .allowSession: "本次运行允许"
+        case .allowSession: "会话复用"
+        case .allowUntilQuit: "首次询问，本次运行允许"
+        case .allowSilent: "不询问"
         case .deny: "拒绝"
         }
     }
+
+    var detail: String {
+        switch self {
+        case .ask:
+            return "每次签名都显示确认面板。"
+        case .allowSession:
+            return "首次询问；之后同一客户端在「会话复用」设定时长内自动允许。"
+        case .allowUntilQuit:
+            return "每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。"
+        case .allowSilent:
+            return "不显示确认面板。若密钥要求认证，仍会触发 Touch ID / 登录密码；否则任何本地进程都可以直接签名。"
+        case .deny:
+            return "不在 agent 中列出，并拒绝所有签名请求。"
+        }
+    }
+
+    var isHighRisk: Bool { self == .allowSilent }
 }
 
 struct KeyRecord: Identifiable, Codable, Hashable, Sendable {

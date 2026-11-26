@@ -37,7 +37,12 @@ actor KeyStore {
     // MARK: - Mutations
 
     @discardableResult
-    func addSecureEnclaveKey(name: String, comment: String, protection: KeyProtection) throws -> KeyRecord {
+    func addSecureEnclaveKey(
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) throws -> KeyRecord {
         let id = UUID()
         let x963 = try KeychainService.createSecureEnclaveKey(id: id, protection: protection)
         let blob = SSHKeyFormat.ecdsaP256(x963: x963)
@@ -47,7 +52,8 @@ actor KeyStore {
             comment: comment,
             kind: .secureEnclaveP256,
             publicKeyBlob: blob,
-            protection: protection
+            protection: protection,
+            accessPolicy: accessPolicy
         )
         records.append(record)
         save()
@@ -55,7 +61,12 @@ actor KeyStore {
     }
 
     @discardableResult
-    func addSoftwareEd25519Key(name: String, comment: String, protection: KeyProtection) throws -> KeyRecord {
+    func addSoftwareEd25519Key(
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) throws -> KeyRecord {
         let id = UUID()
         let privateKey = Curve25519.Signing.PrivateKey()
         let seed = privateKey.rawRepresentation
@@ -67,7 +78,8 @@ actor KeyStore {
             comment: comment,
             kind: .softwareEd25519,
             publicKeyBlob: blob,
-            protection: protection
+            protection: protection,
+            accessPolicy: accessPolicy
         )
         records.append(record)
         save()
@@ -75,7 +87,12 @@ actor KeyStore {
     }
 
     @discardableResult
-    func addSoftwareP256Key(name: String, comment: String, protection: KeyProtection) throws -> KeyRecord {
+    func addSoftwareP256Key(
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) throws -> KeyRecord {
         let id = UUID()
         let privateKey = P256.Signing.PrivateKey()
         let seed = privateKey.rawRepresentation
@@ -87,7 +104,8 @@ actor KeyStore {
             comment: comment,
             kind: .softwareP256,
             publicKeyBlob: blob,
-            protection: protection
+            protection: protection,
+            accessPolicy: accessPolicy
         )
         records.append(record)
         save()
@@ -95,7 +113,12 @@ actor KeyStore {
     }
 
     @discardableResult
-    func addImportedKey(_ imported: ImportedPrivateKey, name: String?, protection: KeyProtection) throws -> KeyRecord {
+    func addImportedKey(
+        _ imported: ImportedPrivateKey,
+        name: String?,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) throws -> KeyRecord {
         if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
             throw KeychainError.invalidImportedKey("这个密钥已经存在。")
         }
@@ -107,7 +130,8 @@ actor KeyStore {
             comment: imported.comment,
             kind: imported.kind,
             publicKeyBlob: imported.publicKeyBlob,
-            protection: protection
+            protection: protection,
+            accessPolicy: accessPolicy
         )
         records.append(record)
         save()
@@ -115,7 +139,13 @@ actor KeyStore {
     }
 
     @discardableResult
-    func addPIVKey(name: String, comment: String, slot: String, publicKeyBlob: Data) throws -> KeyRecord {
+    func addPIVKey(
+        name: String,
+        comment: String,
+        slot: String,
+        publicKeyBlob: Data,
+        accessPolicy: KeyAccessPolicy = .ask
+    ) throws -> KeyRecord {
         guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
             throw KeychainError.invalidImportedKey("YubiKey PIV 公钥不是 P-256。")
         }
@@ -128,6 +158,7 @@ actor KeyStore {
             kind: .yubikeyPIV,
             publicKeyBlob: publicKeyBlob,
             protection: .userPresence,
+            accessPolicy: accessPolicy,
             pivSlot: slot
         )
         records.append(record)
@@ -135,9 +166,18 @@ actor KeyStore {
         return record
     }
 
+    /// Access policy is chosen when the key is created and is intentionally
+    /// immutable afterwards. Preserve the stored value even if a caller hands
+    /// us a modified record.
+    nonisolated static func sanitizedForUpdate(_ record: KeyRecord, existing: KeyRecord) -> KeyRecord {
+        var sanitized = record
+        sanitized.accessPolicy = existing.accessPolicy
+        return sanitized
+    }
+
     func update(_ record: KeyRecord) {
         guard let index = records.firstIndex(where: { $0.id == record.id }) else { return }
-        records[index] = record
+        records[index] = Self.sanitizedForUpdate(record, existing: records[index])
         save()
     }
 

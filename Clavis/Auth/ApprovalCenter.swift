@@ -14,10 +14,35 @@ final class ApprovalCenter {
         let timeoutTask: Task<Void, Never>
     }
 
+    enum GrantScope: Equatable {
+        case none
+        case timed
+        case untilQuit
+    }
+
+    /// Pure policy decision, kept separate from UI so it can be tested.
+    nonisolated static func grantScope(
+        policy: KeyAccessPolicy,
+        remember: Bool,
+        sessionDuration: TimeInterval
+    ) -> GrantScope {
+        guard remember else { return .none }
+        switch policy {
+        case .allowUntilQuit:
+            return .untilQuit
+        case .allowSession, .ask:
+            return sessionDuration > 0 ? .timed : .none
+        case .allowSilent, .deny:
+            return .none
+        }
+    }
+
     @ObservationIgnored private let signer = SigningService.shared
     @ObservationIgnored private let panel = ApprovalPanelController()
     private var pending: [UUID: Pending] = [:]
     private var grants: [String: Date] = [:]
+    /// Clients approved for the lifetime of this Clavis run (allowUntilQuit).
+    private var runGrants: Set<String> = []
 
     private(set) var pendingCount = 0
     var settings = SettingsSnapshot()
@@ -26,7 +51,7 @@ final class ApprovalCenter {
     private init() {}
 
     var activeGrantCount: Int {
-        grants.values.filter { $0 > Date() }.count
+        grants.values.filter { $0 > Date() }.count + runGrants.count
     }
 
     func request(_ request: SignRequest) async -> ApprovalDecision {
@@ -59,6 +84,59 @@ final class ApprovalCenter {
             }
         }
         #endif
+
+        // "No ask" policy: never show a panel. YubiKey still needs its PIN, so
+        // it always falls through to the panel below.
+        if request.record.accessPolicy == .allowSilent, !request.requiresPIN {
+            do {
+                try await signer.authorize(
+                    record: request.record,
+                    clientKey: request.clientKey,
+                    reason: biometricReason(for: request),
+                    reuse: settings.sessionGrantDuration,
+                    allowPasswordFallback: settings.allowPasswordFallback
+                )
+                return ApprovalDecision(
+                    action: .allowOnce,
+                    pin: nil,
+                    source: .automatic,
+                    detail: "策略：不询问"
+                )
+            } catch {
+                let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                return ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: .automatic,
+                    detail: "自动允许失败：\(message)"
+                )
+            }
+        }
+
+        // "Allow for this run" policy: the first request per client was
+        // approved earlier; reuse it until Clavis quits or the agent locks.
+        if request.record.accessPolicy == .allowUntilQuit,
+           !request.requiresPIN,
+           runGrants.contains(request.clientGrantKey) {
+            do {
+                try await signer.authorize(
+                    record: request.record,
+                    clientKey: request.clientKey,
+                    reason: biometricReason(for: request),
+                    reuse: settings.sessionGrantDuration,
+                    allowPasswordFallback: settings.allowPasswordFallback
+                )
+                return ApprovalDecision(
+                    action: .allowOnce,
+                    pin: nil,
+                    source: .automatic,
+                    detail: "本次运行已允许"
+                )
+            } catch {
+                runGrants.remove(request.clientGrantKey)
+            }
+        }
+
         if let grantExpiry = validGrant(for: request), request.record.kind != .yubikeyPIV {
             let remaining = grantExpiry.timeIntervalSinceNow
             do {
@@ -187,18 +265,31 @@ final class ApprovalCenter {
                     reuse: remember ? self.settings.sessionGrantDuration : 0,
                     allowPasswordFallback: self.settings.allowPasswordFallback
                 )
-                if remember, self.settings.sessionGrantDuration > 0 {
+                let scope = Self.grantScope(
+                    policy: entry.request.record.accessPolicy,
+                    remember: remember,
+                    sessionDuration: self.settings.sessionGrantDuration
+                )
+                let detail: String
+                switch scope {
+                case .untilQuit:
+                    self.runGrants.insert(entry.request.clientGrantKey)
+                    detail = "允许直到 Clavis 退出或锁定"
+                case .timed:
                     self.grants[entry.request.clientGrantKey] = Date().addingTimeInterval(
                         self.settings.sessionGrantDuration
                     )
+                    detail = "允许并在 \(Int(self.settings.sessionGrantDuration)) 秒内复用"
+                case .none:
+                    detail = "允许一次"
                 }
                 self.resolve(
                     requestID: requestID,
                     decision: ApprovalDecision(
-                        action: remember ? .allowSession : .allowOnce,
+                        action: scope == .none ? .allowOnce : .allowSession,
                         pin: pinData,
                         source: source,
-                        detail: remember ? "允许并记住会话" : "允许一次"
+                        detail: detail
                     )
                 )
             } catch {
@@ -222,6 +313,7 @@ final class ApprovalCenter {
     func deny(requestID: UUID, detail: String, source: ApprovalSource) {
         guard let entry = pending[requestID] else { return }
         grants.removeValue(forKey: entry.request.clientGrantKey)
+        runGrants.remove(entry.request.clientGrantKey)
         resolve(
             requestID: requestID,
             decision: ApprovalDecision(action: .deny, pin: nil, source: source, detail: detail)
@@ -235,6 +327,7 @@ final class ApprovalCenter {
 
     func cancelAll(detail: String) {
         grants.removeAll()
+        runGrants.removeAll()
         for id in Array(pending.keys) {
             resolve(
                 requestID: id,
@@ -245,6 +338,7 @@ final class ApprovalCenter {
 
     func clearGrants() {
         grants.removeAll()
+        runGrants.removeAll()
     }
 
     func updateSettings(_ settings: SettingsSnapshot) {

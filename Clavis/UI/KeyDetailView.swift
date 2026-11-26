@@ -174,19 +174,21 @@ struct KeyDetailView: View {
 
                 Divider()
 
-                Picker("默认策略", selection: Binding(
-                    get: { record.accessPolicy },
-                    set: { value in
-                        var updated = record
-                        updated.accessPolicy = value
-                        Task { await model.updateKey(updated) }
-                    }
-                )) {
-                    ForEach([KeyAccessPolicy.ask, .allowSession, .deny], id: \.self) { policy in
-                        Text(policy.displayName).tag(policy)
-                    }
+                LabeledContent("默认策略", value: record.accessPolicy.displayName)
+                Text(record.accessPolicy.detail)
+                    .font(.caption)
+                    .foregroundStyle(record.accessPolicy.isHighRisk ? .red : .secondary)
+                if record.accessPolicy.isHighRisk {
+                    Label("任何能连接 agent socket 的本地进程都可以触发这个密钥的签名；若要求认证，仍需通过 Touch ID / 密码。", systemImage: "exclamationmark.shield.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
-                Text("“允许会话复用”仍会先询问一次，之后在设定时长内自动允许同一客户端。")
+                if record.kind == .yubikeyPIV {
+                    Text("YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过 PIN。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text("默认策略仅在创建时设置，之后不能修改。如需调整，请删除并重新添加密钥。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
