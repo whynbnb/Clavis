@@ -25,7 +25,7 @@ Clavis 是一个本地优先的 macOS SSH Agent，用 Swift 6 + SwiftUI 编写�
 
 | 类型 | 私钥位置 | 可备份 | 说明 |
 | --- | --- | --- | --- |
-| Secure Enclave P-256 | Secure Enclave | 否 | 不可导出；换 Mac 后需重新生成并更新 `authorized_keys` |
+| Secure Enclave P-256 | Secure Enclave | 否 | 不可导出；需要 provisioning profile；换 Mac 后需重新生成并更新 `authorized_keys` |
 | 软件 Ed25519 | Keychain | 是 | 推荐用于需要迁移的密钥 |
 | 软件 P-256 | Keychain | 是 | 与 Ed25519 相同的保护方式 |
 | YubiKey PIV P-256 | 硬件 | 公钥元数据 | 私钥不出卡；同一张卡可在新 Mac 上继续使用 |
@@ -79,9 +79,9 @@ DEVELOPMENT_TEAM: "N92PMG7782"
 
 换一台机器时，把 `DEVELOPMENT_TEAM` / `CODE_SIGN_IDENTITY` 改成你自己的证书，或者改回 `CODE_SIGN_IDENTITY: "-"` 做 ad-hoc 构建。
 
-- 有 Apple Development 证书时：Keychain item 在多次重建之间保持稳定，开发体验最好。
-- ad-hoc 构建时：没有 `com.apple.application-identifier` entitlement，Clavis 会自动回退到文件型 Keychain（仍受 App Sandbox 限制），并继续用应用内 LocalAuthentication 作为主要认证边界。
-- 正式分发：建议使用 Developer ID + notarization，并配置 provisioning profile，让 Data Protection Keychain 生效。
+- 有 provisioning profile（`com.apple.application-identifier`）时：使用 Data Protection Keychain，`kSecAttrAccessControl` / Touch ID ACL 生效，**Secure Enclave 密钥可用**。
+- 只有证书、没有 profile 时（包括当前这种 Manual signing 开发构建）：Clavis 自动回退到文件型 Keychain。文件型 Keychain 拒绝 `kSecAttrAccessControl`（`errSecMissingEntitlement -34018`），因此软件密钥改用 `WhenUnlockedThisDeviceOnly` 存储，并在每次使用前由应用内 LocalAuthentication 认证。**Secure Enclave 密钥无法持久化，添加界面会直接禁用并说明原因。**
+- 正式分发：建议使用 Developer ID + notarization，并配置 provisioning profile，让 Data Protection Keychain 与 Secure Enclave 生效。
 
 当前 entitlements：
 
@@ -246,6 +246,7 @@ Agent 运行在应用进程内（单进程，低内存），没有单独的 help
 - ECDSA DER → SSH `r || s` 转换（含验签）
 - Agent 协议解析与响应封装（防止重复 length prefix）
 - OpenSSH 私钥解析（Ed25519、P-256、加密密钥拒绝）
+- 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
 - PBKDF2 已知向量、AES-GCM 备份 round-trip
 
 ```bash
@@ -261,7 +262,8 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 | --- | --- |
 | `CLAVIS_DEV_RESET=1` | 启动时删除已登记密钥的 Keychain item，并清空容器内 Clavis 数据（审计、socket） |
 | `CLAVIS_DEV_SEED=1` | 如果没有密钥，创建一个无认证的 Ed25519 测试密钥 |
-| `CLAVIS_DEV_AUTOAPPROVE=1` | 跳过确认面板，直接批准签名（**仅用于自动化验证**） |
+| `CLAVIS_DEV_SEED_PROTECTED=1` | 与 `CLAVIS_DEV_SEED` 配合，把测试密钥改为 Touch ID / 登录密码保护 |
+| `CLAVIS_DEV_AUTOAPPROVE=1` | 跳过确认面板，直接批准签名；受保护密钥仍会触发本机认证（**仅用于自动化验证**） |
 
 示例：
 
@@ -316,6 +318,8 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 - 没有远程批准；Clavis 无网络权限。
 - `ssh-add -x` 可以锁定 agent；解锁必须在 Clavis 内完成认证，`ssh-add -X` 会被拒绝。
 - 通知 action 无法输入 PIN，PIV 请求会回到面板。
+- 无 provisioning profile 的构建无法创建 Secure Enclave 密钥（Data Protection Keychain 不可用）；软件 Ed25519 / P-256 仍可正常使用。
+- 无 profile 时软件密钥没有 Keychain ACL，认证由应用内 LocalAuthentication 完成；这是开发回退模式，正式分发应使用 profile。
 - 当前 `project.yml` 的 Team 是开发机配置，分发前必须替换。
 - AppIcon 资源目录目前是占位，未包含最终图标。
 - 未做 notarization；正式发布前需要 Developer ID 流程。

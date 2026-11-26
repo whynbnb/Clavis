@@ -32,12 +32,31 @@ final class ApprovalCenter {
     func request(_ request: SignRequest) async -> ApprovalDecision {
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_AUTOAPPROVE"] == "1" {
-            return ApprovalDecision(
-                action: .allowOnce,
-                pin: nil,
-                source: .panel,
-                detail: "开发模式自动批准"
-            )
+            // Auto-approval skips the panel, not the authentication gate:
+            // protected keys still require a real LocalAuthentication check.
+            do {
+                try await signer.authorize(
+                    record: request.record,
+                    clientKey: request.clientKey,
+                    reason: biometricReason(for: request),
+                    reuse: 0,
+                    allowPasswordFallback: settings.allowPasswordFallback
+                )
+                return ApprovalDecision(
+                    action: .allowOnce,
+                    pin: nil,
+                    source: .panel,
+                    detail: "开发模式自动批准"
+                )
+            } catch {
+                let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                return ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: .panel,
+                    detail: "开发模式认证失败：\(message)"
+                )
+            }
         }
         #endif
         if let grantExpiry = validGrant(for: request), request.record.kind != .yubikeyPIV {

@@ -82,10 +82,13 @@ final class AppModel {
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_SEED"] == "1", keys.isEmpty {
             do {
+                let protection: KeyProtection =
+                    ProcessInfo.processInfo.environment["CLAVIS_DEV_SEED_PROTECTED"] == "1"
+                    ? .userPresence : .none
                 _ = try await keyStore.addSoftwareEd25519Key(
                     name: "开发测试密钥",
                     comment: "dev@clavis",
-                    protection: .none
+                    protection: protection
                 )
                 devLog("CLAVIS_DEV_SEED: added key")
             } catch {

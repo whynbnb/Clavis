@@ -29,6 +29,7 @@
 		8196823167A96412544EA86E /* BackupCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 084B6C84513275AAA525B03F /* BackupCryptoTests.swift */; };
 		8AC3CC2D91DA4E2CF8C0D932 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C262B8BC8582D9F894C39AC /* NotificationService.swift */; };
 		8CF002B01A19E3AEC991F99C /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC139A2AEF8492CA4CC73DF /* BackupService.swift */; };
+		8EA10417F5A9DE77060FD7B2 /* KeychainServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3965487706D0CA69D8843646 /* KeychainServiceTests.swift */; };
 		8F51D0C004FEF08556EEE30F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83F37D0114822D7B2077D3F0 /* SettingsView.swift */; };
 		975D219F1DCB93A11DA0F392 /* ApprovalModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54ED77D1002C3D16EA6C2A59 /* ApprovalModels.swift */; };
 		998BC5CDAE89ED8576D76FC0 /* SSHFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF7475C1630601764E518AF /* SSHFormatTests.swift */; };
@@ -72,6 +73,7 @@
 		2704D11C0508DE3FAA5F90AD /* SecureBytes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureBytes.swift; sourceTree = "<group>"; };
 		278258EF610D4EBBE4FDBF20 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 		3936CE8ED03B83C899F818AD /* KeyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyDetailView.swift; sourceTree = "<group>"; };
+		3965487706D0CA69D8843646 /* KeychainServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainServiceTests.swift; sourceTree = "<group>"; };
 		3C262B8BC8582D9F894C39AC /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		3EC68E5884739A548E9C6F48 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
 		3EF9D33F89ABA37D1B82F8FF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -206,6 +208,7 @@
 			children = (
 				11F22AD52CE76F0C4C30B31C /* AgentProtocolTests.swift */,
 				084B6C84513275AAA525B03F /* BackupCryptoTests.swift */,
+				3965487706D0CA69D8843646 /* KeychainServiceTests.swift */,
 				4601E132C8111398E4F460DF /* OpenSSHKeyParserTests.swift */,
 				FFF7475C1630601764E518AF /* SSHFormatTests.swift */,
 			);
@@ -375,6 +378,7 @@
 			files = (
 				E3053A706A080DBB4523187C /* AgentProtocolTests.swift in Sources */,
 				8196823167A96412544EA86E /* BackupCryptoTests.swift in Sources */,
+				8EA10417F5A9DE77060FD7B2 /* KeychainServiceTests.swift in Sources */,
 				F00A853DE64CB1C8403346D6 /* OpenSSHKeyParserTests.swift in Sources */,
 				998BC5CDAE89ED8576D76FC0 /* SSHFormatTests.swift in Sources */,
 			);

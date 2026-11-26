@@ -269,7 +269,7 @@ struct KeyDetailView: View {
         case .secureEnclaveP256:
             return "私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。"
         case .softwareEd25519, .softwareP256:
-            return "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别和 LocalAuthentication ACL 保护。加密备份可以把它迁移到另一台 Mac。"
+            return "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。"
         case .yubikeyPIV:
             return "私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。"
         }

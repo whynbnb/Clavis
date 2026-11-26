@@ -9,6 +9,7 @@ enum KeychainError: LocalizedError {
     case invalidSeed
     case publicKeyMismatch
     case secureEnclaveUnavailable
+    case secureEnclaveRequiresProvisioning
     case invalidImportedKey(String)
 
     var errorDescription: String? {
@@ -20,6 +21,8 @@ enum KeychainError: LocalizedError {
         case .invalidSeed: return "密钥数据无效。"
         case .publicKeyMismatch: return "公钥与记录不匹配，已拒绝签名。"
         case .secureEnclaveUnavailable: return "这台 Mac 没有可用的 Secure Enclave。"
+        case .secureEnclaveRequiresProvisioning:
+            return "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。"
         case let .invalidImportedKey(reason): return "无法导入密钥：\(reason)"
         }
     }
@@ -52,6 +55,14 @@ enum KeychainService {
         return merged
     }
 
+    /// Access-control objects (`kSecAttrAccessControl`) belong to the data
+    /// protection keychain. The sandbox-scoped file keychain rejects them with
+    /// `errSecMissingEntitlement` (-34018) because the app has no
+    /// `keychain-access-groups` / application-identifier entitlement. In that
+    /// mode the item is stored with `WhenUnlockedThisDeviceOnly` and the
+    /// in-app LocalAuthentication gate remains the primary boundary.
+    private static var supportsAccessControl: Bool { usesDataProtectionKeychain }
+
     private static func accessControl(for protection: KeyProtection, privateKey: Bool) throws -> SecAccessControl? {
         guard protection != .none else { return nil }
         var flags: SecAccessControlCreateFlags = []
@@ -74,11 +85,17 @@ enum KeychainService {
         return control
     }
 
+    private static func isMissingEntitlement(_ status: OSStatus) -> Bool {
+        status == errSecMissingEntitlement || status == errSecParam
+    }
+
     // MARK: - Software keys
 
     static func storeSoftwareKey(id: UUID, seed: Data, protection: KeyProtection) throws {
         guard seed.count == 32 else { throw KeychainError.invalidSeed }
-        let control = try accessControl(for: protection, privateKey: false)
+        let control = supportsAccessControl
+            ? try accessControl(for: protection, privateKey: false)
+            : nil
         var attributes = base([
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
@@ -94,10 +111,10 @@ enum KeychainService {
         }
 
         var status = SecItemAdd(attributes as CFDictionary, nil)
-        if status == errSecParam, control != nil {
-            // The file keychain fallback on some systems rejects access control
-            // objects. Keep the item usable and rely on the in-app
-            // LocalAuthentication gate as the primary boundary.
+        if isMissingEntitlement(status), control != nil {
+            // Some systems reject access control objects even in the data
+            // protection keychain. Keep the item usable and rely on the
+            // in-app LocalAuthentication gate as the primary boundary.
             attributes.removeValue(forKey: kSecAttrAccessControl)
             attributes[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             status = SecItemAdd(attributes as CFDictionary, nil)
@@ -115,7 +132,7 @@ enum KeychainService {
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne
         ])
-        if let context {
+        if let context, supportsAccessControl {
             query[kSecUseAuthenticationContext] = context
         }
         var result: CFTypeRef?
@@ -156,28 +173,45 @@ enum KeychainService {
 
     static func createSecureEnclaveKey(id: UUID, protection: KeyProtection) throws -> Data {
         guard SecureEnclave.isAvailable else { throw KeychainError.secureEnclaveUnavailable }
-        let control = try accessControl(
-            for: protection == .none ? .userPresence : protection,
-            privateKey: true
-        )
-        guard let control else { throw KeychainError.status(errSecParam, "Secure Enclave 访问控制") }
+        guard supportsAccessControl else { throw KeychainError.secureEnclaveRequiresProvisioning }
         let tag = Data("me.whynbnb.Clavis.key.\(id.uuidString.lowercased())".utf8)
-        var privateAttributes = base([
-            kSecAttrIsPermanent: true,
-            kSecAttrApplicationTag: tag,
-            kSecAttrAccessControl: control
-        ])
-        if !usesDataProtectionKeychain {
-            privateAttributes[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+
+        func makeAttributes(control: SecAccessControl?) -> [CFString: Any] {
+            var privateAttributes = base([
+                kSecAttrIsPermanent: true,
+                kSecAttrApplicationTag: tag
+            ])
+            if let control {
+                privateAttributes[kSecAttrAccessControl] = control
+            } else {
+                privateAttributes[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            }
+            var attributes = base([
+                kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+                kSecAttrKeySizeInBits: 256,
+                kSecAttrTokenID: kSecAttrTokenIDSecureEnclave
+            ])
+            attributes[kSecPrivateKeyAttrs] = privateAttributes
+            return attributes
         }
-        var attributes = base([
-            kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecAttrKeySizeInBits: 256,
-            kSecAttrTokenID: kSecAttrTokenIDSecureEnclave
-        ])
-        attributes[kSecPrivateKeyAttrs] = privateAttributes
+
+        let control = supportsAccessControl
+            ? try accessControl(
+                for: protection == .none ? .userPresence : protection,
+                privateKey: true
+            )
+            : nil
+
         var error: Unmanaged<CFError>?
-        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
+        var key = SecKeyCreateRandomKey(makeAttributes(control: control) as CFDictionary, &error)
+        if key == nil, control != nil, let nsError = error?.takeRetainedValue() as Error?,
+           isMissingEntitlement(OSStatus((nsError as NSError).code)) {
+            // Same fallback as software keys: the file keychain cannot store
+            // access-control objects without a provisioning profile.
+            error = nil
+            key = SecKeyCreateRandomKey(makeAttributes(control: nil) as CFDictionary, &error)
+        }
+        guard let key else {
             let message = error?.takeRetainedValue() as Error? ?? KeychainError.status(errSecParam, "创建 Secure Enclave 密钥")
             throw message
         }
@@ -200,7 +234,7 @@ enum KeychainService {
             kSecReturnRef: true,
             kSecMatchLimit: kSecMatchLimitOne
         ])
-        if let context {
+        if let context, supportsAccessControl {
             query[kSecUseAuthenticationContext] = context
         }
         var result: CFTypeRef?

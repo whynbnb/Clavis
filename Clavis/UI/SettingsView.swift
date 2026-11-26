@@ -115,7 +115,13 @@ struct SettingsView: View {
 
             Section("安全模型") {
                 SecurityCheckRow(title: "App Sandbox", detail: "应用运行在沙盒中，没有 network client 权限。")
-                SecurityCheckRow(title: "Keychain / Secure Enclave", detail: "软件密钥使用 WhenUnlockedThisDeviceOnly；硬件密钥不可导出。")
+                SecurityCheckRow(title: "Keychain / Secure Enclave", detail: "软件密钥使用 WhenUnlockedThisDeviceOnly 并由本机认证把关；硬件密钥不可导出。")
+                SecurityCheckRow(
+                    title: "Keychain 模式",
+                    detail: KeychainService.usesDataProtectionKeychain
+                        ? "Data Protection Keychain：ACL 生效，支持 Secure Enclave。"
+                        : "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。"
+                )
                 SecurityCheckRow(title: "客户端识别", detail: "通过 LOCAL_PEERPID 与代码签名识别连接进程，并写入审计日志。")
                 SecurityCheckRow(title: "最小内存暴露", detail: "私钥只在签名期间短暂解锁，缓冲区主动清零。")
             }

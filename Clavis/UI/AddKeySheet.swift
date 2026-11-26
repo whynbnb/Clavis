@@ -24,8 +24,9 @@ struct AddKeySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    @State private var mode: AddMode = .secureEnclave
+    @State private var mode: AddMode = KeychainService.usesDataProtectionKeychain ? .secureEnclave : .ed25519
     @State private var name = ""
+    @State private var autoName = ""
     @State private var comment = ""
     @State private var protection: KeyProtection = .userPresence
     @State private var importText = ""
@@ -39,6 +40,12 @@ struct AddKeySheet: View {
 
     private let secureEnclaveAvailable = SecureEnclave.isAvailable
 
+    /// Secure Enclave keys can only be persisted in the data protection
+    /// keychain, which macOS unlocks only for builds that carry a
+    /// `com.apple.application-identifier` entitlement (a provisioning
+    /// profile). A manual development build without one cannot create them.
+    private let secureEnclavePersistable = KeychainService.usesDataProtectionKeychain
+
     var body: some View {
         NavigationStack {
             Form {
@@ -51,7 +58,12 @@ struct AddKeySheet: View {
                     .pickerStyle(.segmented)
                     .onChange(of: mode) { _, _ in
                         errorMessage = nil
-                        if name.isEmpty { name = suggestedName }
+                        // Keep a custom name, but refresh the suggestion when
+                        // the user has not edited the generated one.
+                        if name.isEmpty || name == autoName {
+                            name = suggestedName
+                            autoName = name
+                        }
                     }
                 }
 
@@ -76,21 +88,27 @@ struct AddKeySheet: View {
                 switch mode {
                 case .secureEnclave:
                     Section("Secure Enclave") {
-                        if secureEnclaveAvailable {
+                        if !secureEnclaveAvailable {
+                            Label("这台 Mac 没有可用的 Secure Enclave。", systemImage: "xmark.octagon")
+                                .foregroundStyle(.orange)
+                        } else if !secureEnclavePersistable {
+                            Label("当前构建无法持久化 Secure Enclave 密钥。", systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                            Text("Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
                             Label("私钥在本机安全隔区生成，永不以明文离开硬件。", systemImage: "cpu")
                                 .font(.caption)
                             Text("Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                        } else {
-                            Label("这台 Mac 没有可用的 Secure Enclave。", systemImage: "xmark.octagon")
-                                .foregroundStyle(.orange)
                         }
                     }
 
                 case .ed25519:
                     Section("Ed25519") {
-                        Label("软件密钥保存在 Keychain 中，并受 ACL 保护。", systemImage: "key.horizontal")
+                        Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
                             .font(.caption)
                         Text("适合需要加密备份和跨 Mac 迁移的场景。")
                             .font(.caption)
@@ -204,7 +222,10 @@ struct AddKeySheet: View {
         }
         .frame(width: 620, height: 640)
         .onAppear {
-            if name.isEmpty { name = suggestedName }
+            if name.isEmpty {
+                name = suggestedName
+                autoName = name
+            }
         }
     }
 
@@ -213,7 +234,9 @@ struct AddKeySheet: View {
         case .importKey:
             return !importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .secureEnclave:
-            return secureEnclaveAvailable && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return secureEnclaveAvailable
+                && secureEnclavePersistable
+                && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         default:
             return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }

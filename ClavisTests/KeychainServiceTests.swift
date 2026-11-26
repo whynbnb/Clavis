@@ -1,0 +1,40 @@
+import XCTest
+@testable import Clavis
+
+final class KeychainServiceTests: XCTestCase {
+    /// Regression test for the file-keychain fallback: `kSecAttrAccessControl`
+    /// is rejected with `errSecMissingEntitlement` (-34018) when the app has no
+    /// provisioning profile, so software keys must still be storable.
+    func testSoftwareKeyWithProtectionSurvivesFallbackKeychain() throws {
+        let id = UUID()
+        let seed = Data((0..<32).map { UInt8($0) })
+        defer { try? KeychainService.deleteSoftwareKey(id: id) }
+
+        try KeychainService.storeSoftwareKey(
+            id: id,
+            seed: seed,
+            protection: .biometryCurrentSet
+        )
+
+        XCTAssertTrue(KeychainService.softwareKeyExists(id: id))
+        XCTAssertEqual(try KeychainService.readSoftwareKey(id: id, context: nil), seed)
+    }
+
+    /// The fallback must not lose or truncate binary key material.
+    func testSoftwareKeyRoundTripPreservesAllByteValues() throws {
+        let id = UUID()
+        var seed = Data()
+        for value in 0..<32 { seed.append(UInt8((value * 7) % 256)) }
+        defer { try? KeychainService.deleteSoftwareKey(id: id) }
+
+        try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: .userPresence)
+        XCTAssertEqual(try KeychainService.readSoftwareKey(id: id, context: nil), seed)
+    }
+
+    func testSoftwareKeyRejectsWrongSeedLength() {
+        let id = UUID()
+        XCTAssertThrowsError(
+            try KeychainService.storeSoftwareKey(id: id, seed: Data(repeating: 0, count: 31), protection: .none)
+        )
+    }
+}
