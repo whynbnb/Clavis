@@ -1,0 +1,113 @@
+import Foundation
+import UserNotifications
+import AppKit
+
+@MainActor
+final class NotificationService {
+    static let shared = NotificationService()
+
+    static let categoryID = "CLAVIS_SIGN_REQUEST"
+    static let allowOnceAction = "CLAVIS_ALLOW_ONCE"
+    static let allowSessionAction = "CLAVIS_ALLOW_SESSION"
+    static let denyAction = "CLAVIS_DENY"
+
+    private let center = UNUserNotificationCenter.current()
+    private var didRegisterCategories = false
+
+    private init() {}
+
+    func registerCategories() {
+        guard !didRegisterCategories else { return }
+        didRegisterCategories = true
+        let allowOnce = UNNotificationAction(
+            identifier: Self.allowOnceAction,
+            title: "允许一次",
+            options: [.authenticationRequired, .foreground]
+        )
+        let allowSession = UNNotificationAction(
+            identifier: Self.allowSessionAction,
+            title: "允许 5 分钟",
+            options: [.authenticationRequired, .foreground]
+        )
+        let deny = UNNotificationAction(
+            identifier: Self.denyAction,
+            title: "拒绝",
+            options: [.destructive, .authenticationRequired]
+        )
+        let category = UNNotificationCategory(
+            identifier: Self.categoryID,
+            actions: [allowOnce, allowSession, deny],
+            intentIdentifiers: [],
+            options: [.customDismissAction]
+        )
+        center.setNotificationCategories([category])
+    }
+
+    func requestAuthorization() async -> UNAuthorizationStatus {
+        let current = await authorizationStatus()
+        if current == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+        return await authorizationStatus()
+    }
+
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await withCheckedContinuation { continuation in
+            center.getNotificationSettings { settings in
+                continuation.resume(returning: settings.authorizationStatus)
+            }
+        }
+    }
+
+    func postSignRequest(_ request: SignRequest, timeout: TimeInterval, settings: SettingsSnapshot) {
+        guard settings.notificationsEnabled, settings.notificationMode.includesNotification else { return }
+        if NSApp.isActive && !settings.notifyWhenActive { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = "Clavis 签名请求"
+        content.subtitle = "\(request.client.displayName) → \(request.record.name)"
+        content.body = "\(request.record.algorithm.displayName) · \(request.record.fingerprint.prefix(24))…\n点击“允许”后仍需完成本机认证。"
+        content.categoryIdentifier = Self.categoryID
+        content.threadIdentifier = "clavis.sign"
+        content.userInfo = ["requestID": request.id.uuidString]
+        content.interruptionLevel = .active
+        if settings.soundEnabled {
+            content.sound = .default
+        }
+
+        let notification = UNNotificationRequest(
+            identifier: request.id.uuidString,
+            content: content,
+            trigger: nil
+        )
+        center.add(notification) { error in
+            if let error {
+                ClavisLog.ui.error("Notification add failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    func postInfo(title: String, body: String, identifier: String = UUID().uuidString) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.interruptionLevel = .active
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+        center.add(request, withCompletionHandler: nil)
+    }
+
+    func remove(requestID: UUID) {
+        center.removeDeliveredNotifications(withIdentifiers: [requestID.uuidString])
+        center.removePendingNotificationRequests(withIdentifiers: [requestID.uuidString])
+    }
+
+    func removeAllDelivered() {
+        center.removeAllDeliveredNotifications()
+    }
+
+    func openSystemNotificationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}

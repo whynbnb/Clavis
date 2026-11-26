@@ -1,0 +1,227 @@
+import Foundation
+import CryptoKit
+import LocalAuthentication
+import Security
+
+enum SigningError: LocalizedError, Equatable {
+    case authorizationRequired
+    case authorizationFailed(String)
+    case authenticationUnavailable(String)
+    case unsupportedKey
+    case missingPIN
+    case pivFailure(String)
+    case invalidSignature
+
+    var errorDescription: String? {
+        switch self {
+        case .authorizationRequired: return "需要先完成认证。"
+        case let .authorizationFailed(reason): return "认证失败：\(reason)"
+        case let .authenticationUnavailable(reason): return "无法进行认证：\(reason)"
+        case .unsupportedKey: return "不支持的密钥类型。"
+        case .missingPIN: return "需要 YubiKey PIN。"
+        case let .pivFailure(reason): return "YubiKey 签名失败：\(reason)"
+        case .invalidSignature: return "签名结果无效。"
+        }
+    }
+}
+
+actor SigningService {
+    static let shared = SigningService()
+
+    private struct Session {
+        let context: LAContext
+        var expiresAt: Date
+    }
+
+    private var sessions: [String: Session] = [:]
+
+    /// Authenticates the user. This is deliberately separate from the approval
+    /// decision: the approval UI calls this before resolving "allow", so a
+    /// notification action can never grant a signature by itself.
+    func authorize(
+        record: KeyRecord,
+        clientKey: String,
+        reason: String,
+        reuse: TimeInterval,
+        allowPasswordFallback: Bool,
+        force: Bool = false
+    ) async throws {
+        if record.kind == .yubikeyPIV || record.protection == .none {
+            return
+        }
+        let key = sessionKey(record: record, clientKey: clientKey)
+        if !force, let existing = sessions[key], existing.expiresAt > Date() {
+            return
+        }
+
+        let context = sessions[key]?.context ?? LAContext()
+        context.localizedCancelTitle = "拒绝"
+        context.touchIDAuthenticationAllowableReuseDuration = min(
+            max(reuse, 0),
+            LATouchIDAuthenticationMaximumAllowableReuseDuration
+        )
+        let policy: LAPolicy
+        switch record.protection {
+        case .biometryCurrentSet:
+            policy = .deviceOwnerAuthenticationWithBiometrics
+        case .userPresence:
+            policy = allowPasswordFallback ? .deviceOwnerAuthentication : .deviceOwnerAuthenticationWithBiometrics
+        case .none:
+            return
+        }
+
+        var evaluationError: NSError?
+        guard context.canEvaluatePolicy(policy, error: &evaluationError) else {
+            throw SigningError.authenticationUnavailable(evaluationError?.localizedDescription ?? "此 Mac 未配置可用的认证方式")
+        }
+
+        do {
+            try await context.evaluatePolicy(policy, localizedReason: reason)
+        } catch {
+            sessions.removeValue(forKey: key)
+            throw mapLAError(error)
+        }
+
+        sessions[key] = Session(
+            context: context,
+            expiresAt: Date().addingTimeInterval(max(reuse, 60))
+        )
+    }
+
+    func sign(record: KeyRecord, data: Data, clientKey: String, pin: Data?) async throws -> Data {
+        guard data.count <= 128 * 1024 else { throw SigningError.invalidSignature }
+        let context = try sessionContext(record: record, clientKey: clientKey)
+
+        switch record.kind {
+        case .secureEnclaveP256:
+            let key = try KeychainService.secureEnclaveKey(id: record.id, context: context)
+            guard let publicKey = SecKeyCopyPublicKey(key),
+                  let x963 = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?,
+                  SSHKeyFormat.ecdsaP256(x963: x963) == record.publicKeyBlob else {
+                throw KeychainError.publicKeyMismatch
+            }
+            let digest = Data(SHA256.hash(data: data))
+            var error: Unmanaged<CFError>?
+            guard let signature = SecKeyCreateSignature(
+                key,
+                .ecdsaSignatureDigestX962SHA256,
+                digest as CFData,
+                &error
+            ) as Data? else {
+                let message = error?.takeRetainedValue() as Error? ?? SigningError.invalidSignature
+                throw message
+            }
+            return try SSHKeyFormat.ecdsaP256Signature(der: signature)
+
+        case .softwareEd25519:
+            var seed = try KeychainService.readSoftwareKey(id: record.id, context: context)
+            defer { seed.wipe() }
+            let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
+            guard SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation) == record.publicKeyBlob else {
+                throw KeychainError.publicKeyMismatch
+            }
+            let signature = try privateKey.signature(for: data)
+            return SSHKeyFormat.ed25519Signature(signature)
+
+        case .softwareP256:
+            var seed = try KeychainService.readSoftwareKey(id: record.id, context: context)
+            defer { seed.wipe() }
+            let privateKey = try P256.Signing.PrivateKey(rawRepresentation: seed)
+            guard SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation) == record.publicKeyBlob else {
+                throw KeychainError.publicKeyMismatch
+            }
+            let signature = try privateKey.signature(for: data)
+            return try SSHKeyFormat.ecdsaP256Signature(der: signature.derRepresentation)
+
+        case .yubikeyPIV:
+            guard let slot = record.pivSlot else { throw SigningError.unsupportedKey }
+            guard let pin, !pin.isEmpty else { throw SigningError.missingPIN }
+            let digest = Data(SHA256.hash(data: data))
+            let signature = try await PIVService.shared.sign(slot: slot, digest: digest, pin: pin)
+            if signature.count == 64 {
+                return try SSHKeyFormat.ecdsaP256Signature(raw: signature)
+            }
+            return try SSHKeyFormat.ecdsaP256Signature(der: signature)
+        }
+    }
+
+    func readSeedForBackup(record: KeyRecord, reason: String) async throws -> Data {
+        guard record.kind.canExportPrivateKey else { throw SigningError.unsupportedKey }
+        try await authorize(
+            record: record,
+            clientKey: "backup",
+            reason: reason,
+            reuse: 0,
+            allowPasswordFallback: true,
+            force: true
+        )
+        let context = try sessionContext(record: record, clientKey: "backup")
+        let seed = try KeychainService.readSoftwareKey(id: record.id, context: context)
+        sessions.removeValue(forKey: sessionKey(record: record, clientKey: "backup"))
+        return seed
+    }
+
+    func clearSessions() {
+        sessions.removeAll()
+    }
+
+    func authenticateStandalone(reason: String) async throws {
+        let context = LAContext()
+        context.localizedCancelTitle = "取消"
+        let policy = LAPolicy.deviceOwnerAuthentication
+        var evaluationError: NSError?
+        guard context.canEvaluatePolicy(policy, error: &evaluationError) else {
+            throw SigningError.authenticationUnavailable(
+                evaluationError?.localizedDescription ?? "此 Mac 未配置可用的认证方式"
+            )
+        }
+        do {
+            try await context.evaluatePolicy(policy, localizedReason: reason)
+        } catch {
+            throw mapLAError(error)
+        }
+    }
+
+    private func sessionKey(record: KeyRecord, clientKey: String) -> String {
+        "\(record.id.uuidString)|\(clientKey)|\(record.protection.rawValue)"
+    }
+
+    private func sessionContext(record: KeyRecord, clientKey: String) throws -> LAContext? {
+        if record.protection == .none || record.kind == .yubikeyPIV { return nil }
+        let key = sessionKey(record: record, clientKey: clientKey)
+        guard let session = sessions[key], session.expiresAt > Date() else {
+            throw SigningError.authorizationRequired
+        }
+        return session.context
+    }
+
+    private func mapLAError(_ error: Error) -> SigningError {
+        guard let laError = error as? LAError else {
+            return .authorizationFailed(error.localizedDescription)
+        }
+        switch laError.code {
+        case .userCancel, .appCancel, .systemCancel:
+            return .authorizationFailed("用户取消")
+        case .biometryNotAvailable, .biometryNotEnrolled:
+            return .authenticationUnavailable("Touch ID 不可用或未录入")
+        case .biometryLockout:
+            return .authorizationFailed("Touch ID 已锁定，请使用登录密码解锁")
+        case .userFallback:
+            return .authorizationFailed("已选择其他认证方式")
+        case .authenticationFailed:
+            return .authorizationFailed("认证失败")
+        default:
+            return .authorizationFailed(laError.localizedDescription)
+        }
+    }
+}
+
+extension SSHKeyFormat {
+    static func ecdsaP256Point(from keyBlob: Data) -> Data? {
+        var reader = SSHReader(keyBlob)
+        guard let type = try? reader.readStringUTF8(), type == SSHKeyAlgorithm.ecdsaP256.rawValue,
+              let curve = try? reader.readStringUTF8(), curve == "nistp256",
+              let point = try? reader.readString() else { return nil }
+        return point
+    }
+}

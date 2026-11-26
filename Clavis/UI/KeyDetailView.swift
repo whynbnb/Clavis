@@ -1,0 +1,277 @@
+import SwiftUI
+
+struct KeyDetailView: View {
+    @Environment(AppModel.self) private var model
+    let record: KeyRecord
+
+    @State private var draftName: String
+    @State private var draftComment: String
+    @State private var confirmDelete = false
+
+    init(record: KeyRecord) {
+        self.record = record
+        _draftName = State(initialValue: record.name)
+        _draftComment = State(initialValue: record.comment)
+    }
+
+    private var hasNameChanges: Bool {
+        draftName != record.name || draftComment != record.comment
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                if record.needsReenrollment {
+                    reenrollmentWarning
+                }
+                identityCard
+                policyCard
+                publicKeyCard
+                storageCard
+                actions
+            }
+            .padding(22)
+            .frame(maxWidth: 820, alignment: .leading)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .confirmationDialog(
+            "删除「\(record.name)」？",
+            isPresented: $confirmDelete,
+            titleVisibility: .visible
+        ) {
+            Button("删除密钥", role: .destructive) {
+                Task { await model.deleteKey(record) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(record.kind.isHardwareBound
+                 ? "YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。"
+                 : "密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。")
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.12))
+                    .frame(width: 58, height: 58)
+                Image(systemName: headerIcon)
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(record.name)
+                        .font(.title2.weight(.semibold))
+                    KeyKindBadge(kind: record.kind)
+                }
+                FingerprintText(fingerprint: record.fingerprint)
+                Text(record.secondaryLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                Task { await model.testSign(record) }
+            } label: {
+                Label("测试签名", systemImage: "checkmark.seal")
+            }
+            .disabled(!record.isUsable || model.isBusy)
+        }
+    }
+
+    private var headerIcon: String {
+        switch record.kind {
+        case .secureEnclaveP256: "cpu"
+        case .softwareEd25519, .softwareP256: "key.horizontal.fill"
+        case .yubikeyPIV: "creditcard.fill"
+        }
+    }
+
+    private var reenrollmentWarning: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("这个密钥需要重新登记").font(.subheadline.weight(.semibold))
+                Text("Secure Enclave 私钥无法导出。备份只恢复了公钥记录；请在当前 Mac 上生成一个新密钥，并把新的公钥更新到服务器。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var identityCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("身份信息", systemImage: "person.text.rectangle")
+                    .font(.headline)
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
+                    GridRow {
+                        fieldLabel("名称")
+                        TextField("密钥名称", text: $draftName)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 280)
+                    }
+                    GridRow {
+                        fieldLabel("注释")
+                        TextField("例如 tom@laptop", text: $draftComment)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 280)
+                    }
+                    GridRow {
+                        fieldLabel("算法")
+                        Text(record.algorithm.displayName)
+                            .foregroundStyle(.secondary)
+                    }
+                    GridRow {
+                        fieldLabel("创建时间")
+                        Text(record.createdAt.formatted(date: .abbreviated, time: .shortened))
+                            .foregroundStyle(.secondary)
+                    }
+                    GridRow {
+                        fieldLabel("最近使用")
+                        Text(record.lastUsedAt?.formatted(date: .abbreviated, time: .shortened) ?? "从未")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if hasNameChanges {
+                    HStack {
+                        Spacer()
+                        Button("保存名称与注释") {
+                            var updated = record
+                            updated.name = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+                            updated.comment = draftComment.trimmingCharacters(in: .whitespacesAndNewlines)
+                            Task { await model.updateKey(updated) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+        }
+    }
+
+    private var policyCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("Agent 访问策略", systemImage: "slider.horizontal.3")
+                    .font(.headline)
+                Toggle("在 agent 中列出这个密钥", isOn: Binding(
+                    get: { record.isListedInAgent },
+                    set: { value in
+                        var updated = record
+                        updated.isListedInAgent = value
+                        Task { await model.updateKey(updated) }
+                    }
+                ))
+                Text("关闭后，客户端看不到这个密钥，请求也会被拒绝。适合只偶尔使用的密钥。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Divider()
+
+                Picker("默认策略", selection: Binding(
+                    get: { record.accessPolicy },
+                    set: { value in
+                        var updated = record
+                        updated.accessPolicy = value
+                        Task { await model.updateKey(updated) }
+                    }
+                )) {
+                    ForEach([KeyAccessPolicy.ask, .allowSession, .deny], id: \.self) { policy in
+                        Text(policy.displayName).tag(policy)
+                    }
+                }
+                Text("“允许会话复用”仍会先询问一次，之后在设定时长内自动允许同一客户端。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Divider()
+
+                LabeledContent("认证方式", value: authLabel)
+                LabeledContent("密钥位置", value: record.kind.isHardwareBound ? "硬件 / 不可导出" : "Keychain / 可加密备份")
+            }
+        }
+    }
+
+    private var publicKeyCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("公钥", systemImage: "doc.text")
+                        .font(.headline)
+                    Spacer()
+                    CopyButton(text: record.authorizedKeysLine, label: "复制 authorized_keys 行")
+                    CopyButton(text: record.fingerprint, label: "复制指纹")
+                }
+                Text(record.authorizedKeysLine)
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .lineLimit(4)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+    }
+
+    private var storageCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("存储与迁移", systemImage: "externaldrive.badge.shield.checkmark")
+                    .font(.headline)
+                Text(storageDescription)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if record.kind == .yubikeyPIV, let slot = record.pivSlot {
+                    LabeledContent("PIV 槽位", value: slot)
+                    LabeledContent("PIN", value: "每次签名时输入，不保存")
+                }
+            }
+        }
+    }
+
+    private var actions: some View {
+        HStack {
+            Button(role: .destructive) {
+                confirmDelete = true
+            } label: {
+                Label("删除密钥", systemImage: "trash")
+            }
+            Spacer()
+            Text("删除前请确认服务器上的 authorized_keys 已更新。")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(width: 70, alignment: .leading)
+    }
+
+    private var authLabel: String {
+        switch record.kind {
+        case .yubikeyPIV: "YubiKey PIN + 触摸"
+        default: record.protection.displayName
+        }
+    }
+
+    private var storageDescription: String {
+        switch record.kind {
+        case .secureEnclaveP256:
+            return "私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。"
+        case .softwareEd25519, .softwareP256:
+            return "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别和 LocalAuthentication ACL 保护。加密备份可以把它迁移到另一台 Mac。"
+        case .yubikeyPIV:
+            return "私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。"
+        }
+    }
+}

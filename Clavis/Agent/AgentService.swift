@@ -1,0 +1,167 @@
+import Foundation
+
+actor AgentService {
+    private let keyStore: KeyStore
+    private let signer: SigningService
+    private let audit: AuditLog
+    private var locked = false
+
+    init(keyStore: KeyStore, signer: SigningService, audit: AuditLog) {
+        self.keyStore = keyStore
+        self.signer = signer
+        self.audit = audit
+    }
+
+    var isLocked: Bool { locked }
+
+    func handle(_ request: AgentRequest, client: ClientIdentity) async -> Data {
+        switch request {
+        case .requestIdentities:
+            if locked { return AgentProtocol.identitiesAnswer([]) }
+            let records = await keyStore.listedIdentities()
+            return AgentProtocol.identitiesAnswer(
+                records.map { ($0.publicKeyBlob, $0.comment.isEmpty ? $0.name : $0.comment) }
+            )
+
+        case let .sign(signRequest):
+            return await handleSign(signRequest, client: client)
+
+        case .lock:
+            await lock(detail: "通过 agent 协议锁定")
+            return Data([6]) // SSH_AGENT_SUCCESS
+
+        case .unlock:
+            // Unlocking must happen in the app after local authentication, never
+            // through a socket request from an arbitrary process.
+            await audit.append(
+                AuditEvent(kind: .signDenied, clientName: client.displayName, clientPID: client.pid, detail: "拒绝通过 socket 解锁")
+            )
+            return AgentProtocol.failure
+
+        case let .unsupported(type):
+            ClavisLog.agent.debug("Unsupported agent message: \(type)")
+            return AgentProtocol.failure
+        }
+    }
+
+    func setLocked(_ value: Bool, detail: String) async {
+        if value {
+            await lock(detail: detail)
+        } else {
+            locked = false
+            await signer.clearSessions()
+            await audit.append(AuditEvent(kind: .agentUnlocked, detail: detail))
+        }
+    }
+
+    func unlockWithAuthentication(reason: String) async throws {
+        try await signer.authenticateStandalone(reason: reason)
+        locked = false
+        await signer.clearSessions()
+        await audit.append(AuditEvent(kind: .agentUnlocked, detail: "应用内认证解锁"))
+    }
+
+    private func lock(detail: String) async {
+        locked = true
+        await signer.clearSessions()
+        await ApprovalCenter.shared.cancelAll(detail: "Agent 已锁定")
+        await audit.append(AuditEvent(kind: .agentLocked, detail: detail))
+    }
+
+    private func handleSign(_ signRequest: AgentSignRequestData, client: ClientIdentity) async -> Data {
+        if locked {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: "Agent 已锁定"
+                )
+            )
+            return AgentProtocol.failure
+        }
+
+        guard let record = await keyStore.record(matchingKeyBlob: signRequest.keyBlob) else {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: "请求的密钥不在 agent 中"
+                )
+            )
+            return AgentProtocol.failure
+        }
+
+        guard record.isListedInAgent, record.isUsable, record.accessPolicy != .deny else {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: "密钥策略拒绝"
+                )
+            )
+            return AgentProtocol.failure
+        }
+
+        let request = SignRequest(
+            record: record,
+            client: client,
+            data: signRequest.data,
+            flags: signRequest.flags
+        )
+        let decision = await ApprovalCenter.shared.request(request)
+
+        guard decision.action.isAllowed else {
+            let kind: AuditKind = decision.action == .timeout ? .signTimedOut : .signDenied
+            await audit.append(
+                AuditEvent(
+                    kind: kind,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: decision.detail
+                )
+            )
+            return AgentProtocol.failure
+        }
+
+        do {
+            let signature = try await signer.sign(
+                record: record,
+                data: signRequest.data,
+                clientKey: client.stableKey,
+                pin: decision.pin
+            )
+            await keyStore.markUsed(id: record.id)
+            await audit.append(
+                AuditEvent(
+                    kind: .signApproved,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: "来源：\(decision.source.rawValue)\(decision.detail.map { " · \($0)" } ?? "")"
+                )
+            )
+            return AgentProtocol.signResponse(signature)
+        } catch {
+            let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            await audit.append(
+                AuditEvent(
+                    kind: .signFailed,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: message
+                )
+            )
+            return AgentProtocol.failure
+        }
+    }
+}

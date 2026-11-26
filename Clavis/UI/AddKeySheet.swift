@@ -1,0 +1,324 @@
+import SwiftUI
+import CryptoKit
+import UniformTypeIdentifiers
+
+private enum AddMode: String, CaseIterable, Identifiable {
+    case secureEnclave
+    case ed25519
+    case importKey
+    case yubiKey
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .secureEnclave: "Secure Enclave"
+        case .ed25519: "Ed25519"
+        case .importKey: "导入"
+        case .yubiKey: "YubiKey"
+        }
+    }
+}
+
+struct AddKeySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var mode: AddMode = .secureEnclave
+    @State private var name = ""
+    @State private var comment = ""
+    @State private var protection: KeyProtection = .userPresence
+    @State private var importText = ""
+    @State private var importFileName = ""
+    @State private var showImporter = false
+    @State private var isBusy = false
+    @State private var errorMessage: String?
+    @State private var pivKeys: [PIVSlotInfo] = []
+    @State private var isScanningPIV = false
+    @State private var pivMessage: String?
+
+    private let secureEnclaveAvailable = SecureEnclave.isAvailable
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("类型", selection: $mode) {
+                        ForEach(AddMode.allCases) { item in
+                            Text(item.title).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: mode) { _, _ in
+                        errorMessage = nil
+                        if name.isEmpty { name = suggestedName }
+                    }
+                }
+
+                Section("名称") {
+                    TextField("例如 GitHub", text: $name)
+                    TextField("注释（可选）", text: $comment)
+                }
+
+                if mode != .yubiKey {
+                    Section("使用前认证") {
+                        Picker("保护方式", selection: $protection) {
+                            Text("Touch ID 或登录密码").tag(KeyProtection.userPresence)
+                            Text("仅 Touch ID").tag(KeyProtection.biometryCurrentSet)
+                            Text("不要求认证（不推荐）").tag(KeyProtection.none)
+                        }
+                        Text(protectionExplanation)
+                            .font(.caption)
+                            .foregroundStyle(protection == .none ? .orange : .secondary)
+                    }
+                }
+
+                switch mode {
+                case .secureEnclave:
+                    Section("Secure Enclave") {
+                        if secureEnclaveAvailable {
+                            Label("私钥在本机安全隔区生成，永不以明文离开硬件。", systemImage: "cpu")
+                                .font(.caption)
+                            Text("Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Label("这台 Mac 没有可用的 Secure Enclave。", systemImage: "xmark.octagon")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+
+                case .ed25519:
+                    Section("Ed25519") {
+                        Label("软件密钥保存在 Keychain 中，并受 ACL 保护。", systemImage: "key.horizontal")
+                            .font(.caption)
+                        Text("适合需要加密备份和跨 Mac 迁移的场景。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                case .importKey:
+                    Section("OpenSSH 私钥") {
+                        Button {
+                            showImporter = true
+                        } label: {
+                            Label(importFileName.isEmpty ? "选择私钥文件…" : importFileName, systemImage: "doc.badge.plus")
+                        }
+                        TextEditor(text: $importText)
+                            .font(.system(.caption, design: .monospaced))
+                            .frame(minHeight: 130)
+                            .overlay(alignment: .topLeading) {
+                                if importText.isEmpty {
+                                    Text("-----BEGIN OPENSSH PRIVATE KEY-----")
+                                        .font(.system(.caption, design: .monospaced))
+                                        .foregroundStyle(.tertiary)
+                                        .padding(.top, 8)
+                                        .padding(.leading, 5)
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                        Text("支持未加密的 Ed25519 与 ECDSA P-256。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。RSA 暂不支持。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                case .yubiKey:
+                    Section("YubiKey / PIV") {
+                        HStack {
+                            Button {
+                                Task { await scanPIV() }
+                            } label: {
+                                Label(isScanningPIV ? "正在扫描…" : "扫描 PIV 槽位", systemImage: "arrow.triangle.2.circlepath")
+                            }
+                            .disabled(isScanningPIV)
+                            if isScanningPIV {
+                                ProgressView().controlSize(.small)
+                            }
+                            Spacer()
+                        }
+                        if let pivMessage {
+                            Text(pivMessage)
+                                .font(.caption)
+                                .foregroundStyle(pivKeys.isEmpty ? Color.secondary : Color.red)
+                        }
+                        if !pivKeys.isEmpty {
+                            ForEach(pivKeys) { info in
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(info.label).font(.subheadline.weight(.medium))
+                                        Text(info.fingerprint)
+                                            .font(.system(.caption2, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Button("添加") {
+                                        Task { await addPIV(info) }
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .controlSize(.small)
+                                }
+                            }
+                        }
+                        Text("Clavis 只读取公钥，签名在 YubiKey 内完成。PIN 不会保存；触摸策略由 YubiKey 自身决定。请在 YubiKey Manager 中先创建 9A 或 9C 槽位的 P-256 密钥。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if let errorMessage {
+                    Section {
+                        Label(errorMessage, systemImage: "xmark.octagon.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("添加密钥")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                if mode != .yubiKey {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button {
+                            Task { await addKey() }
+                        } label: {
+                            if isBusy {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Text("添加")
+                            }
+                        }
+                        .disabled(isBusy || !canAdd)
+                    }
+                }
+            }
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.data],
+                allowsMultipleSelection: false
+            ) { result in
+                loadImportFile(result)
+            }
+        }
+        .frame(width: 620, height: 640)
+        .onAppear {
+            if name.isEmpty { name = suggestedName }
+        }
+    }
+
+    private var canAdd: Bool {
+        switch mode {
+        case .importKey:
+            return !importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .secureEnclave:
+            return secureEnclaveAvailable && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        default:
+            return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    private var suggestedName: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd"
+        switch mode {
+        case .secureEnclave: return "Secure Enclave \(formatter.string(from: Date()))"
+        case .ed25519: return "Ed25519 \(formatter.string(from: Date()))"
+        case .importKey: return ""
+        case .yubiKey: return "YubiKey \(formatter.string(from: Date()))"
+        }
+    }
+
+    private var protectionExplanation: String {
+        switch protection {
+        case .biometryCurrentSet:
+            return "每次签名都要求 Touch ID；如果重新录入指纹，密钥会失效。"
+        case .userPresence:
+            return "优先 Touch ID，失败时允许使用 macOS 登录密码。"
+        case .none:
+            return "签名仍会显示确认面板，但不会触发 Touch ID。任何能访问 socket 的本地进程都可能在你离开时使用它。"
+        }
+    }
+
+    private func addKey() async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            switch mode {
+            case .secureEnclave:
+                try await model.addSecureEnclaveKey(
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
+                    protection: protection
+                )
+            case .ed25519:
+                try await model.addSoftwareKey(
+                    kind: .softwareEd25519,
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
+                    protection: protection
+                )
+            case .importKey:
+                try await model.importKey(
+                    pem: importText,
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    protection: protection
+                )
+            case .yubiKey:
+                return
+            }
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func loadImportFile(_ result: Result<[URL], Error>) {
+        do {
+            guard let url = try result.get().first else { return }
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            importText = try String(contentsOf: url, encoding: .utf8)
+            importFileName = url.lastPathComponent
+            if name.isEmpty {
+                name = url.deletingPathExtension().lastPathComponent
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func scanPIV() async {
+        isScanningPIV = true
+        pivMessage = nil
+        defer { isScanningPIV = false }
+        do {
+            pivKeys = try await model.scanPIVKeys()
+            pivMessage = pivKeys.isEmpty ? "没有找到带公钥的 PIV 槽位。" : nil
+        } catch {
+            pivKeys = []
+            pivMessage = error.localizedDescription
+        }
+    }
+
+    private func addPIV(_ info: PIVSlotInfo) async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            try await model.addPIVKey(
+                info,
+                name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? info.label
+                    : name,
+                comment: comment.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            pivKeys.removeAll { $0.slot == info.slot }
+            if pivKeys.isEmpty { dismiss() }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

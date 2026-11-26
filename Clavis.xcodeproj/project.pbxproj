@@ -1,0 +1,648 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05F8588601B2A592074520DC /* AppPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D86D607031ED148E6FAF73D /* AppPaths.swift */; };
+		0FF16CDAAABBE80A599DE122 /* AgentServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403DD69176408201DA06C2E7 /* AgentServer.swift */; };
+		1071E4AEC0B5D94A12F84581 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EC68E5884739A548E9C6F48 /* ActivityView.swift */; };
+		1E4A1D3AE70B0E759DE5BF56 /* SSHWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 128B63307B68E2E88D7B2E7C /* SSHWire.swift */; };
+		2893C9E465FECC10777124B0 /* ApprovalPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 084DB6DB347C464831DB5776 /* ApprovalPanelController.swift */; };
+		2C5C7D7B6FC14B10084033B8 /* SecureBytes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2704D11C0508DE3FAA5F90AD /* SecureBytes.swift */; };
+		31D94C16538717C14988B21B /* KeyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3936CE8ED03B83C899F818AD /* KeyDetailView.swift */; };
+		45AADAA6A2F1227D07F8F5E9 /* AddKeySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 876E0875DDD9AFAC31F64380 /* AddKeySheet.swift */; };
+		4912BC1448B8B4491EF9B84C /* KeysView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0620182BA3F76ED4E8F285E /* KeysView.swift */; };
+		4B1C2858C452F684DED822E1 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46C1A929D986C4836D87832F /* Components.swift */; };
+		4C67DB796D30B8B099615B2E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3EF9D33F89ABA37D1B82F8FF /* Assets.xcassets */; };
+		51E122E6FE1CF2328D24A50E /* OpenSSHKeyParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712AC28C89AA0E86F1B6BED0 /* OpenSSHKeyParser.swift */; };
+		552FD8385B200DBA6FF21FBA /* KeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEACCD6E056DCC9EFEC08569 /* KeyStore.swift */; };
+		581CFE97945AD9355E76015C /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278258EF610D4EBBE4FDBF20 /* SettingsStore.swift */; };
+		630D0398C22F90F2D635CCB1 /* ApprovalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73A6F3996D103313A53AC6A /* ApprovalView.swift */; };
+		665C46A7882BA371707786D9 /* BackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D9C2051BC25B3831A0B1A4 /* BackupView.swift */; };
+		6D14396C7337D060ABB43B41 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 025B992A1A9C34966590B510 /* AppModel.swift */; };
+		7427E98565E1F6628AD24939 /* PIVService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7C3F55EC17F1276D8639B8 /* PIVService.swift */; };
+		7E15307E39AFE4D25C46F9CE /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6A3447A46F4274EFA19354 /* OverviewView.swift */; };
+		8196823167A96412544EA86E /* BackupCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 084B6C84513275AAA525B03F /* BackupCryptoTests.swift */; };
+		8AC3CC2D91DA4E2CF8C0D932 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C262B8BC8582D9F894C39AC /* NotificationService.swift */; };
+		8CF002B01A19E3AEC991F99C /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC139A2AEF8492CA4CC73DF /* BackupService.swift */; };
+		8F51D0C004FEF08556EEE30F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83F37D0114822D7B2077D3F0 /* SettingsView.swift */; };
+		975D219F1DCB93A11DA0F392 /* ApprovalModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54ED77D1002C3D16EA6C2A59 /* ApprovalModels.swift */; };
+		998BC5CDAE89ED8576D76FC0 /* SSHFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF7475C1630601764E518AF /* SSHFormatTests.swift */; };
+		AC5CE32EAB931BC15FAEE790 /* SSHKeyFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB1774A1A4ABB2A206E123D /* SSHKeyFormat.swift */; };
+		B288C1564FD3A5CA715AEE40 /* ClavisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80F8C63EDE5E09B0FB7067F /* ClavisApp.swift */; };
+		B9E44CB25B9AE98C83FBA6E7 /* SigningService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B104AF5551959772DFFAD4 /* SigningService.swift */; };
+		BF38B158264E417BDE4A5000 /* KeyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 641085CF63B0726D219C0AB1 /* KeyRecord.swift */; };
+		C60ADA24E59FC3CF515576E8 /* AgentProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01C5013A41B94416A64F80E3 /* AgentProtocol.swift */; };
+		D66C96091B1897955831FAEA /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1560E137329ED12ACFFB2477 /* RootView.swift */; };
+		DD76AF30E1AFACFF2AE73961 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80943039EC1460C4666EB4C7 /* MenuBarView.swift */; };
+		E1494C2A982F25958CFB9AA1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659E1DD0F53FBE2D918EBE5C /* AppDelegate.swift */; };
+		E3053A706A080DBB4523187C /* AgentProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F22AD52CE76F0C4C30B31C /* AgentProtocolTests.swift */; };
+		F00A853DE64CB1C8403346D6 /* OpenSSHKeyParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4601E132C8111398E4F460DF /* OpenSSHKeyParserTests.swift */; };
+		F0E54ED685237ECEDA829FA7 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC35EA824F6A4C9D721A887A /* KeychainService.swift */; };
+		F0F0A4766E44EEAE6D6E6A38 /* ApprovalCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E58B1A22976F425C3C399DA2 /* ApprovalCenter.swift */; };
+		F1B2AF540CED64C7F5639EBE /* AgentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D73C54F8D4D75DF64959DFD8 /* AgentService.swift */; };
+		F30A63736C8EA9188596256C /* AuditLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8430FEEACE2B3DD8D7121120 /* AuditLog.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9C15B39822778498360519EF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87A6CC0588C607C5399160C6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D6FE17FA964BA9FB7FC4EC18;
+			remoteInfo = Clavis;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		01C5013A41B94416A64F80E3 /* AgentProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentProtocol.swift; sourceTree = "<group>"; };
+		025B992A1A9C34966590B510 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		04B104AF5551959772DFFAD4 /* SigningService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SigningService.swift; sourceTree = "<group>"; };
+		084B6C84513275AAA525B03F /* BackupCryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCryptoTests.swift; sourceTree = "<group>"; };
+		084DB6DB347C464831DB5776 /* ApprovalPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalPanelController.swift; sourceTree = "<group>"; };
+		0D86D607031ED148E6FAF73D /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
+		11F22AD52CE76F0C4C30B31C /* AgentProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentProtocolTests.swift; sourceTree = "<group>"; };
+		128B63307B68E2E88D7B2E7C /* SSHWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHWire.swift; sourceTree = "<group>"; };
+		1560E137329ED12ACFFB2477 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		26D9C2051BC25B3831A0B1A4 /* BackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupView.swift; sourceTree = "<group>"; };
+		2704D11C0508DE3FAA5F90AD /* SecureBytes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureBytes.swift; sourceTree = "<group>"; };
+		278258EF610D4EBBE4FDBF20 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
+		3936CE8ED03B83C899F818AD /* KeyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyDetailView.swift; sourceTree = "<group>"; };
+		3C262B8BC8582D9F894C39AC /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		3EC68E5884739A548E9C6F48 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		3EF9D33F89ABA37D1B82F8FF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		403DD69176408201DA06C2E7 /* AgentServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentServer.swift; sourceTree = "<group>"; };
+		4601E132C8111398E4F460DF /* OpenSSHKeyParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenSSHKeyParserTests.swift; sourceTree = "<group>"; };
+		46C1A929D986C4836D87832F /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		54ED77D1002C3D16EA6C2A59 /* ApprovalModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalModels.swift; sourceTree = "<group>"; };
+		5D2D5EF09E956F001BB97806 /* Clavis.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Clavis.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		641085CF63B0726D219C0AB1 /* KeyRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRecord.swift; sourceTree = "<group>"; };
+		659E1DD0F53FBE2D918EBE5C /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		712AC28C89AA0E86F1B6BED0 /* OpenSSHKeyParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenSSHKeyParser.swift; sourceTree = "<group>"; };
+		7A7C3F55EC17F1276D8639B8 /* PIVService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PIVService.swift; sourceTree = "<group>"; };
+		7BC139A2AEF8492CA4CC73DF /* BackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupService.swift; sourceTree = "<group>"; };
+		80943039EC1460C4666EB4C7 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		83F37D0114822D7B2077D3F0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		8430FEEACE2B3DD8D7121120 /* AuditLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditLog.swift; sourceTree = "<group>"; };
+		876E0875DDD9AFAC31F64380 /* AddKeySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddKeySheet.swift; sourceTree = "<group>"; };
+		9FB1774A1A4ABB2A206E123D /* SSHKeyFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHKeyFormat.swift; sourceTree = "<group>"; };
+		B0620182BA3F76ED4E8F285E /* KeysView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeysView.swift; sourceTree = "<group>"; };
+		B73A6F3996D103313A53AC6A /* ApprovalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalView.swift; sourceTree = "<group>"; };
+		B80F8C63EDE5E09B0FB7067F /* ClavisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClavisApp.swift; sourceTree = "<group>"; };
+		C8F8134257A5559F8140167F /* ClavisTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ClavisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CEACCD6E056DCC9EFEC08569 /* KeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyStore.swift; sourceTree = "<group>"; };
+		CF6A3447A46F4274EFA19354 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
+		D73C54F8D4D75DF64959DFD8 /* AgentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentService.swift; sourceTree = "<group>"; };
+		E58B1A22976F425C3C399DA2 /* ApprovalCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalCenter.swift; sourceTree = "<group>"; };
+		EC35EA824F6A4C9D721A887A /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
+		FFF7475C1630601764E518AF /* SSHFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHFormatTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1EA8C6E91C0FC397242383BD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5D2D5EF09E956F001BB97806 /* Clavis.app */,
+				C8F8134257A5559F8140167F /* ClavisTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		212E0FFFF3837098C44B73F0 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				0D86D607031ED148E6FAF73D /* AppPaths.swift */,
+				8430FEEACE2B3DD8D7121120 /* AuditLog.swift */,
+				2704D11C0508DE3FAA5F90AD /* SecureBytes.swift */,
+				9FB1774A1A4ABB2A206E123D /* SSHKeyFormat.swift */,
+				128B63307B68E2E88D7B2E7C /* SSHWire.swift */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		23E245E9B3390FA119C3357E /* Keys */ = {
+			isa = PBXGroup;
+			children = (
+				EC35EA824F6A4C9D721A887A /* KeychainService.swift */,
+				641085CF63B0726D219C0AB1 /* KeyRecord.swift */,
+				CEACCD6E056DCC9EFEC08569 /* KeyStore.swift */,
+				712AC28C89AA0E86F1B6BED0 /* OpenSSHKeyParser.swift */,
+				7A7C3F55EC17F1276D8639B8 /* PIVService.swift */,
+			);
+			path = Keys;
+			sourceTree = "<group>";
+		};
+		552846C685DCA86905500F1C /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				E58B1A22976F425C3C399DA2 /* ApprovalCenter.swift */,
+				54ED77D1002C3D16EA6C2A59 /* ApprovalModels.swift */,
+				084DB6DB347C464831DB5776 /* ApprovalPanelController.swift */,
+				B73A6F3996D103313A53AC6A /* ApprovalView.swift */,
+				3C262B8BC8582D9F894C39AC /* NotificationService.swift */,
+				04B104AF5551959772DFFAD4 /* SigningService.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		5CF8F0377478F72D1F019C32 /* Agent */ = {
+			isa = PBXGroup;
+			children = (
+				01C5013A41B94416A64F80E3 /* AgentProtocol.swift */,
+				403DD69176408201DA06C2E7 /* AgentServer.swift */,
+				D73C54F8D4D75DF64959DFD8 /* AgentService.swift */,
+			);
+			path = Agent;
+			sourceTree = "<group>";
+		};
+		618D84A5CF0CD10A44DA8B47 /* Backup */ = {
+			isa = PBXGroup;
+			children = (
+				7BC139A2AEF8492CA4CC73DF /* BackupService.swift */,
+			);
+			path = Backup;
+			sourceTree = "<group>";
+		};
+		77D100D22D580D259613F232 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				3EF9D33F89ABA37D1B82F8FF /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		78DEF5EDC91EFBBCE25C0919 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				3EC68E5884739A548E9C6F48 /* ActivityView.swift */,
+				876E0875DDD9AFAC31F64380 /* AddKeySheet.swift */,
+				26D9C2051BC25B3831A0B1A4 /* BackupView.swift */,
+				46C1A929D986C4836D87832F /* Components.swift */,
+				3936CE8ED03B83C899F818AD /* KeyDetailView.swift */,
+				B0620182BA3F76ED4E8F285E /* KeysView.swift */,
+				80943039EC1460C4666EB4C7 /* MenuBarView.swift */,
+				CF6A3447A46F4274EFA19354 /* OverviewView.swift */,
+				1560E137329ED12ACFFB2477 /* RootView.swift */,
+				83F37D0114822D7B2077D3F0 /* SettingsView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		7D2927D5959CAAF74F750455 = {
+			isa = PBXGroup;
+			children = (
+				AC65E2D75EB32E12A33E4FD5 /* Clavis */,
+				A4CF667220B18CD7D0F9D1DD /* ClavisTests */,
+				1EA8C6E91C0FC397242383BD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A4CF667220B18CD7D0F9D1DD /* ClavisTests */ = {
+			isa = PBXGroup;
+			children = (
+				11F22AD52CE76F0C4C30B31C /* AgentProtocolTests.swift */,
+				084B6C84513275AAA525B03F /* BackupCryptoTests.swift */,
+				4601E132C8111398E4F460DF /* OpenSSHKeyParserTests.swift */,
+				FFF7475C1630601764E518AF /* SSHFormatTests.swift */,
+			);
+			path = ClavisTests;
+			sourceTree = "<group>";
+		};
+		AC65E2D75EB32E12A33E4FD5 /* Clavis */ = {
+			isa = PBXGroup;
+			children = (
+				5CF8F0377478F72D1F019C32 /* Agent */,
+				E4CF20F0809491F4543430C1 /* App */,
+				552846C685DCA86905500F1C /* Auth */,
+				618D84A5CF0CD10A44DA8B47 /* Backup */,
+				23E245E9B3390FA119C3357E /* Keys */,
+				77D100D22D580D259613F232 /* Resources */,
+				212E0FFFF3837098C44B73F0 /* Support */,
+				78DEF5EDC91EFBBCE25C0919 /* UI */,
+			);
+			path = Clavis;
+			sourceTree = "<group>";
+		};
+		E4CF20F0809491F4543430C1 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				659E1DD0F53FBE2D918EBE5C /* AppDelegate.swift */,
+				025B992A1A9C34966590B510 /* AppModel.swift */,
+				B80F8C63EDE5E09B0FB7067F /* ClavisApp.swift */,
+				278258EF610D4EBBE4FDBF20 /* SettingsStore.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D6FE17FA964BA9FB7FC4EC18 /* Clavis */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6A5EC0F77CA10808AF56D8CA /* Build configuration list for PBXNativeTarget "Clavis" */;
+			buildPhases = (
+				760C3D64FBB474CCFB64B1DD /* Sources */,
+				3A7B681493ECE75FAA7A8BAF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Clavis;
+			packageProductDependencies = (
+			);
+			productName = Clavis;
+			productReference = 5D2D5EF09E956F001BB97806 /* Clavis.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F19C7445CE3B86C3FA4E2645 /* ClavisTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4EF575CBD9475FDE32D9B590 /* Build configuration list for PBXNativeTarget "ClavisTests" */;
+			buildPhases = (
+				82CCDCC0B6C5C69D807DE9DF /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				11048738855EA1CE88B88DBA /* PBXTargetDependency */,
+			);
+			name = ClavisTests;
+			packageProductDependencies = (
+			);
+			productName = ClavisTests;
+			productReference = C8F8134257A5559F8140167F /* ClavisTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		87A6CC0588C607C5399160C6 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					D6FE17FA964BA9FB7FC4EC18 = {
+						DevelopmentTeam = N92PMG7782;
+						ProvisioningStyle = Manual;
+					};
+					F19C7445CE3B86C3FA4E2645 = {
+						DevelopmentTeam = N92PMG7782;
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 288358353FA2CFC0C485980C /* Build configuration list for PBXProject "Clavis" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7D2927D5959CAAF74F750455;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1EA8C6E91C0FC397242383BD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D6FE17FA964BA9FB7FC4EC18 /* Clavis */,
+				F19C7445CE3B86C3FA4E2645 /* ClavisTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3A7B681493ECE75FAA7A8BAF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4C67DB796D30B8B099615B2E /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		760C3D64FBB474CCFB64B1DD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1071E4AEC0B5D94A12F84581 /* ActivityView.swift in Sources */,
+				45AADAA6A2F1227D07F8F5E9 /* AddKeySheet.swift in Sources */,
+				C60ADA24E59FC3CF515576E8 /* AgentProtocol.swift in Sources */,
+				0FF16CDAAABBE80A599DE122 /* AgentServer.swift in Sources */,
+				F1B2AF540CED64C7F5639EBE /* AgentService.swift in Sources */,
+				E1494C2A982F25958CFB9AA1 /* AppDelegate.swift in Sources */,
+				6D14396C7337D060ABB43B41 /* AppModel.swift in Sources */,
+				05F8588601B2A592074520DC /* AppPaths.swift in Sources */,
+				F0F0A4766E44EEAE6D6E6A38 /* ApprovalCenter.swift in Sources */,
+				975D219F1DCB93A11DA0F392 /* ApprovalModels.swift in Sources */,
+				2893C9E465FECC10777124B0 /* ApprovalPanelController.swift in Sources */,
+				630D0398C22F90F2D635CCB1 /* ApprovalView.swift in Sources */,
+				F30A63736C8EA9188596256C /* AuditLog.swift in Sources */,
+				8CF002B01A19E3AEC991F99C /* BackupService.swift in Sources */,
+				665C46A7882BA371707786D9 /* BackupView.swift in Sources */,
+				B288C1564FD3A5CA715AEE40 /* ClavisApp.swift in Sources */,
+				4B1C2858C452F684DED822E1 /* Components.swift in Sources */,
+				31D94C16538717C14988B21B /* KeyDetailView.swift in Sources */,
+				BF38B158264E417BDE4A5000 /* KeyRecord.swift in Sources */,
+				552FD8385B200DBA6FF21FBA /* KeyStore.swift in Sources */,
+				F0E54ED685237ECEDA829FA7 /* KeychainService.swift in Sources */,
+				4912BC1448B8B4491EF9B84C /* KeysView.swift in Sources */,
+				DD76AF30E1AFACFF2AE73961 /* MenuBarView.swift in Sources */,
+				8AC3CC2D91DA4E2CF8C0D932 /* NotificationService.swift in Sources */,
+				51E122E6FE1CF2328D24A50E /* OpenSSHKeyParser.swift in Sources */,
+				7E15307E39AFE4D25C46F9CE /* OverviewView.swift in Sources */,
+				7427E98565E1F6628AD24939 /* PIVService.swift in Sources */,
+				D66C96091B1897955831FAEA /* RootView.swift in Sources */,
+				AC5CE32EAB931BC15FAEE790 /* SSHKeyFormat.swift in Sources */,
+				1E4A1D3AE70B0E759DE5BF56 /* SSHWire.swift in Sources */,
+				2C5C7D7B6FC14B10084033B8 /* SecureBytes.swift in Sources */,
+				581CFE97945AD9355E76015C /* SettingsStore.swift in Sources */,
+				8F51D0C004FEF08556EEE30F /* SettingsView.swift in Sources */,
+				B9E44CB25B9AE98C83FBA6E7 /* SigningService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		82CCDCC0B6C5C69D807DE9DF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E3053A706A080DBB4523187C /* AgentProtocolTests.swift in Sources */,
+				8196823167A96412544EA86E /* BackupCryptoTests.swift in Sources */,
+				F00A853DE64CB1C8403346D6 /* OpenSSHKeyParserTests.swift in Sources */,
+				998BC5CDAE89ED8576D76FC0 /* SSHFormatTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		11048738855EA1CE88B88DBA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D6FE17FA964BA9FB7FC4EC18 /* Clavis */;
+			targetProxy = 9C15B39822778498360519EF /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		00625FAD165797F1B1863089 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = N92PMG7782;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		46E1A963A8D16831BC699341 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = N92PMG7782;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.ClavisTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Clavis.app/Contents/MacOS/Clavis";
+			};
+			name = Release;
+		};
+		46EF0D46C94982F64ACB14C5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = N92PMG7782;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		645D584303C8517AD1D34B8F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = N92PMG7782;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.ClavisTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Clavis.app/Contents/MacOS/Clavis";
+			};
+			name = Debug;
+		};
+		64B6351F32E6C615FA3C01B5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Clavis/Resources/Clavis.entitlements;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = YES;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Clavis/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_CODE_SIGN_FLAGS = "";
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Clavis;
+				PRODUCT_NAME = Clavis;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		D867B54AEF30107B5F5B0D20 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Clavis/Resources/Clavis.entitlements;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = YES;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Clavis/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_CODE_SIGN_FLAGS = "";
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Clavis;
+				PRODUCT_NAME = Clavis;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		288358353FA2CFC0C485980C /* Build configuration list for PBXProject "Clavis" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				46EF0D46C94982F64ACB14C5 /* Debug */,
+				00625FAD165797F1B1863089 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4EF575CBD9475FDE32D9B590 /* Build configuration list for PBXNativeTarget "ClavisTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				645D584303C8517AD1D34B8F /* Debug */,
+				46E1A963A8D16831BC699341 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6A5EC0F77CA10808AF56D8CA /* Build configuration list for PBXNativeTarget "Clavis" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D867B54AEF30107B5F5B0D20 /* Debug */,
+				64B6351F32E6C615FA3C01B5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 87A6CC0588C607C5399160C6 /* Project object */;
+}

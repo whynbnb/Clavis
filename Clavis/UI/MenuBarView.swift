@@ -1,0 +1,95 @@
+import SwiftUI
+import AppKit
+
+struct MenuBarView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @State private var approval = ApprovalCenter.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: model.locked ? "lock.shield.fill" : "key.horizontal.fill")
+                    .font(.title2)
+                    .foregroundStyle(model.locked ? .orange : Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Clavis").font(.headline)
+                    Text(model.agentRunning
+                         ? (model.locked ? "Agent 已锁定" : "Agent 运行中")
+                         : "Agent 已停止")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if approval.pendingCount > 0 {
+                    Text("\(approval.pendingCount)")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.orange, in: Capsule())
+                }
+            }
+
+            Divider()
+
+            if approval.pendingCount > 0 {
+                Text("有 \(approval.pendingCount) 个签名请求等待确认。")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
+            Button {
+                openMain()
+            } label: {
+                Label("打开 Clavis", systemImage: "macwindow")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+
+            Button {
+                Task {
+                    if model.locked { await model.unlock() } else { await model.lock() }
+                }
+            } label: {
+                Label(model.locked ? "解锁 Agent" : "锁定 Agent",
+                      systemImage: model.locked ? "lock.open" : "lock")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+            .disabled(!model.agentRunning || model.isBusy)
+
+            Button {
+                model.agentRunning ? model.stopAgent() : model.startAgent()
+            } label: {
+                Label(model.agentRunning ? "停止 Agent" : "启动 Agent",
+                      systemImage: model.agentRunning ? "stop.circle" : "play.circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+
+            Divider()
+
+            Text(model.socketPath)
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                Label("退出 Clavis", systemImage: "power")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(14)
+        .frame(width: 320)
+    }
+
+    private func openMain() {
+        openWindow(id: "main")
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
