@@ -129,7 +129,7 @@ actor KeyStore {
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
-            throw KeychainError.invalidImportedKey("这个密钥已经存在。")
+            throw KeychainError.invalidImportedKey(L10n.t("这个密钥已经存在。"))
         }
         let id = UUID()
         try KeychainService.storeSoftwareKey(id: id, seed: imported.secret.data, protection: protection)
@@ -158,10 +158,10 @@ actor KeyStore {
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
-            throw KeychainError.invalidImportedKey("YubiKey PIV 公钥不是 P-256。")
+            throw KeychainError.invalidImportedKey(L10n.t("YubiKey PIV 公钥不是 P-256。"))
         }
         if records.contains(where: { $0.publicKeyBlob == publicKeyBlob }) {
-            throw KeychainError.invalidImportedKey("这个 YubiKey 密钥已经添加。")
+            throw KeychainError.invalidImportedKey(L10n.t("这个 YubiKey 密钥已经添加。"))
         }
         let record = KeyRecord(
             name: name,
@@ -271,18 +271,18 @@ actor KeyStore {
         switch key.kind {
         case .softwareEd25519, .softwareP256:
             guard let seed = key.seed, seed.count == 32 else {
-                throw KeychainError.invalidImportedKey("备份中缺少私钥材料。")
+                throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
             }
             switch key.kind {
             case .softwareEd25519:
                 let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
                 guard SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation) == key.publicKeyBlob else {
-                    throw KeychainError.invalidImportedKey("Ed25519 私钥与公钥不匹配。")
+                    throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
                 }
             case .softwareP256:
                 let privateKey = try P256.Signing.PrivateKey(rawRepresentation: seed)
                 guard SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation) == key.publicKeyBlob else {
-                    throw KeychainError.invalidImportedKey("P-256 私钥与公钥不匹配。")
+                    throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
                 }
             default:
                 break

@@ -9,11 +9,11 @@ enum AgentServerError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .alreadyRunning:
-            return "另一个 Clavis agent 正在使用这个 socket。"
+            return L10n.t("另一个 Clavis agent 正在使用这个 socket。")
         case .socketPathTooLong:
-            return "socket 路径超过系统上限（104 字节）。"
+            return L10n.t("socket 路径超过系统上限（104 字节）。")
         case let .system(operation, code):
-            return "\(operation) 失败：\(String(cString: strerror(code))) (\(code))"
+            return L10n.t("%@ 失败：%@ (%@)", operation, String(cString: strerror(code)), String(code))
         }
     }
 }

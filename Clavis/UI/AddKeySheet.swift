@@ -14,7 +14,7 @@ private enum AddMode: String, CaseIterable, Identifiable {
         switch self {
         case .secureEnclave: "Secure Enclave"
         case .ed25519: "Ed25519"
-        case .importKey: "导入"
+        case .importKey: L10n.t("导入")
         case .yubiKey: "YubiKey"
         }
     }
@@ -23,6 +23,7 @@ private enum AddMode: String, CaseIterable, Identifiable {
 struct AddKeySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
 
     @State private var mode: AddMode = KeychainService.usesDataProtectionKeychain ? .secureEnclave : .ed25519
     @State private var name = ""
@@ -50,6 +51,7 @@ struct AddKeySheet: View {
     private let secureEnclavePersistable = KeychainService.usesDataProtectionKeychain
 
     var body: some View {
+        let _ = locale
         NavigationStack {
             Form {
                 Section {
@@ -99,8 +101,8 @@ struct AddKeySheet: View {
 
                         Toggle("允许之后修改策略", isOn: $policyEditable)
                         Text(policyEditable
-                             ? "之后可在密钥详情中点击「修改」调整；改动会写入活动日志。"
-                             : "策略在创建后锁定为只读。")
+                             ? L10n.t("之后可在密钥详情中点击「修改」调整；改动会写入活动日志。")
+                             : L10n.t("策略在创建后锁定为只读。"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -161,7 +163,8 @@ struct AddKeySheet: View {
                         Button {
                             showImporter = true
                         } label: {
-                            Label(importFileName.isEmpty ? "选择私钥文件…" : importFileName, systemImage: "doc.badge.plus")
+                            Label(importFileName.isEmpty ? L10n.t("选择私钥文件…") : importFileName,
+                                  systemImage: "doc.badge.plus")
                         }
                         TextEditor(text: $importText)
                             .font(.system(.caption, design: .monospaced))
@@ -187,7 +190,8 @@ struct AddKeySheet: View {
                             Button {
                                 Task { await scanPIV() }
                             } label: {
-                                Label(isScanningPIV ? "正在扫描…" : "扫描 PIV 槽位", systemImage: "arrow.triangle.2.circlepath")
+                                Label(isScanningPIV ? L10n.t("正在扫描…") : L10n.t("扫描 PIV 槽位"),
+                                      systemImage: "arrow.triangle.2.circlepath")
                             }
                             .disabled(isScanningPIV)
                             if isScanningPIV {
@@ -305,14 +309,14 @@ struct AddKeySheet: View {
     private var protectionExplanation: String {
         switch protection {
         case .biometryCurrentSet:
-            return "每次签名都要求 Touch ID；如果重新录入指纹，密钥会失效。"
+            return L10n.t("每次签名都要求 Touch ID；如果重新录入指纹，密钥会失效。")
         case .userPresence:
-            return "优先 Touch ID，失败时允许使用 macOS 登录密码。"
+            return L10n.t("优先 Touch ID，失败时允许使用 macOS 登录密码。")
         case .none:
             if accessPolicy == .allowSilent {
-                return "不要求认证且不询问：签名将完全不经过确认，任何能访问 socket 的本地进程都可以使用。"
+                return L10n.t("不要求认证且不询问：签名将完全不经过确认，任何能访问 socket 的本地进程都可以使用。")
             }
-            return "签名仍会显示确认面板，但不会触发 Touch ID。任何能访问 socket 的本地进程都可能在你离开时使用它。"
+            return L10n.t("签名仍会显示确认面板，但不会触发 Touch ID。任何能访问 socket 的本地进程都可能在你离开时使用它。")
         }
     }
 
@@ -377,7 +381,7 @@ struct AddKeySheet: View {
         defer { isScanningPIV = false }
         do {
             pivKeys = try await model.scanPIVKeys()
-            pivMessage = pivKeys.isEmpty ? "没有找到带公钥的 PIV 槽位。" : nil
+            pivMessage = pivKeys.isEmpty ? L10n.t("没有找到带公钥的 PIV 槽位。") : nil
         } catch {
             pivKeys = []
             pivMessage = error.localizedDescription

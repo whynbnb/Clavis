@@ -17,9 +17,11 @@ struct Card<Content: View>: View {
 }
 
 struct KeyKindBadge: View {
+    @Environment(\.locale) private var locale
     let kind: KeyKind
 
     var body: some View {
+        let _ = locale
         Label(kind.displayName, systemImage: icon)
             .font(.caption2.weight(.medium))
             .padding(.horizontal, 8)
@@ -48,14 +50,16 @@ struct KeyKindBadge: View {
 
 struct CopyButton: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
     let text: String
     var label: String = "复制"
 
     var body: some View {
+        let _ = locale
         Button {
             model.copyToPasteboard(text)
         } label: {
-            Label(label, systemImage: "doc.on.doc")
+            Label(L10n.t(label), systemImage: "doc.on.doc")
         }
         .buttonStyle(.borderless)
         .font(.caption)
@@ -118,10 +122,5 @@ struct EmptyHint: View {
 }
 
 extension Date {
-    var shortRelative: String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.unitsStyle = .short
-        return formatter.localizedString(for: self, relativeTo: Date())
-    }
+    var shortRelative: String { L10n.shortRelative(self) }
 }

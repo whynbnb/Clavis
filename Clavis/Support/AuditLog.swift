@@ -52,22 +52,22 @@ struct AuditEvent: Identifiable, Codable, Hashable, Sendable {
 
     var title: String {
         switch kind {
-        case .signApproved: "签名已允许"
-        case .signDenied: "签名已拒绝"
-        case .signTimedOut: "签名请求超时"
-        case .signFailed: "签名失败"
-        case .agentStarted: "Agent 已启动"
-        case .agentStopped: "Agent 已停止"
-        case .agentLocked: "Agent 已锁定"
-        case .agentUnlocked: "Agent 已解锁"
-        case .keyAdded: "已添加密钥"
-        case .keyRemoved: "已删除密钥"
-        case .keyImported: "已导入密钥"
-        case .keyPolicyChanged: "访问策略已更改"
-        case .backupExported: "已导出备份"
-        case .backupImported: "已导入备份"
-        case .notificationAction: "通知操作"
-        case .screenLocked: "屏幕已锁定"
+        case .signApproved: L10n.t("签名已允许")
+        case .signDenied: L10n.t("签名已拒绝")
+        case .signTimedOut: L10n.t("签名请求超时")
+        case .signFailed: L10n.t("签名失败")
+        case .agentStarted: L10n.t("Agent 已启动")
+        case .agentStopped: L10n.t("Agent 已停止")
+        case .agentLocked: L10n.t("Agent 已锁定")
+        case .agentUnlocked: L10n.t("Agent 已解锁")
+        case .keyAdded: L10n.t("已添加密钥")
+        case .keyRemoved: L10n.t("已删除密钥")
+        case .keyImported: L10n.t("已导入密钥")
+        case .keyPolicyChanged: L10n.t("访问策略已更改")
+        case .backupExported: L10n.t("已导出备份")
+        case .backupImported: L10n.t("已导入备份")
+        case .notificationAction: L10n.t("通知操作")
+        case .screenLocked: L10n.t("屏幕已锁定")
         }
     }
 

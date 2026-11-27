@@ -31,9 +31,9 @@ final class ApprovalPanelModel: ObservableObject {
     var durationLabel: String {
         let seconds = Int(sessionGrantDuration)
         if seconds >= 60, seconds % 60 == 0 {
-            return "\(seconds / 60) 分钟"
+            return L10n.minutes(seconds / 60)
         }
-        return "\(seconds) 秒"
+        return L10n.seconds(seconds)
     }
 
     /// What the prominent button does for the key's policy.
@@ -47,14 +47,16 @@ final class ApprovalPanelModel: ObservableObject {
     }
 
     var primaryTitle: String {
-        guard !request.requiresPIN else { return "允许一次" }
+        guard !request.requiresPIN else { return L10n.t("允许一次") }
         switch policy {
         case .allowSession:
-            return sessionGrantDuration > 0 ? "允许并复用（\(durationLabel)）" : "允许一次"
+            return sessionGrantDuration > 0
+                ? L10n.t("允许并复用（%@）", durationLabel)
+                : L10n.t("允许一次")
         case .allowUntilQuit:
-            return "允许（本次运行）"
+            return L10n.t("允许（本次运行）")
         default:
-            return "允许一次"
+            return L10n.t("允许一次")
         }
     }
 
@@ -74,17 +76,17 @@ final class ApprovalPanelModel: ObservableObject {
 
     var policyHint: String? {
         if request.requiresPIN {
-            return "YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过此步骤。"
+            return L10n.t("YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过此步骤。")
         }
         switch policy {
         case .allowSession:
             return sessionGrantDuration > 0
-                ? "本次允许后，同一客户端在 \(durationLabel)内不再询问。"
-                : "「会话复用」当前在设置中关闭；本次只会允许这一次。"
+                ? L10n.t("本次允许后，同一客户端在 %@内不再询问。", durationLabel)
+                : L10n.t("「会话复用」当前在设置中关闭；本次只会允许这一次。")
         case .allowUntilQuit:
-            return "本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。"
+            return L10n.t("本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。")
         case .allowSilent:
-            return "当前策略为不询问；此面板只会因 YubiKey PIN 出现。"
+            return L10n.t("当前策略为不询问；此面板只会因 YubiKey PIN 出现。")
         case .ask, .deny:
             return nil
         }
@@ -131,7 +133,10 @@ final class ApprovalPanelController: NSObject, NSWindowDelegate {
         model.onAllow = onAllow
         model.onDeny = onDeny
 
-        let hosting = NSHostingView(rootView: ApprovalView(model: model))
+        let hosting = NSHostingView(
+            rootView: ApprovalView(model: model)
+                .environment(\.locale, L10n.locale)
+        )
         hosting.frame = NSRect(x: 0, y: 0, width: 500, height: 460)
 
         let window = NSWindow(
@@ -140,7 +145,9 @@ final class ApprovalPanelController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = request.requiresPIN ? "Clavis 硬件密钥请求" : "Clavis 签名请求"
+        window.title = request.requiresPIN
+            ? L10n.t("Clavis 硬件密钥请求")
+            : L10n.t("Clavis 签名请求")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true

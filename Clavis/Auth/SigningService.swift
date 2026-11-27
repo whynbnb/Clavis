@@ -14,13 +14,13 @@ enum SigningError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .authorizationRequired: return "需要先完成认证。"
-        case let .authorizationFailed(reason): return "认证失败：\(reason)"
-        case let .authenticationUnavailable(reason): return "无法进行认证：\(reason)"
-        case .unsupportedKey: return "不支持的密钥类型。"
-        case .missingPIN: return "需要 YubiKey PIN。"
-        case let .pivFailure(reason): return "YubiKey 签名失败：\(reason)"
-        case .invalidSignature: return "签名结果无效。"
+        case .authorizationRequired: return L10n.t("需要先完成认证。")
+        case let .authorizationFailed(reason): return L10n.t("认证失败：%@", reason)
+        case let .authenticationUnavailable(reason): return L10n.t("无法进行认证：%@", reason)
+        case .unsupportedKey: return L10n.t("不支持的密钥类型。")
+        case .missingPIN: return L10n.t("需要 YubiKey PIN。")
+        case let .pivFailure(reason): return L10n.t("YubiKey 签名失败：%@", reason)
+        case .invalidSignature: return L10n.t("签名结果无效。")
         }
     }
 }
@@ -72,7 +72,7 @@ actor SigningService {
 
         var evaluationError: NSError?
         guard context.canEvaluatePolicy(policy, error: &evaluationError) else {
-            throw SigningError.authenticationUnavailable(evaluationError?.localizedDescription ?? "此 Mac 未配置可用的认证方式")
+            throw SigningError.authenticationUnavailable(evaluationError?.localizedDescription ?? L10n.t("此 Mac 未配置可用的认证方式"))
         }
 
         do {
@@ -172,7 +172,7 @@ actor SigningService {
         var evaluationError: NSError?
         guard context.canEvaluatePolicy(policy, error: &evaluationError) else {
             throw SigningError.authenticationUnavailable(
-                evaluationError?.localizedDescription ?? "此 Mac 未配置可用的认证方式"
+                evaluationError?.localizedDescription ?? L10n.t("此 Mac 未配置可用的认证方式")
             )
         }
         do {
@@ -201,15 +201,15 @@ actor SigningService {
         }
         switch laError.code {
         case .userCancel, .appCancel, .systemCancel:
-            return .authorizationFailed("用户取消")
+            return .authorizationFailed(L10n.t("用户取消"))
         case .biometryNotAvailable, .biometryNotEnrolled:
-            return .authenticationUnavailable("Touch ID 不可用或未录入")
+            return .authenticationUnavailable(L10n.t("Touch ID 不可用或未录入"))
         case .biometryLockout:
-            return .authorizationFailed("Touch ID 已锁定，请使用登录密码解锁")
+            return .authorizationFailed(L10n.t("Touch ID 已锁定，请使用登录密码解锁"))
         case .userFallback:
-            return .authorizationFailed("已选择其他认证方式")
+            return .authorizationFailed(L10n.t("已选择其他认证方式"))
         case .authenticationFailed:
-            return .authorizationFailed("认证失败")
+            return .authorizationFailed(L10n.t("认证失败"))
         default:
             return .authorizationFailed(laError.localizedDescription)
         }

@@ -31,6 +31,15 @@ enum ApprovalSource: String, Sendable {
     case notification
     case sessionGrant
     case automatic
+
+    var displayName: String {
+        switch self {
+        case .panel: L10n.t("面板")
+        case .notification: L10n.t("通知来源")
+        case .sessionGrant: L10n.t("会话授权")
+        case .automatic: L10n.t("自动")
+        }
+    }
 }
 
 enum ApprovalAction: Sendable, Equatable {
@@ -56,6 +65,6 @@ struct ApprovalDecision: Sendable {
     }
 
     static func timeout() -> ApprovalDecision {
-        ApprovalDecision(action: .timeout, pin: nil, source: .panel, detail: "等待用户确认超时")
+        ApprovalDecision(action: .timeout, pin: nil, source: .panel, detail: L10n.t("等待用户确认超时"))
     }
 }

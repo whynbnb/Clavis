@@ -27,14 +27,14 @@ actor AgentService {
             return await handleSign(signRequest, client: client)
 
         case .lock:
-            await lock(detail: "通过 agent 协议锁定")
+            await lock(detail: L10n.t("通过 agent 协议锁定"))
             return Data([6]) // SSH_AGENT_SUCCESS
 
         case .unlock:
             // Unlocking must happen in the app after local authentication, never
             // through a socket request from an arbitrary process.
             await audit.append(
-                AuditEvent(kind: .signDenied, clientName: client.displayName, clientPID: client.pid, detail: "拒绝通过 socket 解锁")
+                AuditEvent(kind: .signDenied, clientName: client.displayName, clientPID: client.pid, detail: L10n.t("拒绝通过 socket 解锁"))
             )
             return AgentProtocol.failure
 
@@ -58,13 +58,13 @@ actor AgentService {
         try await signer.authenticateStandalone(reason: reason)
         locked = false
         await signer.clearSessions()
-        await audit.append(AuditEvent(kind: .agentUnlocked, detail: "应用内认证解锁"))
+        await audit.append(AuditEvent(kind: .agentUnlocked, detail: L10n.t("应用内认证解锁")))
     }
 
     private func lock(detail: String) async {
         locked = true
         await signer.clearSessions()
-        await ApprovalCenter.shared.cancelAll(detail: "Agent 已锁定")
+        await ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
         await audit.append(AuditEvent(kind: .agentLocked, detail: detail))
     }
 
@@ -75,7 +75,7 @@ actor AgentService {
                     kind: .signDenied,
                     clientName: client.displayName,
                     clientPID: client.pid,
-                    detail: "Agent 已锁定"
+                    detail: L10n.t("Agent 已锁定")
                 )
             )
             return AgentProtocol.failure
@@ -87,7 +87,7 @@ actor AgentService {
                     kind: .signDenied,
                     clientName: client.displayName,
                     clientPID: client.pid,
-                    detail: "请求的密钥不在 agent 中"
+                    detail: L10n.t("请求的密钥不在 agent 中")
                 )
             )
             return AgentProtocol.failure
@@ -101,7 +101,7 @@ actor AgentService {
                     keyFingerprint: record.fingerprint,
                     clientName: client.displayName,
                     clientPID: client.pid,
-                    detail: "密钥策略拒绝"
+                    detail: L10n.t("密钥策略拒绝")
                 )
             )
             return AgentProtocol.failure
@@ -145,7 +145,8 @@ actor AgentService {
                     keyFingerprint: record.fingerprint,
                     clientName: client.displayName,
                     clientPID: client.pid,
-                    detail: "来源：\(decision.source.rawValue)\(decision.detail.map { " · \($0)" } ?? "")"
+                    detail: L10n.t("来源：%@", decision.source.displayName)
+                        + (decision.detail.map { " · \($0)" } ?? "")
                 )
             )
             return AgentProtocol.signResponse(signature)

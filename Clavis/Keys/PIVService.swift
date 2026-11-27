@@ -24,16 +24,16 @@ enum PIVError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noCard: return "没有检测到 YubiKey 或兼容的 PIV 智能卡。"
-        case let .selectFailed(reason): return "无法打开 PIV 应用：\(reason)"
-        case let .noKeyInSlot(slot): return "PIV 槽位 \(slot) 没有密钥。"
-        case .invalidPublicKey: return "PIV 公钥格式无效。"
-        case .pinRequired: return "YubiKey 需要 PIN。"
-        case let .pinRetriesLeft(count): return "PIN 错误，剩余 \(count) 次。"
-        case .pinLocked: return "PIN 已锁定，请使用 YubiKey Manager 解锁。"
-        case let .apduFailed(sw): return String(format: "智能卡返回错误 0x%04X", sw)
-        case let .invalidResponse(reason): return "智能卡响应无效：\(reason)"
-        case .noSignature: return "智能卡没有返回签名。"
+        case .noCard: return L10n.t("没有检测到 YubiKey 或兼容的 PIV 智能卡。")
+        case let .selectFailed(reason): return L10n.t("无法打开 PIV 应用：%@", reason)
+        case let .noKeyInSlot(slot): return L10n.t("PIV 槽位 %@ 没有密钥。", slot)
+        case .invalidPublicKey: return L10n.t("PIV 公钥格式无效。")
+        case .pinRequired: return L10n.t("YubiKey 需要 PIN。")
+        case let .pinRetriesLeft(count): return L10n.t("PIN 错误，剩余 %@ 次。", String(count))
+        case .pinLocked: return L10n.t("PIN 已锁定，请使用 YubiKey Manager 解锁。")
+        case let .apduFailed(sw): return String(format: L10n.t("智能卡返回错误 0x%04X"), sw)
+        case let .invalidResponse(reason): return L10n.t("智能卡响应无效：%@", reason)
+        case .noSignature: return L10n.t("智能卡没有返回签名。")
         }
     }
 }

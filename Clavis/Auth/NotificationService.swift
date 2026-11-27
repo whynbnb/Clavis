@@ -12,26 +12,23 @@ final class NotificationService {
     static let denyAction = "CLAVIS_DENY"
 
     private let center = UNUserNotificationCenter.current()
-    private var didRegisterCategories = false
 
     private init() {}
 
     func registerCategories() {
-        guard !didRegisterCategories else { return }
-        didRegisterCategories = true
         let allowOnce = UNNotificationAction(
             identifier: Self.allowOnceAction,
-            title: "允许一次",
+            title: L10n.t("允许一次"),
             options: [.authenticationRequired, .foreground]
         )
         let allowSession = UNNotificationAction(
             identifier: Self.allowSessionAction,
-            title: "允许并复用",
+            title: L10n.t("允许并复用"),
             options: [.authenticationRequired, .foreground]
         )
         let deny = UNNotificationAction(
             identifier: Self.denyAction,
-            title: "拒绝",
+            title: L10n.t("拒绝"),
             options: [.destructive, .authenticationRequired]
         )
         let category = UNNotificationCategory(
@@ -64,9 +61,10 @@ final class NotificationService {
         if NSApp.isActive && !settings.notifyWhenActive { return }
 
         let content = UNMutableNotificationContent()
-        content.title = "Clavis 签名请求"
+        content.title = L10n.t("Clavis 签名请求")
         content.subtitle = "\(request.client.displayName) → \(request.record.name)"
-        content.body = "\(request.record.algorithm.displayName) · \(request.record.fingerprint.prefix(24))…\n点击“允许”后仍需完成本机认证。"
+        content.body = "\(request.record.algorithm.displayName) · \(request.record.fingerprint.prefix(24))…\n"
+            + L10n.t("点击“允许”后仍需完成本机认证。")
         content.categoryIdentifier = Self.categoryID
         content.threadIdentifier = "clavis.sign"
         content.userInfo = ["requestID": request.id.uuidString]

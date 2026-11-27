@@ -9,12 +9,13 @@ struct ClavisApp: App {
         WindowGroup("Clavis", id: "main") {
             RootView()
                 .environment(model)
+                .environment(\.locale, model.settings.effectiveLanguage.locale)
                 .frame(minWidth: 920, minHeight: 620)
         }
         .defaultSize(width: 1080, height: 720)
         .commands {
             CommandGroup(after: .appSettings) {
-                Button("锁定 Agent") {
+                Button(L10n.t("锁定 Agent")) {
                     Task { await model.lock() }
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
@@ -25,6 +26,7 @@ struct ClavisApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environment(model)
+                .environment(\.locale, model.settings.effectiveLanguage.locale)
         } label: {
             Image(systemName: model.locked ? "lock.shield.fill" : "key.horizontal.fill")
                 .accessibilityLabel("Clavis")
@@ -34,6 +36,7 @@ struct ClavisApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .environment(\.locale, model.settings.effectiveLanguage.locale)
                 .frame(width: 660, height: 660)
         }
     }

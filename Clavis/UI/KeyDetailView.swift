@@ -2,6 +2,7 @@ import SwiftUI
 
 struct KeyDetailView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
     let record: KeyRecord
 
     @State private var draftName: String
@@ -22,6 +23,7 @@ struct KeyDetailView: View {
     }
 
     var body: some View {
+        let _ = locale
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
@@ -39,18 +41,18 @@ struct KeyDetailView: View {
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .confirmationDialog(
-            "删除「\(record.name)」？",
+            L10n.t("删除「%@」？", record.name),
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {
-            Button("删除密钥", role: .destructive) {
+            Button(L10n.t("删除密钥"), role: .destructive) {
                 Task { await model.deleteKey(record) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.t("取消"), role: .cancel) {}
         } message: {
             Text(record.kind.isHardwareBound
-                 ? "YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。"
-                 : "密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。")
+                 ? L10n.t("YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。")
+                 : L10n.t("密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。"))
         }
         .onChange(of: record.accessPolicy) { _, _ in
             isEditingPolicy = false
@@ -137,12 +139,12 @@ struct KeyDetailView: View {
                     }
                     GridRow {
                         fieldLabel("创建时间")
-                        Text(record.createdAt.formatted(date: .abbreviated, time: .shortened))
+                        Text(L10n.date(record.createdAt))
                             .foregroundStyle(.secondary)
                     }
                     GridRow {
                         fieldLabel("最近使用")
-                        Text(record.lastUsedAt?.formatted(date: .abbreviated, time: .shortened) ?? "从未")
+                        Text(record.lastUsedAt.map(L10n.date) ?? L10n.t("从未"))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -271,7 +273,12 @@ struct KeyDetailView: View {
                 Divider()
 
                 LabeledContent("认证方式", value: authLabel)
-                LabeledContent("密钥位置", value: record.kind.isHardwareBound ? "硬件 / 不可导出" : "Keychain / 可加密备份")
+                LabeledContent(
+                    L10n.t("密钥位置"),
+                    value: record.kind.isHardwareBound
+                        ? L10n.t("硬件 / 不可导出")
+                        : L10n.t("Keychain / 可加密备份")
+                )
             }
         }
     }
@@ -283,8 +290,8 @@ struct KeyDetailView: View {
                     Label("公钥", systemImage: "doc.text")
                         .font(.headline)
                     Spacer()
-                    CopyButton(text: record.authorizedKeysLine, label: "复制 authorized_keys 行")
-                    CopyButton(text: record.fingerprint, label: "复制指纹")
+                    CopyButton(text: record.authorizedKeysLine, label: L10n.t("复制 authorized_keys 行"))
+                    CopyButton(text: record.fingerprint, label: L10n.t("复制指纹"))
                 }
                 Text(record.authorizedKeysLine)
                     .font(.system(.caption, design: .monospaced))
@@ -308,7 +315,7 @@ struct KeyDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if record.kind == .yubikeyPIV, let slot = record.pivSlot {
                     LabeledContent("PIV 槽位", value: slot)
-                    LabeledContent("PIN", value: "每次签名时输入，不保存")
+                    LabeledContent("PIN", value: L10n.t("每次签名时输入，不保存"))
                 }
             }
         }
@@ -329,7 +336,7 @@ struct KeyDetailView: View {
     }
 
     private func fieldLabel(_ text: String) -> some View {
-        Text(text)
+        Text(L10n.t(text))
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(width: 70, alignment: .leading)
@@ -337,7 +344,7 @@ struct KeyDetailView: View {
 
     private var authLabel: String {
         switch record.kind {
-        case .yubikeyPIV: "YubiKey PIN + 触摸"
+        case .yubikeyPIV: L10n.t("YubiKey PIN + 触摸")
         default: record.protection.displayName
         }
     }
@@ -345,11 +352,11 @@ struct KeyDetailView: View {
     private var storageDescription: String {
         switch record.kind {
         case .secureEnclaveP256:
-            return "私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。"
+            return L10n.t("私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。")
         case .softwareEd25519, .softwareP256:
-            return "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。"
+            return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。")
         case .yubikeyPIV:
-            return "私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。"
+            return L10n.t("私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。")
         }
     }
 }

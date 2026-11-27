@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BackupView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
 
     @State private var passphrase = ""
     @State private var confirmPassphrase = ""
@@ -18,6 +19,7 @@ struct BackupView: View {
     }
 
     var body: some View {
+        let _ = locale
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
@@ -34,6 +36,7 @@ struct BackupView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .sheet(isPresented: $showImportSheet) {
             importSheet
+                .environment(\.locale, locale)
         }
     }
 
@@ -64,11 +67,7 @@ struct BackupView: View {
                         .textFieldStyle(.roundedBorder)
                 }
                 HStack {
-                    Text(passphrase.isEmpty
-                         ? "建议使用至少 16 个字符的随机口令。"
-                         : (passphrase.count < 10
-                            ? "口令太短。"
-                            : (passphrase == confirmPassphrase ? "口令一致。" : "两次输入不一致。")))
+                    Text(passphraseHint)
                         .font(.caption)
                         .foregroundStyle(passphraseValid ? Color.secondary : Color.orange)
                     Spacer()
@@ -144,8 +143,14 @@ struct BackupView: View {
     private func metric(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.title3.weight(.semibold))
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(L10n.t(label)).font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    private var passphraseHint: String {
+        if passphrase.isEmpty { return L10n.t("建议使用至少 16 个字符的随机口令。") }
+        if passphrase.count < 10 { return L10n.t("口令太短。") }
+        return passphrase == confirmPassphrase ? L10n.t("口令一致。") : L10n.t("两次输入不一致。")
     }
 
     private var migrationCard: some View {
@@ -173,7 +178,7 @@ struct BackupView: View {
                 .foregroundStyle(.white)
                 .frame(width: 19, height: 19)
                 .background(Color.accentColor, in: Circle())
-            Text(text)
+            Text(L10n.t(text))
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
@@ -225,9 +230,9 @@ struct BackupView: View {
             try await model.exportBackup(passphrase: passphrase)
             passphrase = ""
             confirmPassphrase = ""
-            model.report("备份已导出", "请把备份文件和口令分开保存。")
+            model.report(L10n.t("备份已导出"), L10n.t("请把备份文件和口令分开保存。"))
         } catch {
-            model.report("导出失败", error.localizedDescription)
+            model.report(L10n.t("导出失败"), error.localizedDescription)
         }
     }
 
@@ -251,7 +256,7 @@ struct BackupView: View {
         do {
             try await model.exportAuthorizedKeys()
         } catch {
-            model.report("导出失败", error.localizedDescription)
+            model.report(L10n.t("导出失败"), error.localizedDescription)
         }
     }
 }

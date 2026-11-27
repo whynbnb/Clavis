@@ -2,10 +2,12 @@ import SwiftUI
 
 struct ApprovalView: View {
     @ObservedObject var model: ApprovalPanelModel
+    @Environment(\.locale) private var locale
 
     private var request: SignRequest { model.request }
 
     var body: some View {
+        let _ = locale
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
@@ -43,7 +45,7 @@ struct ApprovalView: View {
                     .foregroundStyle(Color.accentColor)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(request.requiresPIN ? "硬件密钥签名请求" : "SSH 签名请求")
+                Text(request.requiresPIN ? L10n.t("硬件密钥签名请求") : L10n.t("SSH 签名请求"))
                     .font(.title3.weight(.semibold))
                 Text(request.client.displayName)
                     .font(.subheadline)
@@ -65,16 +67,16 @@ struct ApprovalView: View {
 
     private var requestCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            row("密钥", value: request.record.name, secondary: request.record.secondaryLabel)
-            row("算法", value: request.record.algorithm.displayName, secondary: request.record.fingerprint)
+            row(L10n.t("密钥"), value: request.record.name, secondary: request.record.secondaryLabel)
+            row(L10n.t("算法"), value: request.record.algorithm.displayName, secondary: request.record.fingerprint)
             row(
-                "客户端",
+                L10n.t("客户端"),
                 value: request.client.summary,
                 secondary: request.client.subsystemLabel
             )
             row(
-                "待签名数据",
-                value: "\(request.dataSize) 字节",
+                L10n.t("待签名数据"),
+                value: L10n.bytes(request.dataSize),
                 secondary: "SHA-256 \(request.shortHash)"
             )
         }
@@ -133,7 +135,8 @@ struct ApprovalView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.shield")
                 .foregroundStyle(.orange)
-            Text("允许意味着 \(request.client.displayName) 可以使用此密钥完成一次身份认证。请确认该客户端是你正在使用的程序。")
+            Text(L10n.t("允许意味着 %@ 可以使用此密钥完成一次身份认证。请确认该客户端是你正在使用的程序。",
+                        request.client.displayName))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -161,7 +164,7 @@ struct ApprovalView: View {
             Spacer()
 
             if model.showsTimedButton {
-                Button("允许 \(model.durationLabel)") {
+                Button(L10n.t("允许 %@", model.durationLabel)) {
                     model.submit(remember: true)
                 }
                 .disabled(model.isAuthenticating)

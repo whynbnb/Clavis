@@ -3,11 +3,29 @@ import UserNotifications
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
 
     var body: some View {
+        let _ = locale
         @Bindable var settings = model.settings
 
         Form {
+            Section("通用") {
+                Picker("语言", selection: $settings.appLanguage) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.displayName).tag(language)
+                    }
+                }
+                Text("更改语言后会立即生效，所有窗口和确认面板都会同步切换。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("主题", selection: $settings.appTheme) {
+                    ForEach(AppTheme.allCases) { theme in
+                        Text(theme.displayName).tag(theme)
+                    }
+                }
+            }
+
             Section("Agent") {
                 Toggle("启动 SSH Agent", isOn: $settings.agentEnabled)
                 Toggle("登录时启动 Clavis", isOn: Binding(
@@ -61,7 +79,7 @@ struct SettingsView: View {
                     HStack {
                         Text("确认超时")
                         Spacer()
-                        Text("\(Int(settings.approvalTimeout)) 秒")
+                        Text(L10n.seconds(Int(settings.approvalTimeout)))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
@@ -75,7 +93,9 @@ struct SettingsView: View {
                     HStack {
                         Text("会话复用")
                         Spacer()
-                        Text(settings.sessionGrantDuration <= 0 ? "关闭" : "\(Int(settings.sessionGrantDuration)) 秒")
+                        Text(settings.sessionGrantDuration <= 0
+                             ? L10n.t("关闭")
+                             : L10n.seconds(Int(settings.sessionGrantDuration)))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
@@ -114,22 +134,22 @@ struct SettingsView: View {
             }
 
             Section("安全模型") {
-                SecurityCheckRow(title: "App Sandbox", detail: "应用运行在沙盒中，没有 network client 权限。")
-                SecurityCheckRow(title: "Keychain / Secure Enclave", detail: "软件密钥使用 WhenUnlockedThisDeviceOnly 并由本机认证把关；硬件密钥不可导出。")
+                SecurityCheckRow(title: L10n.t("App Sandbox"), detail: L10n.t("应用运行在沙盒中，没有 network client 权限。"))
+                SecurityCheckRow(title: L10n.t("Keychain / Secure Enclave"), detail: L10n.t("软件密钥使用 WhenUnlockedThisDeviceOnly 并由本机认证把关；硬件密钥不可导出。"))
                 SecurityCheckRow(
-                    title: "Keychain 模式",
+                    title: L10n.t("Keychain 模式"),
                     detail: KeychainService.usesDataProtectionKeychain
-                        ? "Data Protection Keychain：ACL 生效，支持 Secure Enclave。"
-                        : "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。"
+                        ? L10n.t("Data Protection Keychain：ACL 生效，支持 Secure Enclave。")
+                        : L10n.t("文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。")
                 )
-                SecurityCheckRow(title: "客户端识别", detail: "通过 LOCAL_PEERPID 与代码签名识别连接进程，并写入审计日志。")
-                SecurityCheckRow(title: "最小内存暴露", detail: "私钥只在签名期间短暂解锁，缓冲区主动清零。")
+                SecurityCheckRow(title: L10n.t("客户端识别"), detail: L10n.t("通过 LOCAL_PEERPID 与代码签名识别连接进程，并写入审计日志。"))
+                SecurityCheckRow(title: L10n.t("最小内存暴露"), detail: L10n.t("私钥只在签名期间短暂解锁，缓冲区主动清零。"))
             }
 
             Section("关于") {
                 LabeledContent("版本", value: appVersion)
                 LabeledContent("Bundle ID", value: "me.whynbnb.Clavis")
-                LabeledContent("备份格式", value: "clavis-backup v1")
+                LabeledContent("备份格式", value: "clavis-backup v2")
                 Text("Clavis 是一个本地优先的 SSH agent。它不包含遥测、更新检查或任何网络请求。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -141,12 +161,12 @@ struct SettingsView: View {
 
     private var notificationStatusLabel: String {
         switch model.notificationStatus {
-        case .authorized: "已允许"
-        case .provisional: "临时允许"
-        case .denied: "已拒绝"
-        case .notDetermined: "未请求"
-        case .ephemeral: "临时"
-        @unknown default: "未知"
+        case .authorized: L10n.t("已允许")
+        case .provisional: L10n.t("临时允许")
+        case .denied: L10n.t("已拒绝")
+        case .notDetermined: L10n.t("未请求")
+        case .ephemeral: L10n.t("临时")
+        @unknown default: L10n.t("未知")
         }
     }
 

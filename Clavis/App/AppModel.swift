@@ -39,10 +39,15 @@ final class AppModel {
         audit = AuditLog()
         agent = AgentService(keyStore: keyStore, signer: signer, audit: audit)
         backup = BackupService(keyStore: keyStore, signer: signer, audit: audit)
+        AppTheme.apply(settings.appTheme)
     }
 
     #if DEBUG
     private static func resetDevDataIfRequested() {
+        if ProcessInfo.processInfo.environment["CLAVIS_DEV_RESET_PREFS"] == "1" {
+            UserDefaults.standard.removeObject(forKey: AppLanguage.defaultsKey)
+            UserDefaults.standard.removeObject(forKey: AppTheme.defaultsKey)
+        }
         guard ProcessInfo.processInfo.environment["CLAVIS_DEV_RESET"] == "1" else { return }
         if let data = try? Data(contentsOf: AppPaths.keysFile),
            let file = try? JSONDecoder.clavis.decode(KeyFile.self, from: data) {
@@ -102,7 +107,7 @@ final class AppModel {
                 devLog("CLAVIS_DEV_SEED: added key")
             } catch {
                 devLog("CLAVIS_DEV_SEED failed: \(error)")
-                report("开发密钥创建失败", error.localizedDescription)
+                report(L10n.t("开发密钥创建失败"), error.localizedDescription)
             }
             await refresh()
         }
@@ -136,7 +141,7 @@ final class AppModel {
         } catch {
             agentRunning = false
             agentError = error.localizedDescription
-            report("无法启动 Agent", error.localizedDescription)
+            report(L10n.t("无法启动 Agent"), error.localizedDescription)
         }
     }
 
@@ -164,7 +169,7 @@ final class AppModel {
     // MARK: - Locking
 
     func lock() async {
-        await agent.setLocked(true, detail: "应用内锁定")
+        await agent.setLocked(true, detail: L10n.t("应用内锁定"))
         locked = true
         await refresh()
     }
@@ -173,20 +178,20 @@ final class AppModel {
         isBusy = true
         defer { isBusy = false }
         do {
-            try await agent.unlockWithAuthentication(reason: "解锁 Clavis SSH Agent")
+            try await agent.unlockWithAuthentication(reason: L10n.t("解锁 Clavis SSH Agent"))
             locked = false
             await refresh()
         } catch {
-            report("无法解锁", error.localizedDescription)
+            report(L10n.t("无法解锁"), error.localizedDescription)
         }
     }
 
     func handleScreenLock() {
         guard settings.lockOnScreenLock else { return }
         Task {
-            await agent.setLocked(true, detail: "屏幕锁定自动锁定")
+            await agent.setLocked(true, detail: L10n.t("屏幕锁定自动锁定"))
             locked = true
-            await audit.append(AuditEvent(kind: .screenLocked, detail: "屏幕已锁定，agent 已暂停"))
+            await audit.append(AuditEvent(kind: .screenLocked, detail: L10n.t("屏幕已锁定，agent 已暂停")))
             await refresh()
         }
     }
@@ -194,7 +199,7 @@ final class AppModel {
     func handleSleep() {
         guard settings.lockOnSleep else { return }
         Task {
-            await agent.setLocked(true, detail: "系统睡眠自动锁定")
+            await agent.setLocked(true, detail: L10n.t("系统睡眠自动锁定"))
             locked = true
             await refresh()
         }
@@ -247,7 +252,7 @@ final class AppModel {
                 policyEditable: policyEditable
             )
         default:
-            throw KeychainError.invalidImportedKey("不支持的软件密钥类型。")
+            throw KeychainError.invalidImportedKey(L10n.t("不支持的软件密钥类型。"))
         }
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
@@ -322,7 +327,7 @@ final class AppModel {
             await audit.append(AuditEvent(kind: .keyRemoved, keyName: record.name, keyFingerprint: record.fingerprint))
             await refresh()
         } catch {
-            report("无法删除密钥", error.localizedDescription)
+            report(L10n.t("无法删除密钥"), error.localizedDescription)
         }
     }
 
@@ -333,18 +338,18 @@ final class AppModel {
             try await signer.authorize(
                 record: record,
                 clientKey: "selftest",
-                reason: "测试密钥「\(record.name)」",
+                reason: L10n.t("测试密钥「%@」", record.name),
                 reuse: 0,
                 allowPasswordFallback: settings.allowPasswordFallback,
                 force: true
             )
             let data = Data("clavis-self-test-\(UUID().uuidString)".utf8)
             _ = try await signer.sign(record: record, data: data, clientKey: "selftest", pin: nil)
-            report("签名成功", "密钥「\(record.name)」工作正常。")
+            report(L10n.t("签名成功"), L10n.t("密钥「%@」工作正常。", record.name))
         } catch let error as SigningError where error == .missingPIN {
-            report("需要 PIN", "YubiKey 密钥需要在 SSH 请求的确认面板中输入 PIN。")
+            report(L10n.t("需要 PIN"), L10n.t("YubiKey 密钥需要在 SSH 请求的确认面板中输入 PIN。"))
         } catch {
-            report("签名失败", error.localizedDescription)
+            report(L10n.t("签名失败"), error.localizedDescription)
         }
     }
 
@@ -376,7 +381,7 @@ final class AppModel {
 
     func chooseBackupFile() -> Data? {
         let panel = NSOpenPanel()
-        panel.title = "选择 Clavis 备份"
+        panel.title = L10n.t("选择 Clavis 备份")
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.data]
@@ -386,14 +391,14 @@ final class AppModel {
         do {
             return try Data(contentsOf: url)
         } catch {
-            report("无法读取备份", error.localizedDescription)
+            report(L10n.t("无法读取备份"), error.localizedDescription)
             return nil
         }
     }
 
     private func save(data: Data, suggestedName: String) throws {
         let panel = NSSavePanel()
-        panel.title = "保存"
+        panel.title = L10n.t("保存")
         panel.nameFieldStringValue = suggestedName
         panel.allowedContentTypes = [.data]
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -438,7 +443,7 @@ final class AppModel {
             }
             refreshLaunchAtLogin()
         } catch {
-            report("登录项设置失败", error.localizedDescription)
+            report(L10n.t("登录项设置失败"), error.localizedDescription)
             refreshLaunchAtLogin()
         }
     }
@@ -466,7 +471,7 @@ final class AppModel {
     #endif
 
     private var serverPathDescription: String {
-        "socket: \(AppPaths.socketURL.path)"
+        String(format: "socket: %@", AppPaths.socketURL.path)
     }
 
     private func installObservers() {

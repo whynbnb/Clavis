@@ -71,7 +71,7 @@ final class ApprovalCenter {
                     action: .allowOnce,
                     pin: nil,
                     source: .panel,
-                    detail: "开发模式自动批准"
+                    detail: L10n.t("开发模式自动批准")
                 )
             } catch {
                 let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -79,7 +79,7 @@ final class ApprovalCenter {
                     action: .deny,
                     pin: nil,
                     source: .panel,
-                    detail: "开发模式认证失败：\(message)"
+                    detail: L10n.t("开发模式认证失败：%@", message)
                 )
             }
         }
@@ -100,7 +100,7 @@ final class ApprovalCenter {
                     action: .allowOnce,
                     pin: nil,
                     source: .automatic,
-                    detail: "策略：不询问"
+                    detail: L10n.t("策略：不询问")
                 )
             } catch {
                 let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -108,7 +108,7 @@ final class ApprovalCenter {
                     action: .deny,
                     pin: nil,
                     source: .automatic,
-                    detail: "自动允许失败：\(message)"
+                    detail: L10n.t("自动允许失败：%@", message)
                 )
             }
         }
@@ -130,7 +130,7 @@ final class ApprovalCenter {
                     action: .allowOnce,
                     pin: nil,
                     source: .automatic,
-                    detail: "本次运行已允许"
+                    detail: L10n.t("本次运行已允许")
                 )
             } catch {
                 runGrants.remove(request.clientGrantKey)
@@ -151,7 +151,7 @@ final class ApprovalCenter {
                     action: .allowSession,
                     pin: nil,
                     source: .sessionGrant,
-                    detail: "会话授权有效"
+                    detail: L10n.t("会话授权有效")
                 )
             } catch {
                 grants.removeValue(forKey: request.clientGrantKey)
@@ -184,7 +184,7 @@ final class ApprovalCenter {
                 panel.show(request: request, settings: settings) { [weak self] remember, pin in
                     self?.allow(requestID: request.id, remember: remember, pin: pin, source: .panel)
                 } onDeny: { [weak self] in
-                    self?.deny(requestID: request.id, detail: "用户在面板中拒绝", source: .panel)
+                    self?.deny(requestID: request.id, detail: L10n.t("用户在面板中拒绝"), source: .panel)
                 }
             }
 
@@ -199,8 +199,8 @@ final class ApprovalCenter {
     func handleNotificationAction(requestID: UUID, actionIdentifier: String) {
         guard let entry = pending[requestID] else {
             NotificationService.shared.postInfo(
-                title: "签名请求已过期",
-                body: "这个请求已经结束，未执行任何操作。"
+                title: L10n.t("签名请求已过期"),
+                body: L10n.t("这个请求已经结束，未执行任何操作。")
             )
             NSApp.activate(ignoringOtherApps: true)
             return
@@ -212,7 +212,7 @@ final class ApprovalCenter {
                 panel.show(request: entry.request, settings: settings) { [weak self] remember, pin in
                     self?.allow(requestID: requestID, remember: remember, pin: pin, source: .notification)
                 } onDeny: { [weak self] in
-                    self?.deny(requestID: requestID, detail: "用户在通知面板中拒绝", source: .notification)
+                    self?.deny(requestID: requestID, detail: L10n.t("用户在通知面板中拒绝"), source: .notification)
                 }
                 panel.focus(requestID: requestID)
             } else {
@@ -224,7 +224,7 @@ final class ApprovalCenter {
                 panel.show(request: entry.request, settings: settings) { [weak self] remember, pin in
                     self?.allow(requestID: requestID, remember: remember, pin: pin, source: .notification)
                 } onDeny: { [weak self] in
-                    self?.deny(requestID: requestID, detail: "用户在通知面板中拒绝", source: .notification)
+                    self?.deny(requestID: requestID, detail: L10n.t("用户在通知面板中拒绝"), source: .notification)
                 }
                 panel.focus(requestID: requestID)
             } else {
@@ -232,10 +232,10 @@ final class ApprovalCenter {
             }
 
         case NotificationService.denyAction, UNNotificationDismissActionIdentifier:
-            deny(requestID: requestID, detail: "通过通知拒绝", source: .notification)
+            deny(requestID: requestID, detail: L10n.t("通过通知拒绝"), source: .notification)
 
         default:
-            deny(requestID: requestID, detail: "未知通知操作", source: .notification)
+            deny(requestID: requestID, detail: L10n.t("未知通知操作"), source: .notification)
         }
     }
 
@@ -246,7 +246,7 @@ final class ApprovalCenter {
         let pinData: Data?
         if entry.request.requiresPIN {
             guard let pin, !pin.isEmpty else {
-                panel.setError(requestID: requestID, message: "请输入 YubiKey PIN。")
+                panel.setError(requestID: requestID, message: L10n.t("请输入 YubiKey PIN。"))
                 panel.setAuthenticating(requestID: requestID, false)
                 return
             }
@@ -274,14 +274,14 @@ final class ApprovalCenter {
                 switch scope {
                 case .untilQuit:
                     self.runGrants.insert(entry.request.clientGrantKey)
-                    detail = "允许直到 Clavis 退出或锁定"
+                    detail = L10n.t("允许直到 Clavis 退出或锁定")
                 case .timed:
                     self.grants[entry.request.clientGrantKey] = Date().addingTimeInterval(
                         self.settings.sessionGrantDuration
                     )
-                    detail = "允许并在 \(Int(self.settings.sessionGrantDuration)) 秒内复用"
+                    detail = L10n.t("允许并在 %@ 秒内复用", String(Int(self.settings.sessionGrantDuration)))
                 case .none:
-                    detail = "允许一次"
+                    detail = L10n.t("允许一次")
                 }
                 self.resolve(
                     requestID: requestID,
@@ -303,7 +303,7 @@ final class ApprovalCenter {
                     ) { [weak self] remember, pin in
                         self?.allow(requestID: requestID, remember: remember, pin: pin, source: .notification)
                     } onDeny: { [weak self] in
-                        self?.deny(requestID: requestID, detail: "认证失败后拒绝", source: .notification)
+                        self?.deny(requestID: requestID, detail: L10n.t("认证失败后拒绝"), source: .notification)
                     }
                 }
             }
@@ -362,7 +362,7 @@ final class ApprovalCenter {
     }
 
     private func biometricReason(for request: SignRequest) -> String {
-        "\(request.client.displayName) 请求使用「\(request.record.name)」进行 SSH 签名"
+        L10n.t("%@ 请求使用「%@」进行 SSH 签名", request.client.displayName, request.record.name)
     }
 }
 

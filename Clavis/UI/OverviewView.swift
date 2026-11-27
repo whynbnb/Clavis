@@ -3,17 +3,19 @@ import UserNotifications
 
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
     @Binding var selection: SidebarItem?
     @State private var approval = ApprovalCenter.shared
 
     var body: some View {
+        let _ = locale
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 hero
                 HStack(spacing: 14) {
-                    statCard(value: "\(model.activeKeyCount)", label: "可用密钥", icon: "key.horizontal.fill", tint: .blue)
-                    statCard(value: "\(approval.pendingCount)", label: "等待确认", icon: "hand.raised.fill", tint: approval.pendingCount > 0 ? .orange : .secondary)
-                    statCard(value: notificationLabel, label: "通知", icon: notificationIcon, tint: notificationColor)
+                    statCard(value: "\(model.activeKeyCount)", label: L10n.t("可用密钥"), icon: "key.horizontal.fill", tint: .blue)
+                    statCard(value: "\(approval.pendingCount)", label: L10n.t("等待确认"), icon: "hand.raised.fill", tint: approval.pendingCount > 0 ? .orange : .secondary)
+                    statCard(value: notificationLabel, label: L10n.t("通知"), icon: notificationIcon, tint: notificationColor)
                 }
                 if model.notificationStatus == .denied {
                     notificationBanner
@@ -60,17 +62,20 @@ struct OverviewView: View {
                     Text("Clavis SSH Agent")
                         .font(.system(size: 27, weight: .bold, design: .rounded))
                     Text(model.agentRunning
-                         ? (model.locked ? "所有签名已暂停。解锁后才能继续使用。" : "正在保护你的 SSH 密钥。每次签名都由本机确认。")
-                         : "Agent 当前未运行。启动后客户端才能使用密钥。")
+                         ? (model.locked
+                            ? L10n.t("所有签名已暂停。解锁后才能继续使用。")
+                            : L10n.t("正在保护你的 SSH 密钥。每次签名都由本机确认。"))
+                         : L10n.t("Agent 当前未运行。启动后客户端才能使用密钥。"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
-                        Label(model.agentRunning ? "运行中" : "已停止", systemImage: model.agentRunning ? "bolt.fill" : "pause.fill")
+                        Label(model.agentRunning ? L10n.t("运行中") : L10n.t("已停止"),
+                              systemImage: model.agentRunning ? "bolt.fill" : "pause.fill")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(model.agentRunning ? .green : .secondary)
                         Text("·").foregroundStyle(.tertiary)
-                        Text("\(model.keys.count) 个密钥")
+                        Text(L10n.keys(model.keys.count))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -82,7 +87,8 @@ struct OverviewView: View {
                             if model.locked { await model.unlock() } else { await model.lock() }
                         }
                     } label: {
-                        Label(model.locked ? "解锁" : "立即锁定", systemImage: model.locked ? "lock.open.fill" : "lock.fill")
+                        Label(model.locked ? L10n.t("解锁") : L10n.t("立即锁定"),
+                              systemImage: model.locked ? "lock.open.fill" : "lock.fill")
                             .frame(minWidth: 92)
                     }
                     .buttonStyle(.borderedProminent)
@@ -92,7 +98,7 @@ struct OverviewView: View {
                     Button {
                         model.agentRunning ? model.restartAgent() : model.startAgent()
                     } label: {
-                        Text(model.agentRunning ? "重启 Agent" : "启动 Agent")
+                        Text(model.agentRunning ? L10n.t("重启 Agent") : L10n.t("启动 Agent"))
                             .frame(minWidth: 92)
                     }
                     .controlSize(.large)
@@ -127,7 +133,7 @@ struct OverviewView: View {
                     Label("连接终端", systemImage: "terminal")
                         .font(.headline)
                     Spacer()
-                    CopyButton(text: model.sshExportLine, label: "复制 export")
+                    CopyButton(text: model.sshExportLine, label: L10n.t("复制 export"))
                 }
                 Text("把下面一行加入 ~/.zshrc 或 ~/.bashrc，然后新开终端。Clavis 的 socket 位于 App Sandbox 容器内，权限为 0600。")
                     .font(.caption)
@@ -164,10 +170,10 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label("安全边界", systemImage: "lock.shield")
                     .font(.headline)
-                SecurityCheckRow(title: "App Sandbox + Hardened Runtime", detail: "应用没有网络权限，密钥访问受系统沙盒约束。")
-                SecurityCheckRow(title: "按密钥隔离", detail: "每个密钥独立存储、独立认证，可单独隐藏或拒绝。")
-                SecurityCheckRow(title: "使用前认证", detail: "Touch ID / 登录密码由 LocalAuthentication 验证，私钥仅在签名瞬间短暂解锁。")
-                SecurityCheckRow(title: "完整审计", detail: "签名、拒绝、锁定和备份事件写入本地日志。")
+                SecurityCheckRow(title: L10n.t("App Sandbox + Hardened Runtime"), detail: L10n.t("应用没有网络权限，密钥访问受系统沙盒约束。"))
+                SecurityCheckRow(title: L10n.t("按密钥隔离"), detail: L10n.t("每个密钥独立存储、独立认证，可单独隐藏或拒绝。"))
+                SecurityCheckRow(title: L10n.t("使用前认证"), detail: L10n.t("Touch ID / 登录密码由 LocalAuthentication 验证，私钥仅在签名瞬间短暂解锁。"))
+                SecurityCheckRow(title: L10n.t("完整审计"), detail: L10n.t("签名、拒绝、锁定和备份事件写入本地日志。"))
             }
         }
     }
@@ -264,12 +270,12 @@ struct OverviewView: View {
 
     private var notificationLabel: String {
         switch model.notificationStatus {
-        case .authorized: "已允许"
-        case .provisional: "临时"
-        case .denied: "已拒绝"
-        case .notDetermined: "未请求"
-        case .ephemeral: "临时"
-        @unknown default: "未知"
+        case .authorized: L10n.t("已允许")
+        case .provisional: L10n.t("临时")
+        case .denied: L10n.t("已拒绝")
+        case .notDetermined: L10n.t("未请求")
+        case .ephemeral: L10n.t("临时")
+        @unknown default: L10n.t("未知")
         }
     }
 

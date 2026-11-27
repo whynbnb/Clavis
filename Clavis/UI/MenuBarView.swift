@@ -3,10 +3,12 @@ import AppKit
 
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
     @Environment(\.openWindow) private var openWindow
     @State private var approval = ApprovalCenter.shared
 
     var body: some View {
+        let _ = locale
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: model.locked ? "lock.shield.fill" : "key.horizontal.fill")
@@ -15,8 +17,8 @@ struct MenuBarView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Clavis").font(.headline)
                     Text(model.agentRunning
-                         ? (model.locked ? "Agent 已锁定" : "Agent 运行中")
-                         : "Agent 已停止")
+                         ? (model.locked ? L10n.t("Agent 已锁定") : L10n.t("Agent 运行中"))
+                         : L10n.t("Agent 已停止"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -34,7 +36,7 @@ struct MenuBarView: View {
             Divider()
 
             if approval.pendingCount > 0 {
-                Text("有 \(approval.pendingCount) 个签名请求等待确认。")
+                Text(L10n.requests(approval.pendingCount))
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
@@ -52,7 +54,7 @@ struct MenuBarView: View {
                     if model.locked { await model.unlock() } else { await model.lock() }
                 }
             } label: {
-                Label(model.locked ? "解锁 Agent" : "锁定 Agent",
+                Label(model.locked ? L10n.t("解锁 Agent") : L10n.t("锁定 Agent"),
                       systemImage: model.locked ? "lock.open" : "lock")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -62,7 +64,7 @@ struct MenuBarView: View {
             Button {
                 model.agentRunning ? model.stopAgent() : model.startAgent()
             } label: {
-                Label(model.agentRunning ? "停止 Agent" : "启动 Agent",
+                Label(model.agentRunning ? L10n.t("停止 Agent") : L10n.t("启动 Agent"),
                       systemImage: model.agentRunning ? "stop.circle" : "play.circle")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

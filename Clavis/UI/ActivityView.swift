@@ -10,10 +10,10 @@ private enum AuditFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: "全部"
-        case .signing: "签名"
-        case .keys: "密钥"
-        case .system: "系统"
+        case .all: L10n.t("全部")
+        case .signing: L10n.t("签名")
+        case .keys: L10n.t("密钥")
+        case .system: L10n.t("系统")
         }
     }
 
@@ -33,6 +33,7 @@ private enum AuditFilter: String, CaseIterable, Identifiable {
 
 struct ActivityView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
     @State private var search = ""
     @State private var filter: AuditFilter = .all
     @State private var confirmClear = false
@@ -49,6 +50,7 @@ struct ActivityView: View {
     }
 
     var body: some View {
+        let _ = locale
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Text("活动")
@@ -59,7 +61,7 @@ struct ActivityView: View {
                 Spacer()
                 Picker("筛选", selection: $filter) {
                     ForEach(AuditFilter.allCases) { item in
-                        Text(item.title).tag(item)
+                        Text(L10n.t(item.title)).tag(item)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -84,8 +86,8 @@ struct ActivityView: View {
             if events.isEmpty {
                 EmptyHint(
                     icon: "list.bullet.rectangle",
-                    title: "没有活动",
-                    message: "签名、拒绝、锁定和备份操作会记录在这里。日志不包含私钥或待签名数据。"
+                    title: L10n.t("没有活动"),
+                    message: L10n.t("签名、拒绝、锁定和备份操作会记录在这里。日志不包含私钥或待签名数据。")
                 )
             } else {
                 ScrollView {
@@ -99,14 +101,14 @@ struct ActivityView: View {
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .confirmationDialog("清空全部活动记录？", isPresented: $confirmClear, titleVisibility: .visible) {
-            Button("清空", role: .destructive) {
+        .confirmationDialog(L10n.t("清空全部活动记录？"), isPresented: $confirmClear, titleVisibility: .visible) {
+            Button(L10n.t("清空"), role: .destructive) {
                 Task {
                     await model.audit.clear()
                     await model.refresh()
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.t("取消"), role: .cancel) {}
         }
     }
 
@@ -146,7 +148,7 @@ struct ActivityView: View {
                 .foregroundStyle(.tertiary)
             }
             Spacer(minLength: 8)
-            Text(event.date.formatted(date: .abbreviated, time: .standard))
+            Text(L10n.date(event.date))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }

@@ -1,63 +1,79 @@
 # Clavis
 
-Clavis 是一个本地优先的 macOS SSH Agent，用 Swift 6 + SwiftUI 编写。它把 SSH 私钥放在 Secure Enclave、Keychain 或 YubiKey PIV 中，并在每次签名前要求本机确认。没有网络请求、没有遥测，也不依赖云端同步。
+**English** · [简体中文](README.zh-CN.md)
 
-- Bundle ID：`me.whynbnb.Clavis`
-- 最低系统：macOS 15
-- 语言：Swift 6（strict concurrency）
-- UI：中文界面，保留 SSH、Touch ID、Secure Enclave 等英文术语
+Clavis is a local-first SSH agent for macOS, written in Swift 6 + SwiftUI. It keeps SSH private keys in the Secure Enclave, the Keychain, or a YubiKey PIV, and asks for local confirmation before every signature. There are no network requests, no telemetry, and no cloud sync.
 
-## 功能
+- Bundle ID: `me.whynbnb.Clavis`
+- Minimum OS: macOS 15
+- Language: Swift 6 (strict concurrency)
+- UI: English / Simplified Chinese, follows the system by default; SSH, Touch ID, Secure Enclave, and other technical terms stay in English
 
-| 能力 | 实现 |
+## Features
+
+| Capability | Implementation |
 | --- | --- |
-| 多密钥、按密钥隔离 | 每个密钥独立的 Keychain item / Secure Enclave tag / PIV slot |
-| 本机认证 | LocalAuthentication：Touch ID 或登录密码，可按键配置 |
-| SSH Agent | 单进程内 Unix domain socket，支持 `identities` / `sign` / `lock` |
-| 确认方式 | 应用内确认面板 + 系统通知按钮（允许一次 / 允许并复用 / 拒绝） |
-| 硬件密钥 | YubiKey PIV（P-256，9A / 9C / 9D / 9E），PIN 不落盘 |
-| 备份与迁移 | PBKDF2-HMAC-SHA256（600,000 次）+ AES-256-GCM 加密文件 |
-| 审计 | 本地 JSONL，记录签名、拒绝、超时、锁定、备份事件 |
-| 自动锁定 | 屏幕锁定 / 系统睡眠 / 应用内手动锁定 |
-| 登录启动 | `SMAppService.mainApp` |
+| Multiple keys, per-key isolation | A separate Keychain item / Secure Enclave tag / PIV slot per key |
+| Local authentication | LocalAuthentication: Touch ID or login password, configurable per key |
+| SSH agent | Unix domain socket in the app process; supports `identities` / `sign` / `lock` |
+| Approval | In-app confirmation panel + notification actions (Allow Once / Allow & Reuse / Deny) |
+| Hardware keys | YubiKey PIV (P-256, slots 9A / 9C / 9D / 9E); PINs are never stored |
+| Backup & migration | PBKDF2-HMAC-SHA256 (600,000 iterations) + AES-256-GCM encrypted file |
+| Audit | Local JSONL for signing, denial, timeout, lock, and backup events |
+| Auto-lock | Screen lock / system sleep / manual lock in the app |
+| Launch at login | `SMAppService.mainApp` |
 
-### 支持的密钥类型
+### Supported key types
 
-| 类型 | 私钥位置 | 可备份 | 说明 |
+| Type | Private key location | Exportable | Notes |
 | --- | --- | --- | --- |
-| Secure Enclave P-256 | Secure Enclave | 否 | 不可导出；需要 provisioning profile；换 Mac 后需重新生成并更新 `authorized_keys` |
-| 软件 Ed25519 | Keychain | 是 | 推荐用于需要迁移的密钥 |
-| 软件 P-256 | Keychain | 是 | 与 Ed25519 相同的保护方式 |
-| YubiKey PIV P-256 | 硬件 | 公钥元数据 | 私钥不出卡；同一张卡可在新 Mac 上继续使用 |
+| Secure Enclave P-256 | Secure Enclave | No | Not exportable; requires a provisioning profile; after moving to a new Mac, generate a new key and update `authorized_keys` |
+| Software Ed25519 | Keychain | Yes | Recommended when you need migration |
+| Software P-256 | Keychain | Yes | Same protection as Ed25519 |
+| YubiKey PIV P-256 | Hardware | Public metadata only | The private key never leaves the card; the same card works on a new Mac |
 
-RSA 暂不支持。导入仅接受**未加密**的 OpenSSH `openssh-key-v1` Ed25519 / ECDSA P-256 私钥。带口令的私钥请先临时移除口令再导入：
+RSA is not supported. Import accepts **unencrypted** OpenSSH `openssh-key-v1` Ed25519 / ECDSA P-256 private keys only. For a passphrase-protected key, remove the passphrase temporarily before importing:
 
 ```bash
 ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
-# 导入后删除临时文件，并重新设置口令（如果需要）
+# Import, delete the temporary file, then set a passphrase again if needed
 ```
 
-## 构建
+## Language and appearance
 
-依赖：
+The top of the Settings window now includes a **General** section:
 
-- Xcode 16 或更高（本项目在 Xcode 27.2 / Swift 6.4.2 上验证）
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen)（仅在修改 `project.yml` 后重新生成工程时需要）
+| Setting | Options | Behavior |
+| --- | --- | --- |
+| Language | Follow System / 简体中文 / English | Switches immediately, no restart; UI, date formatting, notification actions, and approval panels update together |
+| Theme | Follow System / Light / Dark | Applies immediately to the main window, Settings, the menu bar panel, and signature approval windows |
 
-仓库已包含生成好的 `Clavis.xcodeproj`，可以直接打开：
+- Both default to **Follow System**.
+- The language setting only changes Clavis's own UI; it never changes the macOS language.
+- English translations use the Chinese source text as the lookup key. Resources live in `Clavis/Resources/en.lproj/Localizable.strings`; edit `scripts/generate-strings.py` and regenerate to maintain them.
+- Settings from older versions without these fields are treated as **Follow System**.
+
+## Build
+
+Requirements:
+
+- Xcode 16 or newer (verified with Xcode 27.2 / Swift 6.4.2)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (only needed to regenerate the project after editing `project.yml`)
+
+The repository already contains a generated `Clavis.xcodeproj`, so you can open it directly:
 
 ```bash
 cd /Users/tom/Downloads/Clavis
 open Clavis.xcodeproj
 ```
 
-修改 `project.yml` 后重新生成：
+Regenerate after changing `project.yml`:
 
 ```bash
 xcodegen generate
 ```
 
-命令行构建与测试：
+Build and test from the command line:
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
@@ -67,9 +83,9 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
   -configuration Debug -destination 'platform=macOS' test
 ```
 
-### 签名与加固
+### Signing and hardening
 
-仓库默认使用 **ad-hoc 签名**，不包含任何开发者证书、Team ID 或个人信息：
+The repository is **ad-hoc signed** by default and contains no developer certificate, Team ID, or personal information:
 
 ```yaml
 CODE_SIGN_STYLE: Manual
@@ -77,38 +93,38 @@ CODE_SIGN_IDENTITY: "-"
 DEVELOPMENT_TEAM: ""
 ```
 
-ad-hoc 构建足以在本机运行，App Sandbox、smartcard、用户选择文件权限仍然生效。Release 构建通常已经带 Hardened Runtime；但启用了 debug dylib 的 Debug 构建会被 Xcode 关闭 runtime（提示 “Disabling hardened runtime with ad-hoc codesigning”）。脚本统一完成加固、显式 entitlements、校验和去隔离：
+An ad-hoc build is enough to run on the local Mac; App Sandbox, smartcard, and user-selected file permissions still apply. Release builds normally have Hardened Runtime, but Debug builds with the debug dylib have runtime disabled by Xcode (“Disabling hardened runtime with ad-hoc codesigning”). The script handles hardening, explicit entitlements, verification, and quarantine removal:
 
 ```bash
-./scripts/self-sign.sh                        # Release 构建 + 自签 + Hardened Runtime
-./scripts/self-sign.sh --debug                # Debug 构建（关闭 debug dylib）+ Hardened Runtime
-./scripts/self-sign.sh /path/to/Clavis.app    # 给已有 app 重新签名
+./scripts/self-sign.sh                        # Release build + self-sign + Hardened Runtime
+./scripts/self-sign.sh --debug                # Debug build (debug dylib disabled) + Hardened Runtime
+./scripts/self-sign.sh /path/to/Clavis.app    # Re-sign an existing app
 ```
 
-脚本会：
+The script:
 
-- 用 `codesign --sign - --options runtime --timestamp=none` 重新签名；
-- 显式应用 `Clavis/Resources/Clavis.entitlements`；
-- 确保签名中没有 `get-task-allow`；
-- 校验签名和 `runtime` 标志；
-- 清除 `com.apple.quarantine`，方便拷贝到另一台 Mac。
+- re-signs with `codesign --sign - --options runtime --timestamp=none`;
+- explicitly applies `Clavis/Resources/Clavis.entitlements`;
+- ensures `get-task-allow` is absent;
+- verifies the signature and the `runtime` flag;
+- clears `com.apple.quarantine` so the app can be copied to another Mac.
 
-产物默认在 `build/Build/Products/Release/Clavis.app`。
+The default output is `build/Build/Products/Release/Clavis.app`.
 
-注意：
+Notes:
 
-- Hardened Runtime 下不能使用 Xcode 的 debug dylib（ad-hoc 没有 Team ID，库验证会拒绝它）。脚本对 `--debug` 会自动传 `ENABLE_DEBUG_DYLIB=NO`；直接给已有 Debug app 签名时会报错并提示重新构建。
-- ad-hoc 的 designated requirement 是二进制 cdhash；每次重建后第一次读取密钥可能要求输入登录钥匙串密码。密钥不会丢，点「始终允许」即可。
-- 仍然无法使用 Secure Enclave：需要带 `com.apple.application-identifier` 的 provisioning profile。
-- 想改用开发者签名：在 `project.yml` 或命令行覆盖 `CODE_SIGN_IDENTITY` / `DEVELOPMENT_TEAM`，不要把证书信息提交回仓库。
+- Hardened Runtime cannot load Xcode's debug dylib (ad-hoc signing has no Team ID, so library validation rejects it). `--debug` passes `ENABLE_DEBUG_DYLIB=NO`; re-signing an existing Debug app fails with a message to rebuild.
+- Ad-hoc designated requirements use the binary cdhash, so the first key read after each rebuild may ask for the login keychain password. Click “Always Allow”; keys are not lost.
+- Secure Enclave still requires a provisioning profile with `com.apple.application-identifier`.
+- To use a developer identity, override `CODE_SIGN_IDENTITY` / `DEVELOPMENT_TEAM` in `project.yml` or on the command line. Do not commit certificate information.
 
-Keychain 行为：
+Keychain behavior:
 
-- 有 provisioning profile（`com.apple.application-identifier`）时：使用 Data Protection Keychain，`kSecAttrAccessControl` / Touch ID ACL 生效，**Secure Enclave 密钥可用**。
-- ad-hoc 或没有 profile 的签名：Clavis 自动回退到文件型 Keychain。文件型 Keychain 拒绝 `kSecAttrAccessControl`（`errSecMissingEntitlement -34018`），因此软件密钥改用 `WhenUnlockedThisDeviceOnly` 存储，并在每次使用前由应用内 LocalAuthentication 认证。**Secure Enclave 密钥无法持久化，添加界面会直接禁用并说明原因。**
-- 正式分发：建议使用 Developer ID + notarization，并配置 provisioning profile，让 Data Protection Keychain 与 Secure Enclave 生效。
+- With a provisioning profile (`com.apple.application-identifier`): the Data Protection Keychain is used, `kSecAttrAccessControl` / Touch ID ACLs apply, and **Secure Enclave keys work**.
+- With ad-hoc signing or no profile: Clavis falls back to the file-based Keychain. The file-based Keychain rejects `kSecAttrAccessControl` (`errSecMissingEntitlement -34018`), so software keys are stored with `WhenUnlockedThisDeviceOnly` and authenticated by in-app LocalAuthentication before each use. **Secure Enclave keys cannot be persisted; the add-key sheet disables them and explains why.**
+- For distribution, use Developer ID + notarization with a provisioning profile so the Data Protection Keychain and Secure Enclave are available.
 
-当前 entitlements：
+Current entitlements:
 
 ```
 com.apple.security.app-sandbox
@@ -116,128 +132,128 @@ com.apple.security.files.user-selected.read-write
 com.apple.security.smartcard
 ```
 
-没有 `com.apple.security.network.client`，因此应用无法发起网络请求。
+There is no `com.apple.security.network.client`, so the app cannot make network requests.
 
-## 第一次使用
+## First use
 
-1. 启动 Clavis。
-2. 在「密钥」中点击 `+`，添加 Ed25519 或导入 OpenSSH 私钥。Secure Enclave 需要 provisioning profile；默认 ad-hoc 构建会禁用该选项。
-3. 把公钥复制到服务器：
+1. Launch Clavis.
+2. In **Keys**, click `+` and add an Ed25519 key or import an OpenSSH private key. Secure Enclave requires a provisioning profile and is disabled in the default ad-hoc build.
+3. Copy the public key to the server:
 
    ```bash
-   # 从 Clavis 复制 authorized_keys 行，或：
+   # Copy the authorized_keys line from Clavis, or:
    ssh-copy-id -i ~/.ssh/id_ed25519.pub user@host
    ```
 
-4. 在「概览」中复制 `export SSH_AUTH_SOCK=...`，加入 `~/.zshrc`：
+4. In **Overview**, copy `export SSH_AUTH_SOCK=...` and add it to `~/.zshrc`:
 
    ```bash
    export SSH_AUTH_SOCK="$HOME/Library/Containers/me.whynbnb.Clavis/Data/Library/Application Support/Clavis/agent.sock"
    ```
 
-5. 新开终端验证：
+5. Open a new terminal and verify:
 
    ```bash
    ssh-add -l
    # 256 SHA256:... comment (ED25519)
    ```
 
-6. GUI 应用（VS Code、Tower、Fork 等）不会读取 shell 配置，可以：
+6. GUI apps (VS Code, Tower, Fork, etc.) do not read your shell configuration. Use:
 
    ```bash
    launchctl setenv SSH_AUTH_SOCK "$HOME/Library/Containers/me.whynbnb.Clavis/Data/Library/Application Support/Clavis/agent.sock"
    ```
 
-   然后完全退出并重新打开目标应用。`launchctl setenv` 对之后启动的进程生效，重启后需要重新设置；也可以写一个 LaunchAgent 持久化。
+   Then fully quit and reopen the target app. `launchctl setenv` applies to processes started afterwards and must be run again after a reboot, or persisted with a LaunchAgent.
 
-> Socket 位于 App Sandbox 容器内，权限是 `0600`。同一用户的其他进程仍然可以连接并**发起**请求，所以真正的安全边界是每次签名确认 + LocalAuthentication，而不是 socket 本身。
+> The socket lives inside the App Sandbox container with mode `0600`. Other processes owned by the same user can still connect and **send requests**, so the real security boundary is per-signature approval + LocalAuthentication, not the socket itself.
 
-## 确认与通知
+## Approval and notifications
 
-系统通知**可以**带操作按钮。Clavis 注册了 `UNNotificationCategory`：
+System notifications **can** carry action buttons. Clavis registers a `UNNotificationCategory`:
 
-- `允许一次`
-- `允许并复用`（具体是会话复用还是本次运行允许，由密钥策略决定）
-- `拒绝`
-- 关闭 / 划掉通知 → 拒绝（`.customDismissAction`）
+- `Allow Once`
+- `Allow & Reuse` (the exact scope is decided by the key policy)
+- `Deny`
+- Dismiss / close the notification → deny (`.customDismissAction`)
 
-但通知不能作为唯一的安全授权入口：
+Notifications cannot be the only authorization path:
 
-- 通知可能被专注模式、摘要、横幅设置隐藏或延迟。
-- 操作按钮通常需要展开通知才能看到。
-- 通知无法安全地收集 YubiKey PIN。
-- 通知 action 是异步的，必须绑定活着的 `requestID`，且在允许前重新做一次本机认证。
+- Focus modes, summaries, or banner settings may hide or delay them.
+- Action buttons usually require expanding the notification.
+- Notifications cannot securely collect a YubiKey PIN.
+- Notification actions are asynchronous and must be tied to a live `requestID`; local authentication is repeated before allowing.
 
-因此：
+Therefore:
 
-- **确认面板是主要入口**，通知是快捷方式。
-- 点击通知的「允许」后仍会执行 Touch ID / 登录密码认证；认证失败不会签名。
-- 通知被关闭、超时、未知 action、session 失效都会 **fail closed**。
-- App 在前台且「前台也发送通知」关闭时，如果通知不会实际出现，Clavis 会强制显示确认面板，避免请求静默超时。
-- 「允许一次」**没有**绑定 Return 默认键，避免用户在别处按回车时误批准；必须显式点击。
-- YubiKey 请求的「允许」会打开面板输入 PIN；PIN 仅用于当前 APDU，不保存。
+- **The confirmation panel is the primary path**; notifications are shortcuts.
+- Clicking Allow in a notification still runs Touch ID / login-password authentication. Failed authentication never signs.
+- Disabled notifications, timeouts, unknown actions, and expired sessions **fail closed**.
+- When the app is active and “send notifications while in the foreground” is off, Clavis forces the panel so requests cannot silently time out.
+- **Allow Once** is not bound to Return, to avoid accidental approval when pressing Enter elsewhere; it must be clicked explicitly.
+- YubiKey requests open the panel for a PIN. The PIN is used only for the current APDU and is never stored.
 
-设置中可调整：
+Settings can adjust:
 
-- 确认方式：窗口 + 通知 / 仅窗口 / 仅通知
-- 确认超时（15–180 秒）
-- 会话复用（0–300 秒，同一客户端 + 同一密钥）
-- 通知声音、前台通知、密码回退
+- Approval mode: Panel + Notification / Panel Only / Notification Only
+- Approval timeout (15–180 seconds)
+- Session reuse (0–300 seconds, same client + same key)
+- Notification sound, foreground notifications, password fallback
 
-## Agent 访问策略
+## Agent access policies
 
-每个密钥在**创建时**选择访问策略，并决定是否允许之后修改；默认只读。只有创建时打开「允许之后修改策略」，密钥详情才会出现「修改」入口（高风险策略需要额外确认，改动会写入活动日志）。可选：
+Each key chooses an access policy **at creation** and decides whether the policy may be changed later; the default is read-only. Only keys created with “Allow Editing Policy Later” show an **Edit** entry in the key details (high-risk changes need extra confirmation, and changes are written to the activity log).
 
-| 策略 | 行为 |
+| Policy | Behavior |
 | --- | --- |
-| 每次询问 | 每次签名都显示确认面板。 |
-| 会话复用 | 首次询问；之后同一客户端在「会话复用」设定时长内自动允许。 |
-| 首次询问，本次运行允许 | 每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。 |
-| 不询问 | 不显示确认面板。若密钥要求认证，仍会触发 Touch ID / 登录密码；否则任何能连接 socket 的本地进程都可以直接签名。 |
-| 拒绝 | 不在 agent 中列出，并拒绝所有签名请求。 |
+| Ask Every Time | Show the approval panel for every signature. |
+| Session Reuse | Ask once; the same client is then allowed automatically for the configured session duration. |
+| Ask Once, Allow for This Run | Ask once per client, then allow until Clavis quits or the agent locks. |
+| Don't Ask | No approval panel. If the key requires authentication, Touch ID / login password is still enforced; otherwise any local process with socket access can sign directly. |
+| Deny | Not listed by the agent; all signature requests are denied. |
 
-说明：
+Notes:
 
-- 「不询问」风险最高；创建时需要在界面中显式确认。若同时选择「不要求认证」，签名将完全不经过任何确认。
-- YubiKey PIV 每次签名都需要 PIN，因此固定为「每次询问」；其他策略不会跳过 PIN。
-- 会话复用和本次运行允许都绑定**同一客户端 + 同一密钥**；不同的 SSH 程序（Terminal、VS Code、Fork 等）分别计算。
-- Agent 锁定、锁屏、睡眠、退出 Clavis 会清除所有复用授权。
-- 策略默认只读；创建时打开「允许之后修改策略」后，才能在密钥详情中调整。
-- 旧记录和旧备份没有这个字段，按只读处理。
+- **Don't Ask** is the highest risk and must be explicitly confirmed at creation. Combined with “No Authentication”, signatures have no confirmation at all.
+- YubiKey PIV requires a PIN for every signature, so it is fixed to “Ask Every Time”; other policies never bypass the PIN.
+- Session reuse and run grants are bound to **the same client + the same key**; different SSH programs (Terminal, VS Code, Fork, etc.) are tracked separately.
+- Locking the agent, screen lock, sleep, or quitting Clavis clears all reuse grants.
+- Policies are read-only by default; only keys created with “Allow Editing Policy Later” can be changed in the key details.
+- Old records and backups without this field are treated as read-only.
 
-## 安全模型
+## Security model
 
-### 已保护
+### Protected
 
-- **静态密钥**：Secure Enclave 私钥不可导出；Keychain 私钥带访问控制（Data Protection Keychain 或文件型回退）；PIV 私钥留在卡内。
-- **内存**：软件密钥只在签名瞬间读取，缓冲区用 `memset_s` 清零；备份明文导出后立即擦除。
-- **隔离**：App Sandbox、无网络 entitlement、socket `0600`、每个密钥独立策略。
-- **认证**：`LAContext` 按密钥的认证方式执行；`.biometryCurrentSet` 只接受当前录入的指纹。即使文件型 Keychain 回退不接受 access control，应用内的 LocalAuthentication 仍会执行。
-- **客户端识别**：通过 `LOCAL_PEERPID` 获取 PID，再用 `SecCodeCopyGuestWithAttributes` / 代码签名信息展示客户端名称、签名标识和 PID，并写入审计日志。
-- **审计**：签名、拒绝、超时、锁定、密钥增删、备份导入导出。
-- **锁定**：手动 / 锁屏 / 睡眠立即取消所有待确认请求、清除会话授权和 LAContext 复用。
+- **Keys at rest**: Secure Enclave private keys are not exportable; Keychain private keys have access control (Data Protection Keychain or file-based fallback); PIV private keys stay on the card.
+- **Memory**: software keys are read only at the moment of signing and buffers are wiped with `memset_s`; plaintext backup material is erased immediately.
+- **Isolation**: App Sandbox, no network entitlement, socket `0600`, and independent policies per key.
+- **Authentication**: `LAContext` enforces the key's authentication mode; `.biometryCurrentSet` accepts only the currently enrolled fingerprints. Even when the file-based Keychain fallback cannot use access control, in-app LocalAuthentication still runs.
+- **Client identification**: `LOCAL_PEERPID` provides the PID, then `SecCodeCopyGuestWithAttributes` / code-signing information provides the client name, signing identifier, and PID, all written to the audit log.
+- **Audit**: signing, denial, timeout, locking, key add/remove, backup import/export.
+- **Locking**: manual / screen lock / sleep immediately cancels pending requests and clears session grants and LAContext reuse.
 
-### 不保护
+### Not protected
 
-- 已经控制你用户会话的恶意软件（它可以伪造 UI、读取剪贴板、记录键盘）。
-- 用户主动批准的恶意客户端。
-- 屏幕录制、辅助功能权限滥用。
-- 被攻破的 Secure Enclave / YubiKey 固件（超出应用范围）。
-- 通知被关闭后仍期待“远程批准”的场景：Clavis 没有远程通道。
+- Malware that already controls your user session (it can spoof UI, read the clipboard, or log keystrokes).
+- A malicious client that you deliberately approve.
+- Screen recording or abuse of Accessibility permissions.
+- Compromised Secure Enclave / YubiKey firmware (outside the app's scope).
+- “Remote approval” when notifications are disabled: Clavis has no remote channel.
 
-### 关于 passkey / WebAuthn
+### Passkeys / WebAuthn
 
-Clavis 的硬件支持走 **YubiKey PIV**（CryptoTokenKit + PIV APDU），不是 WebAuthn/passkey。原因：SSH agent 需要 P-256 ECDSA 原始签名，而 PIV 正好提供；WebAuthn 的断言格式与 SSH 不兼容。私钥始终留在 YubiKey 内。
+Clavis uses **YubiKey PIV** for hardware support (CryptoTokenKit + PIV APDU), not WebAuthn/passkeys. An SSH agent needs raw P-256 ECDSA signatures, which PIV provides; WebAuthn assertion formats are not SSH-compatible. The private key always stays inside the YubiKey.
 
-## 备份与迁移
+## Backup and migration
 
-导出：
+Export:
 
-1. 打开「备份与迁移」。
-2. 输入至少 10 个字符的备份口令（建议 16+ 随机字符）。
-3. 选择保存位置。
+1. Open **Backup & Migration**.
+2. Enter a backup passphrase of at least 10 characters (16+ random characters recommended).
+3. Choose a save location.
 
-备份文件是 JSON envelope：
+The backup file is a JSON envelope:
 
 ```json
 {
@@ -249,127 +265,136 @@ Clavis 的硬件支持走 **YubiKey PIV**（CryptoTokenKit + PIV APDU），不�
 }
 ```
 
-- 密钥派生：PBKDF2-HMAC-SHA256，600,000 次，16 字节随机 salt。
-- 加密：AES-256-GCM（CryptoKit）。
-- 软件密钥会导出 32 字节 seed；导出时逐个触发本机认证。
-- Secure Enclave 私钥**不会**导出，只备份公钥和元数据；导入后标记为“需要重新登记”。
-- YubiKey 只备份公钥、slot 和注释；同一张卡插到新 Mac 即可继续用。
-- 导入时按公钥去重；损坏、版本过新、KDF 参数过弱都会拒绝。
-- 备份不会上传到任何服务器。
-- 含新增访问策略的备份使用 envelope/payload version 2；旧版 Clavis 会提示升级，而不是错误解析。
-- 升级不会自动重写已有密钥的策略：旧记录中的 `allowSession` 会按新语义显示为「会话复用」，其他值保持不变；旧记录默认只读。
+- Key derivation: PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte random salt.
+- Encryption: AES-256-GCM (CryptoKit).
+- Software keys export their 32-byte seed; each export triggers one local authentication.
+- Secure Enclave private keys are **not** exported; only the public key and metadata are backed up, and the record is marked “needs re-enrollment” after import.
+- For YubiKey, only the public key, slot, and comment are backed up; the same card works on a new Mac.
+- Import de-duplicates by public key; corrupt files, newer versions, and weak KDF parameters are rejected.
+- Backups are never uploaded anywhere.
+- Backups containing the new access policies use envelope/payload version 2; older Clavis versions ask you to upgrade instead of misparsing them.
+- Upgrades do not rewrite existing key policies: an old `allowSession` value is displayed with the new “Session Reuse” semantics, other values stay unchanged, and old records default to read-only.
 
-迁移检查清单：
+Migration checklist:
 
-1. 导出备份，文件和口令分开保存。
-2. 新 Mac 安装 Clavis，导入备份，核对指纹。
-3. Secure Enclave 密钥在新 Mac 重新生成，更新服务器 `authorized_keys`。
-4. YubiKey 用户插入原卡即可。
-5. 旧 Mac 删除密钥、备份文件，并清理 shell / launchctl 中的 `SSH_AUTH_SOCK`。
+1. Export a backup and keep the file and passphrase separate.
+2. Install Clavis on the new Mac, import the backup, and verify fingerprints.
+3. Regenerate Secure Enclave keys on the new Mac and update the server's `authorized_keys`.
+4. YubiKey users just insert the original card.
+5. On the old Mac, delete the keys and backup files, and remove `SSH_AUTH_SOCK` from shell / launchctl configuration.
 
-## 工程结构
+## Project structure
 
 ```
 Clavis/
-  App/          应用入口、AppModel、AppDelegate、设置
-  Agent/        Unix socket server、agent 协议、客户端识别、签名编排
-  Auth/         LocalAuthentication、确认面板、通知、审批中心
-  Backup/       加密备份与恢复
-  Keys/         Keychain / Secure Enclave / PIV / OpenSSH 解析
-  Support/      SSH 线格式、SecureBytes、路径、审计
-  UI/           SwiftUI 视图
-  Resources/    Info.plist、entitlements、Assets
-ClavisTests/    单元测试
-scripts/        自签名 + Hardened Runtime 脚本
-project.yml     XcodeGen 配置
+  App/          App entry, AppModel, AppDelegate, settings
+  Agent/        Unix socket server, agent protocol, client identity, signing orchestration
+  Auth/         LocalAuthentication, approval panel, notifications, approval center
+  Backup/       Encrypted backup and restore
+  Keys/         Keychain / Secure Enclave / PIV / OpenSSH parsing
+  Support/      SSH wire format, SecureBytes, paths, audit, localization and theme
+  UI/           SwiftUI views
+  Resources/    Info.plist, entitlements, assets, localized strings
+ClavisTests/    Unit tests
+scripts/        Self-signing + Hardened Runtime, translation resource generator
+project.yml     XcodeGen configuration
 ```
 
-Agent 运行在应用进程内（单进程，低内存），没有单独的 helper。`ssh-add -l` 和真实签名都通过同一个 socket。
+The agent runs inside the app process (single process, low memory); there is no separate helper. `ssh-add -l` and real signatures use the same socket.
 
-## 开发与测试
+## Development and testing
 
-单元测试覆盖：
+Unit tests cover:
 
-- SSH wire 编码 / mpint
-- Ed25519 / P-256 密钥 blob、指纹、signature blob
-- ECDSA DER → SSH `r || s` 转换（含验签）
-- Agent 协议解析与响应封装（防止重复 length prefix）
-- OpenSSH 私钥解析（Ed25519、P-256、加密密钥拒绝）
-- 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
-- PBKDF2 已知向量、AES-GCM 备份 round-trip
+- SSH wire encoding / mpint
+- Ed25519 / P-256 key blobs, fingerprints, signature blobs
+- ECDSA DER → SSH `r || s` conversion (including verification)
+- Agent protocol parsing and response framing (avoiding duplicate length prefixes)
+- OpenSSH private key parsing (Ed25519, P-256, rejecting encrypted keys)
+- Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
+- PBKDF2 known vectors, AES-GCM backup round-trip
+- Access-policy grants, read-only policy enforcement, backup policy restoration
+- Localization resources, format placeholders, and theme appearances
+
+40 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
   -configuration Debug -destination 'platform=macOS' test
 ```
 
-### DEBUG 专用开关
+### DEBUG-only switches
 
-仅在 `#if DEBUG` 编译，发布构建不存在：
+Compiled only under `#if DEBUG`; not present in release builds:
 
-| 环境变量 | 作用 |
+| Environment variable | Effect |
 | --- | --- |
-| `CLAVIS_DEV_RESET=1` | 启动时删除已登记密钥的 Keychain item，并清空容器内 Clavis 数据（审计、socket） |
-| `CLAVIS_DEV_SEED=1` | 如果没有密钥，创建一个无认证的 Ed25519 测试密钥 |
-| `CLAVIS_DEV_SEED_PROTECTED=1` | 与 `CLAVIS_DEV_SEED` 配合，把测试密钥改为 Touch ID / 登录密码保护 |
-| `CLAVIS_DEV_SEED_POLICY` | 与 `CLAVIS_DEV_SEED` 配合，测试密钥策略：`ask` / `session` / `run` / `silent` / `deny` |
-| `CLAVIS_DEV_AUTOAPPROVE=1` | 跳过确认面板，直接批准签名；受保护密钥仍会触发本机认证（**仅用于自动化验证**） |
+| `CLAVIS_DEV_RESET=1` | On launch, delete Keychain items for registered keys and clear the Clavis container data (audit, socket) |
+| `CLAVIS_DEV_SEED=1` | If there are no keys, create an Ed25519 test key with no authentication |
+| `CLAVIS_DEV_SEED_PROTECTED=1` | With `CLAVIS_DEV_SEED`, protect the test key with Touch ID / login password |
+| `CLAVIS_DEV_SEED_POLICY` | With `CLAVIS_DEV_SEED`, choose the test key policy: `ask` / `session` / `run` / `silent` / `deny` |
+| `CLAVIS_DEV_AUTOAPPROVE=1` | Skip the panel and approve signatures directly; protected keys still run local authentication (**automation only**) |
+| `CLAVIS_DEV_LANGUAGE` | Force the UI language: `system` / `chinese` / `english`; does not write settings |
+| `CLAVIS_DEV_THEME` | Force the appearance: `system` / `light` / `dark`; does not write settings |
+| `CLAVIS_DEV_OPEN_SETTINGS=1` | Open the Settings window automatically after launch |
+| `CLAVIS_DEV_PAGE` | Open a sidebar page on launch: `overview` / `keys` / `activity` / `backup` / `settings` |
+| `CLAVIS_DEV_RESET_PREFS=1` | Reset language and theme to Follow System on launch; keys are untouched |
 
-示例：
+Example:
 
 ```bash
 "/path/to/Clavis.app/Contents/MacOS/Clavis" \
   CLAVIS_DEV_RESET=1 CLAVIS_DEV_SEED=1
 ```
 
-> 不要在生产构建或真实密钥环境中使用这些开关。
+> Do not use these switches with production builds or real keys.
 
-## 常见问题
+## Troubleshooting
 
-**`ssh-add -l` 报 `error fetching identities: invalid format`**
+**`ssh-add -l` reports `error fetching identities: invalid format`**
 
-通常是客户端连到了旧版本或错误的 socket。确认 `SSH_AUTH_SOCK` 与「概览」中显示的路径完全一致，然后重启 Agent。
+The client is usually talking to an old or wrong socket. Confirm that `SSH_AUTH_SOCK` exactly matches the path shown in **Overview**, then restart the agent.
 
-**`ssh-add -l` 显示 `The agent has no identities`**
+**`ssh-add -l` says `The agent has no identities`**
 
-- 密钥被关闭了「在 agent 中列出」。
-- 密钥处于 `needsReenrollment` 状态。
-- 密钥策略是「拒绝」。
-- Agent 已锁定。
+- The key's “List this key in the agent” option is off.
+- The key is in `needsReenrollment` state.
+- The key policy is Deny.
+- The agent is locked.
 
-**签名时一直等待**
+**Signing waits forever**
 
-检查是否关闭了通知且 App 在后台；Clavis 会强制显示面板。若面板被关闭，请求会按拒绝处理。
+Check whether notifications are disabled and the app is in the background; Clavis forces the panel. If the panel is closed, the request is treated as denied.
 
-**Touch ID 不弹**
+**Touch ID does not appear**
 
-- 密钥策略是「不要求认证」。
-- 使用了「仅 Touch ID」但当前 Mac 没有可用指纹。
-- 「会话复用」或「首次询问，本次运行允许」的授权仍在有效期内。
+- The key policy is “No Authentication”.
+- “Touch ID Only” is selected but no fingerprint is enrolled.
+- A Session Reuse or Allow for This Run grant is still valid.
 
-**YubiKey 找不到**
+**YubiKey not found**
 
-- 确认已安装 YubiKey Manager 并在 9A / 9C / 9D / 9E 中生成 P-256 密钥。
-- 首次访问可能需要允许 smartcard 权限。
-- PIN / PUK 由 YubiKey 管理，不保存在 Clavis。
+- Make sure YubiKey Manager is installed and a P-256 key exists in slot 9A / 9C / 9D / 9E.
+- The first access may require allowing smartcard permission.
+- PIN / PUK are managed by the YubiKey and never stored by Clavis.
 
-**重新构建后要求重新授权 Keychain**
+**Keychain asks for authorization after a rebuild**
 
-ad-hoc 签名的 designated requirement 是二进制 cdhash，每次重建都会变化。首次读取密钥时输入登录钥匙串密码并点「始终允许」即可；密钥和备份不受影响。需要减少提示时，使用稳定的开发者证书或 provisioning profile。
+Ad-hoc designated requirements use the binary cdhash, which changes on every rebuild. Enter the login keychain password and click “Always Allow” on the first key read; keys and backups are unaffected. Use a stable developer certificate or provisioning profile to reduce prompts.
 
-**登录时启动失败**
+**Launch at login fails**
 
-`SMAppService.mainApp` 需要稳定的签名身份；ad-hoc 或未签名的构建可能注册失败。
+`SMAppService.mainApp` needs a stable signing identity; ad-hoc or unsigned builds may fail to register.
 
-## 已知限制
+## Known limitations
 
-- RSA 密钥、加密的 OpenSSH 私钥暂不支持。
-- Secure Enclave 私钥无法备份，这是硬件设计而不是缺陷。
-- 没有远程批准；Clavis 无网络权限。
-- `ssh-add -x` 可以锁定 agent；解锁必须在 Clavis 内完成认证，`ssh-add -X` 会被拒绝。
-- 通知 action 无法输入 PIN，PIV 请求会回到面板。
-- 无 provisioning profile 的构建无法创建 Secure Enclave 密钥（Data Protection Keychain 不可用）；软件 Ed25519 / P-256 仍可正常使用。
-- 无 profile 时软件密钥没有 Keychain ACL，认证由应用内 LocalAuthentication 完成；这是开发回退模式，正式分发应使用 profile。
-- 默认是 ad-hoc 签名且不包含开发者信息；需要 Secure Enclave / Data Protection Keychain 时，自行配置 provisioning profile。
-- AppIcon 资源目录目前是占位，未包含最终图标。
-- 未做 notarization；正式发布前需要 Developer ID 流程。
+- RSA keys and encrypted OpenSSH private keys are not supported yet.
+- Secure Enclave private keys cannot be backed up; this is a hardware design constraint, not a bug.
+- There is no remote approval; Clavis has no network access.
+- `ssh-add -x` can lock the agent; unlocking must be authenticated inside Clavis, and `ssh-add -X` is refused.
+- Notification actions cannot collect a PIN, so PIV requests return to the panel.
+- Builds without a provisioning profile cannot create Secure Enclave keys (the Data Protection Keychain is unavailable); software Ed25519 / P-256 keys still work.
+- Without a profile, software keys have no Keychain ACL and authentication is handled by in-app LocalAuthentication. This is a development fallback; distribution builds should use a profile.
+- The default build is ad-hoc signed and contains no developer information; configure a provisioning profile yourself when you need Secure Enclave / Data Protection Keychain.
+- The AppIcon asset is a placeholder; the final icon is not included yet.
+- Notarization is not configured; a Developer ID flow is required before public distribution.

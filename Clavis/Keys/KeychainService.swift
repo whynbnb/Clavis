@@ -15,15 +15,15 @@ enum KeychainError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .status(status, operation):
-            let message = SecCopyErrorMessageString(status, nil) as String? ?? "未知错误"
-            return "\(operation)：\(message) (\(status))"
-        case .missingItem: return "密钥不在钥匙串中，可能已被删除。"
-        case .invalidSeed: return "密钥数据无效。"
-        case .publicKeyMismatch: return "公钥与记录不匹配，已拒绝签名。"
-        case .secureEnclaveUnavailable: return "这台 Mac 没有可用的 Secure Enclave。"
+            let message = SecCopyErrorMessageString(status, nil) as String? ?? L10n.t("未知错误")
+            return L10n.t("%@：%@ (%@)", operation, message, String(status))
+        case .missingItem: return L10n.t("密钥不在钥匙串中，可能已被删除。")
+        case .invalidSeed: return L10n.t("密钥数据无效。")
+        case .publicKeyMismatch: return L10n.t("公钥与记录不匹配，已拒绝签名。")
+        case .secureEnclaveUnavailable: return L10n.t("这台 Mac 没有可用的 Secure Enclave。")
         case .secureEnclaveRequiresProvisioning:
-            return "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。"
-        case let .invalidImportedKey(reason): return "无法导入密钥：\(reason)"
+            return L10n.t("Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。")
+        case let .invalidImportedKey(reason): return L10n.t("无法导入密钥：%@", reason)
         }
     }
 }
@@ -79,7 +79,7 @@ enum KeychainService {
             flags,
             &error
         ) else {
-            let message = error?.takeRetainedValue() as Error? ?? KeychainError.status(errSecParam, "创建访问控制")
+            let message = error?.takeRetainedValue() as Error? ?? KeychainError.status(errSecParam, L10n.t("创建访问控制"))
             throw message
         }
         return control
@@ -120,7 +120,7 @@ enum KeychainService {
             status = SecItemAdd(attributes as CFDictionary, nil)
         }
         guard status == errSecSuccess else {
-            throw KeychainError.status(status, "写入软件密钥")
+            throw KeychainError.status(status, L10n.t("写入软件密钥"))
         }
     }
 
@@ -139,7 +139,7 @@ enum KeychainService {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         guard status == errSecSuccess else {
             if status == errSecItemNotFound { throw KeychainError.missingItem }
-            throw KeychainError.status(status, "读取软件密钥")
+            throw KeychainError.status(status, L10n.t("读取软件密钥"))
         }
         guard let data = result as? Data, data.count == 32 else { throw KeychainError.invalidSeed }
         return data
@@ -153,7 +153,7 @@ enum KeychainService {
         ])
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeychainError.status(status, "删除软件密钥")
+            throw KeychainError.status(status, L10n.t("删除软件密钥"))
         }
     }
 
@@ -212,13 +212,13 @@ enum KeychainService {
             key = SecKeyCreateRandomKey(makeAttributes(control: nil) as CFDictionary, &error)
         }
         guard let key else {
-            let message = error?.takeRetainedValue() as Error? ?? KeychainError.status(errSecParam, "创建 Secure Enclave 密钥")
+            let message = error?.takeRetainedValue() as Error? ?? KeychainError.status(errSecParam, L10n.t("创建 Secure Enclave 密钥"))
             throw message
         }
         guard let publicKey = SecKeyCopyPublicKey(key) else { throw KeychainError.publicKeyMismatch }
         var exportError: Unmanaged<CFError>?
         guard let x963 = SecKeyCopyExternalRepresentation(publicKey, &exportError) as Data? else {
-            let message = exportError?.takeRetainedValue() as Error? ?? KeychainError.status(errSecParam, "导出公钥")
+            let message = exportError?.takeRetainedValue() as Error? ?? KeychainError.status(errSecParam, L10n.t("导出公钥"))
             throw message
         }
         guard x963.count == 65, x963.first == 0x04 else { throw KeychainError.invalidSeed }
@@ -241,7 +241,7 @@ enum KeychainService {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         guard status == errSecSuccess else {
             if status == errSecItemNotFound { throw KeychainError.missingItem }
-            throw KeychainError.status(status, "读取 Secure Enclave 密钥")
+            throw KeychainError.status(status, L10n.t("读取 Secure Enclave 密钥"))
         }
         guard let key = result as! SecKey? else { throw KeychainError.missingItem }
         return key
@@ -256,7 +256,7 @@ enum KeychainService {
         ])
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeychainError.status(status, "删除 Secure Enclave 密钥")
+            throw KeychainError.status(status, L10n.t("删除 Secure Enclave 密钥"))
         }
     }
 

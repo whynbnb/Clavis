@@ -2,10 +2,13 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
+    @Environment(\.openSettings) private var openSettings
     @State private var selection: SidebarItem? = .overview
     @State private var approval = ApprovalCenter.shared
 
     var body: some View {
+        let _ = locale
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 210, ideal: 225, max: 280)
@@ -22,11 +25,23 @@ struct RootView: View {
             if enabled { model.startAgent() } else { model.stopAgent() }
         }
         .alert(model.alertTitle, isPresented: alertBinding) {
-            Button("好") { model.clearAlert() }
+            Button(L10n.t("好")) { model.clearAlert() }
         } message: {
             Text(model.alertMessage ?? "")
         }
-        .task { await model.start() }
+        .task {
+            await model.start()
+            #if DEBUG
+            if let page = ProcessInfo.processInfo.environment["CLAVIS_DEV_PAGE"],
+               let item = SidebarItem(rawValue: page) {
+                selection = item
+            }
+            if ProcessInfo.processInfo.environment["CLAVIS_DEV_OPEN_SETTINGS"] == "1" {
+                try? await Task.sleep(for: .milliseconds(600))
+                openSettings()
+            }
+            #endif
+        }
     }
 
     private var sidebar: some View {
@@ -49,12 +64,14 @@ struct RootView: View {
                     Circle()
                         .fill(model.agentRunning ? Color.green : Color.secondary)
                         .frame(width: 7, height: 7)
-                    Text(model.agentRunning ? (model.locked ? "Agent 已锁定" : "Agent 运行中") : "Agent 已停止")
+                    Text(model.agentRunning
+                         ? (model.locked ? L10n.t("Agent 已锁定") : L10n.t("Agent 运行中"))
+                         : L10n.t("Agent 已停止"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if approval.pendingCount > 0 {
-                        Text("\(approval.pendingCount) 待确认")
+                        Text(L10n.pending(approval.pendingCount))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.orange)
                     }
@@ -69,7 +86,7 @@ struct RootView: View {
     private func sidebarRow(_ item: SidebarItem, title: String, icon: String) -> some View {
         Label {
             HStack {
-                Text(title)
+                Text(L10n.t(title))
                 Spacer()
                 if item == .overview, approval.pendingCount > 0 {
                     Text("\(approval.pendingCount)")
@@ -106,15 +123,15 @@ struct RootView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .status) {
             if !model.agentRunning {
-                Label("已停止", systemImage: "circle.slash")
+                Label(L10n.t("已停止"), systemImage: "circle.slash")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if model.locked {
-                Label("已锁定", systemImage: "lock.fill")
+                Label(L10n.t("已锁定"), systemImage: "lock.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
             } else {
-                Label("受保护", systemImage: "lock.shield.fill")
+                Label(L10n.t("受保护"), systemImage: "lock.shield.fill")
                     .font(.caption)
                     .foregroundStyle(.green)
             }
@@ -125,10 +142,11 @@ struct RootView: View {
                     if model.locked { await model.unlock() } else { await model.lock() }
                 }
             } label: {
-                Label(model.locked ? "解锁" : "锁定", systemImage: model.locked ? "lock.open" : "lock")
+                Label(model.locked ? L10n.t("解锁") : L10n.t("锁定"),
+                      systemImage: model.locked ? "lock.open" : "lock")
             }
             .disabled(!model.agentRunning || model.isBusy)
-            .help(model.locked ? "使用 Touch ID 解锁 agent" : "立即暂停所有签名")
+            .help(model.locked ? L10n.t("使用 Touch ID 解锁 agent") : L10n.t("立即暂停所有签名"))
         }
     }
 

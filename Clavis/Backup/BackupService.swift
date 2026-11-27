@@ -71,12 +71,12 @@ enum BackupError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidFormat: return "这不是有效的 Clavis 备份文件。"
-        case let .unsupportedVersion(version): return "备份版本 \(version) 高于当前版本，请升级 Clavis。"
-        case .weakPassphrase: return "备份口令至少需要 10 个字符。"
-        case .corruptPayload: return "备份内容损坏或口令错误。"
-        case .weakKDF: return "备份使用了不安全的密钥派生参数，已拒绝。"
-        case let .writeFailed(reason): return "写入备份失败：\(reason)"
+        case .invalidFormat: return L10n.t("这不是有效的 Clavis 备份文件。")
+        case let .unsupportedVersion(version): return L10n.t("备份版本 %@ 高于当前版本，请升级 Clavis。", String(version))
+        case .weakPassphrase: return L10n.t("备份口令至少需要 10 个字符。")
+        case .corruptPayload: return L10n.t("备份内容损坏或口令错误。")
+        case .weakKDF: return L10n.t("备份使用了不安全的密钥派生参数，已拒绝。")
+        case let .writeFailed(reason): return L10n.t("写入备份失败：%@", reason)
         }
     }
 }
@@ -135,7 +135,7 @@ actor BackupService {
             if record.kind.canExportPrivateKey && !record.needsReenrollment {
                 seed = try await signer.readSeedForBackup(
                     record: record,
-                    reason: "导出加密备份：\(record.name)"
+                    reason: L10n.t("导出加密备份：%@", record.name)
                 )
             }
             exportKeys.append(BackupKey(record: record, seed: seed))
@@ -176,7 +176,7 @@ actor BackupService {
             payload: combined.base64EncodedString()
         )
         let data = try JSONEncoder.clavis.encode(envelope)
-        await audit.append(AuditEvent(kind: .backupExported, detail: "\(exportKeys.count) 个密钥"))
+        await audit.append(AuditEvent(kind: .backupExported, detail: L10n.t("%@ 个密钥", String(exportKeys.count))))
         return data
     }
 
@@ -233,13 +233,13 @@ actor BackupService {
                     summary.skipped += 1
                 }
             } catch {
-                summary.failures.append("\(key.name)：\(error.localizedDescription)")
+                summary.failures.append(L10n.t("%@：%@", key.name, error.localizedDescription))
             }
         }
         await audit.append(
             AuditEvent(
                 kind: .backupImported,
-                detail: "导入 \(summary.imported)，跳过 \(summary.skipped)，失败 \(summary.failures.count)"
+                detail: L10n.t("导入 %@，跳过 %@，失败 %@", String(summary.imported), String(summary.skipped), String(summary.failures.count))
             )
         )
         return summary

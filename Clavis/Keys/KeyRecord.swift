@@ -9,8 +9,8 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
     var displayName: String {
         switch self {
         case .secureEnclaveP256: "Secure Enclave"
-        case .softwareEd25519: "Ed25519（加密存储）"
-        case .softwareP256: "ECDSA P-256（加密存储）"
+        case .softwareEd25519: L10n.t("Ed25519（加密存储）")
+        case .softwareP256: L10n.t("ECDSA P-256（加密存储）")
         case .yubikeyPIV: "YubiKey PIV"
         }
     }
@@ -41,9 +41,9 @@ enum KeyProtection: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .biometryCurrentSet: "仅 Touch ID"
-        case .userPresence: "Touch ID 或登录密码"
-        case .none: "不要求认证"
+        case .biometryCurrentSet: L10n.t("仅 Touch ID")
+        case .userPresence: L10n.t("Touch ID 或登录密码")
+        case .none: L10n.t("不要求认证")
         }
     }
 }
@@ -63,26 +63,26 @@ enum KeyAccessPolicy: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .ask: "每次询问"
-        case .allowSession: "会话复用"
-        case .allowUntilQuit: "首次询问，本次运行允许"
-        case .allowSilent: "不询问"
-        case .deny: "拒绝"
+        case .ask: L10n.t("每次询问")
+        case .allowSession: L10n.t("会话复用")
+        case .allowUntilQuit: L10n.t("首次询问，本次运行允许")
+        case .allowSilent: L10n.t("不询问")
+        case .deny: L10n.t("拒绝")
         }
     }
 
     var detail: String {
         switch self {
         case .ask:
-            return "每次签名都显示确认面板。"
+            return L10n.t("每次签名都显示确认面板。")
         case .allowSession:
-            return "首次询问；之后同一客户端在「会话复用」设定时长内自动允许。"
+            return L10n.t("首次询问；之后同一客户端在「会话复用」设定时长内自动允许。")
         case .allowUntilQuit:
-            return "每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。"
+            return L10n.t("每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。")
         case .allowSilent:
-            return "不显示确认面板。若密钥要求认证，仍会触发 Touch ID / 登录密码；否则任何本地进程都可以直接签名。"
+            return L10n.t("不显示确认面板。若密钥要求认证，仍会触发 Touch ID / 登录密码；否则任何本地进程都可以直接签名。")
         case .deny:
-            return "不在 agent 中列出，并拒绝所有签名请求。"
+            return L10n.t("不在 agent 中列出，并拒绝所有签名请求。")
         }
     }
 
@@ -153,13 +153,13 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     var secondaryLabel: String {
         switch kind {
         case .secureEnclaveP256:
-            "P-256 · 私钥不可导出"
+            L10n.t("P-256 · 私钥不可导出")
         case .softwareEd25519:
-            "Ed25519 · 可加密备份"
+            L10n.t("Ed25519 · 可加密备份")
         case .softwareP256:
-            "P-256 · 可加密备份"
+            L10n.t("P-256 · 可加密备份")
         case .yubikeyPIV:
-            "PIV 槽位 \(pivSlot ?? "?") · 私钥在硬件中"
+            L10n.t("PIV 槽位 %@ · 私钥在硬件中", pivSlot ?? "?")
         }
     }
 }

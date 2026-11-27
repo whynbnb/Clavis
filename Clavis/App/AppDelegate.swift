@@ -5,8 +5,19 @@ import Darwin
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         signal(SIGPIPE, SIG_IGN)
+        AppTheme.apply(launchTheme)
         UNUserNotificationCenter.current().delegate = self
         NotificationService.shared.registerCategories()
+    }
+
+    private var launchTheme: AppTheme {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_THEME"],
+           let theme = AppTheme(rawValue: raw) {
+            return theme
+        }
+        #endif
+        return AppTheme(rawValue: UserDefaults.standard.string(forKey: AppTheme.defaultsKey) ?? "") ?? .system
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -18,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        ApprovalCenter.shared.cancelAll(detail: "应用退出")
+        ApprovalCenter.shared.cancelAll(detail: L10n.t("应用退出"))
     }
 
     nonisolated func userNotificationCenter(

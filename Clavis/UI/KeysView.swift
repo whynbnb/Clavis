@@ -2,6 +2,7 @@ import SwiftUI
 
 struct KeysView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
     @State private var selectedID: UUID?
     @State private var search = ""
     @State private var showAddKey = false
@@ -21,10 +22,11 @@ struct KeysView: View {
     }
 
     var body: some View {
+        let _ = locale
         HSplitView {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
-                    Text("密钥")
+                    Text(L10n.t("密钥"))
                         .font(.title3.weight(.semibold))
                     Text("\(model.keys.count)")
                         .font(.caption.monospacedDigit())
@@ -51,10 +53,10 @@ struct KeysView: View {
                 if filteredKeys.isEmpty {
                     EmptyHint(
                         icon: "key.horizontal",
-                        title: model.keys.isEmpty ? "还没有密钥" : "没有匹配的密钥",
+                        title: model.keys.isEmpty ? L10n.t("还没有密钥") : L10n.t("没有匹配的密钥"),
                         message: model.keys.isEmpty
-                            ? "添加 Secure Enclave、Ed25519 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。"
-                            : "换个关键词试试。"
+                            ? L10n.t("添加 Secure Enclave、Ed25519 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。")
+                            : L10n.t("换个关键词试试。")
                     )
                 } else {
                     // A plain List on macOS can leave stale row heights after
@@ -95,8 +97,8 @@ struct KeysView: View {
                 } else {
                     EmptyHint(
                         icon: "cursorarrow.click.2",
-                        title: "选择一个密钥",
-                        message: "查看公钥、访问策略和迁移信息。"
+                        title: L10n.t("选择一个密钥"),
+                        message: L10n.t("查看公钥、访问策略和迁移信息。")
                     )
                 }
             }
@@ -104,6 +106,7 @@ struct KeysView: View {
         }
         .sheet(isPresented: $showAddKey) {
             AddKeySheet()
+                .environment(\.locale, locale)
         }
         .onAppear {
             if selectedID == nil { selectedID = model.keys.first?.id }
