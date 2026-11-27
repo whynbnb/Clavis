@@ -364,9 +364,11 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
   -configuration Debug -destination 'platform=macOS' test
 ```
 
-### App icon
+### App icon and key mark
 
 `Tools/GenerateAppIcon.swift` draws the icon in code: a soft teal key with a pointed, two-notch bit and a check-shaped keyhole, floating on a pale mint gradient. Run it after changing the design; it writes the 1024 pt master and every macOS size to `Clavis/Resources/Assets.xcassets/AppIcon.appiconset`, then refreshes `Contents.json`. A large preview is written to `Tools/AppIcon-preview.png`.
+
+The same script exports the key as a standalone `KeyMark` PNG set (160/320/480 px) in `Clavis/Resources/Assets.xcassets/KeyMark.imageset`, used by the Overview hero card. Its preview is `Tools/KeyMark-preview.png`.
 
 ```bash
 swift Tools/GenerateAppIcon.swift

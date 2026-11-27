@@ -1,6 +1,7 @@
 #!/usr/bin/env swift
 
-// Generates Clavis's macOS app icon.
+// Generates Clavis's macOS app icon and the standalone key mark used by the
+// in-app Overview hero card.
 //
 // The mark is a classic side-view key with a check-shaped keyhole: Clavis is
 // an SSH key agent, and every signature is confirmed locally. A pale mint
@@ -11,8 +12,9 @@
 //   swift Tools/GenerateAppIcon.swift
 //
 // Writes a 1024 pt master plus every macOS AppIcon size into
-// Clavis/Resources/Assets.xcassets/AppIcon.appiconset, and refreshes
-// Contents.json. The Xcode project already references that asset catalog.
+// Clavis/Resources/Assets.xcassets/AppIcon.appiconset, and a 160/320/480 px
+// KeyMark PNG set into Clavis/Resources/Assets.xcassets/KeyMark.imageset.
+// Previews are written to Tools/AppIcon-preview.png and Tools/KeyMark-preview.png.
 
 import AppKit
 import CoreGraphics
@@ -109,37 +111,32 @@ func bitNotchPaths() -> [CGPath] {
     return [notch(312, 329, 346), notch(372, 389, 406)]
 }
 
-/// Draws the key on a transparent layer so the keyhole and bit notches can be
-/// punched out cleanly without clearing the background behind them.
-func renderKeyLayer(size: CGFloat) -> CGImage? {
-    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let context = CGContext(data: nil,
-                                  width: Int(size), height: Int(size),
-                                  bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-        return nil
-    }
-    let scale = size / canvas
-    context.scaleBy(x: scale, y: scale)
-    context.translateBy(x: 0, y: canvas)
-    context.scaleBy(x: 1, y: -1)
-    context.translateBy(x: 512, y: 512)
-    context.scaleBy(x: 1.21, y: 1.21)
-    context.translateBy(x: -512, y: -512)
-    context.interpolationQuality = .high
+enum KeyCheckStyle {
+    /// Used by the app icon: the check is a hole that shows the tile behind it.
+    case transparentHole
+    /// Used by the standalone key mark: the check is white, so the mark works
+    /// on both light and dark surfaces such as the Overview hero card.
+    case whiteCheck
+}
 
+/// Draws the reusable key mark in the current user space. The geometry uses
+/// the same 1024-unit, top-left coordinate grid as the app icon.
+func drawKeyMark(in context: CGContext,
+                 includeShadow: Bool,
+                 checkStyle: KeyCheckStyle) {
     let key = keyPath()
 
-    // Ambient shadow beneath the key.
-    context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: 14),
-                      blur: 30,
-                      color: CGColor(srgbRed: 0.02, green: 0.30, blue: 0.27, alpha: 0.16))
-    context.addPath(key)
-    context.setFillColor(Palette.keyTop)
-    context.fillPath()
-    context.restoreGState()
+    // Optional ambient shadow for the icon. The standalone mark stays crisp.
+    if includeShadow {
+        context.saveGState()
+        context.setShadow(offset: CGSize(width: 0, height: 14),
+                          blur: 30,
+                          color: CGColor(srgbRed: 0.02, green: 0.30, blue: 0.27, alpha: 0.16))
+        context.addPath(key)
+        context.setFillColor(Palette.keyTop)
+        context.fillPath()
+        context.restoreGState()
+    }
 
     // Teal key with a soft top light.
     context.saveGState()
@@ -159,30 +156,66 @@ func renderKeyLayer(size: CGFloat) -> CGImage? {
     context.restoreGState()
 
     let check = approvalCheckPath()
-    let hole = check.copy(strokingWithWidth: 28, lineCap: .round,
-                          lineJoin: .round, miterLimit: 10)
-    let lip = check.copy(strokingWithWidth: 34, lineCap: .round,
-                         lineJoin: .round, miterLimit: 10)
 
-    // Soft highlight around the check-shaped keyhole.
-    context.saveGState()
-    context.addPath(lip)
-    context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.20))
-    context.fillPath()
-    context.restoreGState()
+    // A soft highlight around the icon's check-shaped keyhole.
+    if checkStyle == .transparentHole {
+        let lip = check.copy(strokingWithWidth: 34, lineCap: .round,
+                             lineJoin: .round, miterLimit: 10)
+        context.saveGState()
+        context.addPath(lip)
+        context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.20))
+        context.fillPath()
+        context.restoreGState()
+    }
 
-    // Punch the check-shaped keyhole and the bit notches.
+    // Punch the bit notches (and the icon's keyhole).
     context.saveGState()
     context.setBlendMode(.destinationOut)
-    context.addPath(hole)
-    context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
-    context.fillPath()
     for path in bitNotchPaths() {
         context.addPath(path)
         context.fillPath()
     }
+    if checkStyle == .transparentHole {
+        let hole = check.copy(strokingWithWidth: 28, lineCap: .round,
+                              lineJoin: .round, miterLimit: 10)
+        context.addPath(hole)
+        context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+        context.fillPath()
+    }
     context.restoreGState()
 
+    // Standalone mark: fill the check in white so it survives a dark surface.
+    if checkStyle == .whiteCheck {
+        let stroke = check.copy(strokingWithWidth: 34, lineCap: .round,
+                                lineJoin: .round, miterLimit: 10)
+        context.saveGState()
+        context.addPath(stroke)
+        context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+        context.fillPath()
+        context.restoreGState()
+    }
+}
+
+/// Renders the key at its icon position, with the icon's transparent keyhole.
+func renderKeyLayer(size: CGFloat) -> CGImage? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: nil,
+                                  width: Int(size), height: Int(size),
+                                  bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        return nil
+    }
+    let scale = size / canvas
+    context.scaleBy(x: scale, y: scale)
+    context.translateBy(x: 0, y: canvas)
+    context.scaleBy(x: 1, y: -1)
+    context.translateBy(x: 512, y: 512)
+    context.scaleBy(x: 1.21, y: 1.21)
+    context.translateBy(x: -512, y: -512)
+    context.interpolationQuality = .high
+
+    drawKeyMark(in: context, includeShadow: true, checkStyle: .transparentHole)
     return context.makeImage()
 }
 
@@ -264,6 +297,33 @@ func renderIcon(size: CGFloat) -> CGImage? {
 
     return context.makeImage()
 }
+
+// MARK: - Standalone key mark
+
+/// Tight bounds around the key, plus 24 units of breathing room.
+let keyMarkBounds = CGRect(x: 230, y: 340, width: 564, height: 344)
+
+func renderKeyMark(width: Int) -> CGImage? {
+    let scale = CGFloat(width) / keyMarkBounds.width
+    let height = Int((keyMarkBounds.height * scale).rounded())
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: nil,
+                                  width: width, height: height,
+                                  bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        return nil
+    }
+
+    context.scaleBy(x: scale, y: scale)
+    context.translateBy(x: 0, y: keyMarkBounds.height)
+    context.scaleBy(x: 1, y: -1)
+    context.translateBy(x: -keyMarkBounds.minX, y: -keyMarkBounds.minY)
+    context.interpolationQuality = .high
+    drawKeyMark(in: context, includeShadow: false, checkStyle: .whiteCheck)
+    return context.makeImage()
+}
+
 
 // MARK: - Output
 
@@ -419,3 +479,67 @@ try masterData.write(to: repositoryRoot.appendingPathComponent("Tools/AppIcon-pr
 
 print("Wrote \(slots.count) icon sizes to \(assetDirectory.path)")
 print("Preview: \(repositoryRoot.appendingPathComponent("Tools/AppIcon-preview.png").path)")
+
+// Standalone key mark, reused by the in-app Overview hero card. A 3x PNG
+// set is more predictable than a PDF here: the key uses a gradient plus
+// destination-out notches, which do not all survive PDF vector export.
+let keyMarkDirectory = repositoryRoot
+    .appendingPathComponent("Clavis/Resources/Assets.xcassets/KeyMark.imageset")
+try fileManager.createDirectory(at: keyMarkDirectory, withIntermediateDirectories: true)
+
+for entry in (try? fileManager.contentsOfDirectory(at: keyMarkDirectory,
+                                                   includingPropertiesForKeys: nil)) ?? [] {
+    if ["pdf", "png"].contains(entry.pathExtension.lowercased()) {
+        try? fileManager.removeItem(at: entry)
+    }
+}
+
+let keyMarkLogicalWidth = 160
+let keyMarkFiles = [
+    (1, "KeyMark.png", keyMarkLogicalWidth),
+    (2, "KeyMark@2x.png", keyMarkLogicalWidth * 2),
+    (3, "KeyMark@3x.png", keyMarkLogicalWidth * 3),
+]
+
+for (_, fileName, width) in keyMarkFiles {
+    guard let image = renderKeyMark(width: width), let data = pngData(for: image) else {
+        FileHandle.standardError.write(Data("Failed to render \(fileName).\n".utf8))
+        exit(1)
+    }
+    try data.write(to: keyMarkDirectory.appendingPathComponent(fileName))
+}
+
+let keyMarkContents = """
+{
+  "images" : [
+    {
+      "filename" : "KeyMark.png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    },
+    {
+      "filename" : "KeyMark@2x.png",
+      "idiom" : "universal",
+      "scale" : "2x"
+    },
+    {
+      "filename" : "KeyMark@3x.png",
+      "idiom" : "universal",
+      "scale" : "3x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
+
+"""
+try keyMarkContents.write(to: keyMarkDirectory.appendingPathComponent("Contents.json"),
+                          atomically: true, encoding: .utf8)
+
+if let preview = renderKeyMark(width: 1128), let data = pngData(for: preview) {
+    try data.write(to: repositoryRoot.appendingPathComponent("Tools/KeyMark-preview.png"))
+}
+print("Wrote \(keyMarkFiles.count) key mark sizes to \(keyMarkDirectory.path)")
+print("Preview: \(repositoryRoot.appendingPathComponent("Tools/KeyMark-preview.png").path)")

@@ -53,9 +53,19 @@ struct OverviewView: View {
                     Circle()
                         .fill(.background.opacity(0.45))
                         .frame(width: 78, height: 78)
-                    Image(systemName: model.locked ? "lock.shield.fill" : "key.horizontal.fill")
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(model.locked ? .orange : Color.accentColor)
+                    if model.locked {
+                        Image(systemName: "lock.shield.fill")
+                            .font(.system(size: 34, weight: .semibold))
+                            .foregroundStyle(.orange)
+                    } else {
+                        Image("KeyMark")
+                            .resizable()
+                            .interpolation(.high)
+                            .antialiased(true)
+                            .scaledToFit()
+                            .frame(width: 60, height: 37)
+                            .accessibilityHidden(true)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Clavis SSH Agent")
