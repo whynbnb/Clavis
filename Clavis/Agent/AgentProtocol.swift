@@ -87,7 +87,7 @@ enum AgentProtocol {
 
 // MARK: - Client identity
 
-struct ClientIdentity: Sendable, Hashable {
+struct ClientIdentity: Sendable, Hashable, Codable {
     let pid: Int32
     let uid: uid_t
     let executablePath: String

@@ -3,15 +3,34 @@ import Observation
 import AppKit
 import UserNotifications
 
+/// What the UI wants the background agent to do with a remote approval.
+enum RemoteApprovalOutcome: Sendable {
+    case allow(requestID: UUID, remember: Bool, pin: Data?)
+    case deny(requestID: UUID)
+    case cancel(requestID: UUID)
+}
+
 @MainActor
 @Observable
 final class ApprovalCenter {
     static let shared = ApprovalCenter()
 
-    private struct Pending {
+    private final class Pending {
         let request: SignRequest
-        let continuation: CheckedContinuation<ApprovalDecision, Never>
-        let timeoutTask: Task<Void, Never>
+        var timeoutTask: Task<Void, Never>
+        /// Set for in-process requests (self-test). Remote requests leave this
+        /// nil and are resolved by the background agent.
+        let localCompletion: ((ApprovalDecision) -> Void)?
+
+        init(
+            request: SignRequest,
+            timeoutTask: Task<Void, Never>,
+            localCompletion: ((ApprovalDecision) -> Void)?
+        ) {
+            self.request = request
+            self.timeoutTask = timeoutTask
+            self.localCompletion = localCompletion
+        }
     }
 
     enum GrantScope: Equatable {
@@ -45,14 +64,20 @@ final class ApprovalCenter {
     private var runGrants: Set<String> = []
 
     private(set) var pendingCount = 0
+    private(set) var pendingList: [SignRequest] = []
     var settings = SettingsSnapshot()
     var notificationsAuthorized = false
+
+    /// Set by AppModel when the UI is connected to a background agent.
+    @ObservationIgnored var remoteOutcomeHandler: ((RemoteApprovalOutcome) -> Void)?
 
     private init() {}
 
     var activeGrantCount: Int {
         grants.values.filter { $0 > Date() }.count + runGrants.count
     }
+
+    // MARK: - In-process requests (self-test / fallback mode)
 
     func request(_ request: SignRequest) async -> ApprovalDecision {
         #if DEBUG
@@ -114,7 +139,7 @@ final class ApprovalCenter {
         }
 
         // "Allow for this run" policy: the first request per client was
-        // approved earlier; reuse it until Clavis quits or the agent locks.
+        // approved earlier; reuse it until the background agent stops or the agent locks.
         if request.record.accessPolicy == .allowUntilQuit,
            !request.requiresPIN,
            runGrants.contains(request.clientGrantKey) {
@@ -158,44 +183,120 @@ final class ApprovalCenter {
             }
         }
 
-        let approvalMode = request.record.resolvedApprovalMode
-        let notificationWillPost = settings.notificationsEnabled
-            && approvalMode.includesNotification
-            && (!NSApp.isActive || settings.notifyWhenActive)
-        let shouldShowPanel = approvalMode.includesPanel
-            || request.requiresPIN
-            || !notificationsAuthorized
-            || !notificationWillPost
-
         return await withCheckedContinuation { continuation in
-            let timeoutSeconds = max(settings.approvalTimeout, 5)
-            let timeoutTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(timeoutSeconds * 1_000_000_000))
-                guard !Task.isCancelled else { return }
-                self?.timeout(requestID: request.id)
-            }
-            pending[request.id] = Pending(
-                request: request,
-                continuation: continuation,
-                timeoutTask: timeoutTask
-            )
-            pendingCount = pending.count
+            present(request, localCompletion: { continuation.resume(returning: $0) })
+        }
+    }
 
-            if shouldShowPanel {
-                panel.show(request: request, settings: settings) { [weak self] remember, pin in
-                    self?.allow(requestID: request.id, remember: remember, pin: pin, source: .panel)
-                } onDeny: { [weak self] in
-                    self?.deny(requestID: request.id, detail: L10n.t("用户在面板中拒绝"), source: .panel)
-                }
-            }
+    // MARK: - Remote requests (background agent)
 
+    /// Called by the control client when the agent asks the UI to present a
+    /// request. The agent performs authentication and signing after the user
+    /// approves; the UI only collects the decision.
+    func presentRemote(_ request: SignRequest) {
+        guard pending[request.id] == nil else {
+            MenuBarState.shared.noteActivity()
+            if panel.hasPanel(requestID: request.id) {
+                panel.focus(requestID: request.id)
+            }
+            return
+        }
+        present(request, localCompletion: nil)
+    }
+
+    func remoteResolved(requestID: UUID, detail: String?) {
+        guard pending[requestID] != nil else { return }
+        resolve(
+            requestID: requestID,
+            decision: ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: detail ?? L10n.t("请求已结束")
+            ),
+            notifyDaemon: false
+        )
+    }
+
+    func remoteAuthenticationFailed(requestID: UUID, message: String) {
+        guard let entry = pending[requestID] else { return }
+        panel.setAuthenticating(requestID: requestID, false)
+        entry.timeoutTask.cancel()
+        entry.timeoutTask = makeTimeoutTask(
+            requestID: requestID,
+            seconds: max(settings.approvalTimeout, 5) + 5
+        )
+        if panel.hasPanel(requestID: requestID) {
+            panel.setError(requestID: requestID, message: message)
+        } else {
+            presentPanel(for: entry.request, source: .menuBar)
+            panel.setError(requestID: requestID, message: message)
+        }
+    }
+
+    // MARK: - Presentation
+
+    private func present(
+        _ request: SignRequest,
+        localCompletion: ((ApprovalDecision) -> Void)?
+    ) {
+        let approvalMode = request.record.resolvedApprovalMode
+        let notificationRequested = settings.notificationsEnabled && approvalMode.includesNotification
+        let notificationWillPost = notificationRequested
+            && notificationsAuthorized
+            && (!NSApp.isActive || settings.notifyWhenActive)
+        let panelRequested = approvalMode.includesPanel
+        let menuBarRequested = approvalMode.includesMenuBar
+        let notificationUnavailable = notificationRequested && !notificationsAuthorized
+        let noUsablePath = !panelRequested && !menuBarRequested && !notificationWillPost
+        let shouldShowPanel = panelRequested || notificationUnavailable || noUsablePath
+
+        let timeoutSeconds = max(settings.approvalTimeout, 5)
+            + (localCompletion == nil ? 5 : 0)
+        let timeoutTask = makeTimeoutTask(requestID: request.id, seconds: timeoutSeconds)
+        pending[request.id] = Pending(
+            request: request,
+            timeoutTask: timeoutTask,
+            localCompletion: localCompletion
+        )
+        refreshPending()
+
+        if shouldShowPanel {
+            presentPanel(for: request, source: localCompletion == nil ? .menuBar : .panel)
+        }
+
+        if notificationWillPost {
             NotificationService.shared.postSignRequest(
                 request,
                 timeout: settings.approvalTimeout,
                 settings: settings
             )
         }
+
+        if menuBarRequested {
+            MenuBarState.shared.noteActivity()
+            if settings.notificationsEnabled && notificationsAuthorized {
+                NotificationService.shared.postInfo(
+                    title: L10n.t("Clavis 签名请求"),
+                    body: L10n.t("点击菜单栏的 Clavis 图标进行确认：%@ → %@",
+                                 request.client.displayName, request.record.name),
+                    sound: settings.soundEnabled
+                )
+            } else if settings.soundEnabled {
+                NSSound.beep()
+            }
+        }
     }
+
+    private func presentPanel(for request: SignRequest, source: ApprovalSource) {
+        panel.show(request: request, settings: settings) { [weak self] remember, pin in
+            self?.allow(requestID: request.id, remember: remember, pin: pin, source: source)
+        } onDeny: { [weak self] in
+            self?.deny(requestID: request.id, detail: L10n.t("用户在面板中拒绝"), source: source)
+        }
+    }
+
+    // MARK: - Decisions
 
     func handleNotificationAction(requestID: UUID, actionIdentifier: String) {
         guard let entry = pending[requestID] else {
@@ -210,11 +311,7 @@ final class ApprovalCenter {
         switch actionIdentifier {
         case NotificationService.allowOnceAction:
             if entry.request.requiresPIN {
-                panel.show(request: entry.request, settings: settings) { [weak self] remember, pin in
-                    self?.allow(requestID: requestID, remember: remember, pin: pin, source: .notification)
-                } onDeny: { [weak self] in
-                    self?.deny(requestID: requestID, detail: L10n.t("用户在通知面板中拒绝"), source: .notification)
-                }
+                presentPanel(for: entry.request, source: .notification)
                 panel.focus(requestID: requestID)
             } else {
                 allow(requestID: requestID, remember: false, pin: nil, source: .notification)
@@ -222,11 +319,7 @@ final class ApprovalCenter {
 
         case NotificationService.allowSessionAction:
             if entry.request.requiresPIN {
-                panel.show(request: entry.request, settings: settings) { [weak self] remember, pin in
-                    self?.allow(requestID: requestID, remember: remember, pin: pin, source: .notification)
-                } onDeny: { [weak self] in
-                    self?.deny(requestID: requestID, detail: L10n.t("用户在通知面板中拒绝"), source: .notification)
-                }
+                presentPanel(for: entry.request, source: .notification)
                 panel.focus(requestID: requestID)
             } else {
                 allow(requestID: requestID, remember: true, pin: nil, source: .notification)
@@ -242,7 +335,6 @@ final class ApprovalCenter {
 
     func allow(requestID: UUID, remember: Bool, pin: String?, source: ApprovalSource) {
         guard let entry = pending[requestID] else { return }
-        panel.setAuthenticating(requestID: requestID, true)
 
         let pinData: Data?
         if entry.request.requiresPIN {
@@ -255,6 +347,16 @@ final class ApprovalCenter {
         } else {
             pinData = nil
         }
+
+        // Remote: the background agent owns authentication and signing. It
+        // reports success/failure back over the control channel.
+        if entry.localCompletion == nil {
+            panel.setAuthenticating(requestID: requestID, true)
+            remoteOutcomeHandler?(.allow(requestID: requestID, remember: remember, pin: pinData))
+            return
+        }
+
+        panel.setAuthenticating(requestID: requestID, true)
 
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -275,7 +377,7 @@ final class ApprovalCenter {
                 switch scope {
                 case .untilQuit:
                     self.runGrants.insert(entry.request.clientGrantKey)
-                    detail = L10n.t("允许直到 Clavis 退出或锁定")
+                    detail = L10n.t("允许直到后台 Agent 停止或锁定")
                 case .timed:
                     self.grants[entry.request.clientGrantKey] = Date().addingTimeInterval(
                         self.settings.sessionGrantDuration
@@ -298,14 +400,8 @@ final class ApprovalCenter {
                 self.panel.setAuthenticating(requestID: requestID, false)
                 self.panel.setError(requestID: requestID, message: message)
                 if source == .notification && !entry.request.record.resolvedApprovalMode.includesPanel {
-                    self.panel.show(
-                        request: entry.request,
-                        settings: self.settings
-                    ) { [weak self] remember, pin in
-                        self?.allow(requestID: requestID, remember: remember, pin: pin, source: .notification)
-                    } onDeny: { [weak self] in
-                        self?.deny(requestID: requestID, detail: L10n.t("认证失败后拒绝"), source: .notification)
-                    }
+                    self.presentPanel(for: entry.request, source: .notification)
+                    self.panel.setError(requestID: requestID, message: message)
                 }
             }
         }
@@ -317,22 +413,26 @@ final class ApprovalCenter {
         runGrants.remove(entry.request.clientGrantKey)
         resolve(
             requestID: requestID,
-            decision: ApprovalDecision(action: .deny, pin: nil, source: source, detail: detail)
+            decision: ApprovalDecision(action: .deny, pin: nil, source: source, detail: detail),
+            notifyDaemon: entry.localCompletion == nil
         )
     }
 
     func timeout(requestID: UUID) {
         guard pending[requestID] != nil else { return }
-        resolve(requestID: requestID, decision: .timeout())
+        let remote = pending[requestID]?.localCompletion == nil
+        resolve(requestID: requestID, decision: .timeout(), notifyDaemon: remote)
     }
 
     func cancelAll(detail: String) {
         grants.removeAll()
         runGrants.removeAll()
         for id in Array(pending.keys) {
+            let remote = pending[id]?.localCompletion == nil
             resolve(
                 requestID: id,
-                decision: ApprovalDecision(action: .deny, pin: nil, source: .automatic, detail: detail)
+                decision: ApprovalDecision(action: .deny, pin: nil, source: .automatic, detail: detail),
+                notifyDaemon: remote
             )
         }
     }
@@ -346,13 +446,44 @@ final class ApprovalCenter {
         self.settings = settings
     }
 
-    private func resolve(requestID: UUID, decision: ApprovalDecision) {
+    // MARK: - Internals
+
+    private func resolve(
+        requestID: UUID,
+        decision: ApprovalDecision,
+        notifyDaemon: Bool = false
+    ) {
         guard let entry = pending.removeValue(forKey: requestID) else { return }
         entry.timeoutTask.cancel()
-        pendingCount = pending.count
+        refreshPending()
         panel.close(requestID: requestID)
         NotificationService.shared.remove(requestID: requestID)
-        entry.continuation.resume(returning: decision)
+        if let completion = entry.localCompletion {
+            completion(decision)
+        } else if notifyDaemon {
+            remoteOutcomeHandler?(.cancel(requestID: requestID))
+        }
+    }
+
+    private func refreshPending() {
+        pendingCount = pending.count
+        pendingList = pending.values
+            .map(\.request)
+            .sorted { $0.createdAt < $1.createdAt }
+        MenuBarState.shared.updatePending(pending.count)
+    }
+
+    private func makeTimeoutTask(requestID: UUID, seconds: TimeInterval) -> Task<Void, Never> {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            let remote = self.pending[requestID]?.localCompletion == nil
+            self.resolve(
+                requestID: requestID,
+                decision: .timeout(),
+                notifyDaemon: remote
+            )
+        }
     }
 
     private func validGrant(for request: SignRequest) -> Date? {

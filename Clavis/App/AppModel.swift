@@ -8,30 +8,38 @@ import UserNotifications
 @MainActor
 @Observable
 final class AppModel {
+    static let shared = AppModel()
+
     let keyStore: KeyStore
     let signer = SigningService.shared
     let audit: AuditLog
     let settings = SettingsStore()
     let agent: AgentService
     let backup: BackupService
+    let control = ControlClient()
 
     var keys: [KeyRecord] = []
     var activities: [AuditEvent] = []
     var agentRunning = false
+    var daemonConnected = false
+    var usingDaemon = false
     var locked = false
     var socketPath = AppPaths.socketURL.path
     var agentError: String?
     var notificationStatus: UNAuthorizationStatus = .notDetermined
     var launchAtLogin = false
+    var backgroundAgentAtLogin = false
+    var backgroundAgentLoginStatus: SMAppService.Status = .notRegistered
     var isBusy = false
     var alertTitle = "Clavis"
     var alertMessage: String?
     /// Which section the integrations window should reveal next.
     var integrationSection: IntegrationSection = .terminal
 
-    @ObservationIgnored private var server: AgentServer?
+    @ObservationIgnored private var localServer: AgentServer?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init() {
         #if DEBUG
@@ -39,7 +47,14 @@ final class AppModel {
         #endif
         keyStore = KeyStore()
         audit = AuditLog()
-        agent = AgentService(keyStore: keyStore, signer: signer, audit: audit)
+        agent = AgentService(
+            keyStore: keyStore,
+            signer: signer,
+            audit: audit,
+            approval: { request in
+                await ApprovalCenter.shared.request(request)
+            }
+        )
         backup = BackupService(keyStore: keyStore, signer: signer, audit: audit)
         AppTheme.apply(settings.appTheme)
     }
@@ -49,6 +64,7 @@ final class AppModel {
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_RESET_PREFS"] == "1" {
             UserDefaults.standard.removeObject(forKey: AppLanguage.defaultsKey)
             UserDefaults.standard.removeObject(forKey: AppTheme.defaultsKey)
+            UserDefaults.standard.removeObject(forKey: "clavis.backgroundLaunchRequestedAt")
         }
         guard ProcessInfo.processInfo.environment["CLAVIS_DEV_RESET"] == "1" else { return }
         if let data = try? Data(contentsOf: AppPaths.keysFile),
@@ -80,12 +96,69 @@ final class AppModel {
     func start() async {
         guard !started else { return }
         started = true
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_MENUBAR_MODE"],
+           let mode = MenuBarMode(rawValue: raw) {
+            settings.menuBarMode = mode
+        }
+        if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_MENUBAR_DURATION"],
+           let duration = Double(raw) {
+            settings.menuBarDisplayDuration = duration
+        }
+        if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_APPROVAL_TIMEOUT"],
+           let timeout = Double(raw) {
+            settings.approvalTimeout = timeout
+        }
+        #endif
         ApprovalCenter.shared.updateSettings(settings.snapshot)
+        ApprovalCenter.shared.remoteOutcomeHandler = { [weak self] outcome in
+            self?.handleRemoteOutcome(outcome)
+        }
+        MenuBarState.shared.configure(
+            mode: settings.menuBarMode,
+            duration: settings.menuBarDisplayDuration
+        )
+        MenuBarState.shared.canQuit = { [weak self] in
+            self?.canQuitUI() ?? true
+        }
+        settings.onChange = { [weak self] in
+            self?.applySettings()
+        }
         NotificationService.shared.registerCategories()
         await refreshNotificationStatus()
         await refresh()
         refreshLaunchAtLogin()
+        refreshBackgroundAgentLoginStatus()
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["CLAVIS_DEV_REGISTER_AGENT"] == "1" {
+            setBackgroundAgentAtLogin(true)
+            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus))")
+        }
+        if ProcessInfo.processInfo.environment["CLAVIS_DEV_UNREGISTER_AGENT"] == "1" {
+            try? await SMAppService.agent(plistName: Self.backgroundAgentPlist).unregister()
+            refreshBackgroundAgentLoginStatus()
+            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus))")
+        }
+        #endif
         installObservers()
+
+        control.onConnect = { [weak self] in
+            self?.applyDaemonSettings()
+        }
+        control.onDisconnect = { [weak self] in
+            guard let self else { return }
+            self.daemonConnected = false
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self, !self.control.connected, self.settings.agentEnabled else { return }
+                _ = DaemonLauncher.ensureRunning()
+                self.control.beginReconnecting()
+            }
+        }
+        control.onMessage = { [weak self] message in
+            self?.handleControl(message)
+        }
+
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_SEED"] == "1", keys.isEmpty {
             do {
@@ -100,11 +173,20 @@ final class AppModel {
                 case "deny": accessPolicy = .deny
                 default: accessPolicy = .ask
                 }
+                let approvalMode: NotificationMode
+                switch ProcessInfo.processInfo.environment["CLAVIS_DEV_SEED_APPROVAL"] {
+                case "panel": approvalMode = .panelOnly
+                case "notification": approvalMode = .notificationOnly
+                case "menuBar": approvalMode = .menuBar
+                default: approvalMode = .panelAndNotification
+                }
                 _ = try await keyStore.addSoftwareEd25519Key(
                     name: "开发测试密钥",
                     comment: "dev@clavis",
                     protection: protection,
-                    accessPolicy: accessPolicy
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: ProcessInfo.processInfo.environment["CLAVIS_DEV_SEED_EDITABLE"] == "1"
                 )
                 devLog("CLAVIS_DEV_SEED: added key")
             } catch {
@@ -114,32 +196,124 @@ final class AppModel {
             await refresh()
         }
         #endif
-        if settings.agentEnabled {
-            startAgent()
-        }
+
+        await startBackend()
     }
 
     func refresh() async {
         await keyStore.refreshAvailability()
         keys = await keyStore.all()
         activities = await audit.snapshot()
-        locked = await agent.isLocked
+        if !usingDaemon {
+            locked = await agent.isLocked
+        }
     }
 
-    // MARK: - Agent lifecycle
+    // MARK: - Backend lifecycle
+
+    /// Connects to the long-lived background agent. Falls back to an
+    /// in-process server only if the daemon cannot be started at all.
+    private func startBackend() async {
+        guard settings.agentEnabled else {
+            agentRunning = false
+            if DaemonLauncher.isRunning(), await control.connect(timeout: 0.5) {
+                usingDaemon = true
+                daemonConnected = true
+                applyDaemonSettings()
+                control.send(ControlMessage(kind: .setAgentEnabled, enabled: false))
+            }
+            return
+        }
+
+        // An existing daemon connects immediately. Otherwise start the daemon
+        // and keep a local server alive until the handover completes; a Debug
+        // build can take a few seconds to launch the separate process.
+        if await control.connect(timeout: 0.4) {
+            usingDaemon = true
+            daemonConnected = true
+            applyDaemonSettings()
+            return
+        }
+
+        _ = DaemonLauncher.ensureRunning()
+        // Give a freshly launched daemon a moment to bind. In the common case
+        // this avoids starting a temporary in-process server (and the socket
+        // handover churn) altogether.
+        if await control.connect(timeout: 6) {
+            usingDaemon = true
+            daemonConnected = true
+            applyDaemonSettings()
+            return
+        }
+
+        usingDaemon = false
+        daemonConnected = false
+        startLocalAgent()
+
+        if await control.connect(timeout: 12) {
+            usingDaemon = true
+            daemonConnected = true
+            applyDaemonSettings()
+            return
+        }
+
+        agentError = control.lastError
+        control.beginReconnecting()
+    }
+
+    private func applyDaemonSettings() {
+        if localServer != nil {
+            // The daemon owns the socket once it is reachable.
+            stopLocalAgent()
+        }
+        usingDaemon = true
+        daemonConnected = true
+        agentError = nil
+        control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
+        control.send(ControlMessage(kind: .reloadKeys))
+        control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled))
+    }
 
     func startAgent() {
-        guard server == nil else { return }
+        if usingDaemon {
+            control.send(ControlMessage(kind: .setAgentEnabled, enabled: true))
+            agentRunning = true
+            agentError = nil
+            return
+        }
+        startLocalAgent()
+    }
+
+    func stopAgent() {
+        if usingDaemon {
+            control.send(ControlMessage(kind: .setAgentEnabled, enabled: false))
+            agentRunning = false
+            return
+        }
+        stopLocalAgent()
+    }
+
+    func restartAgent() {
+        if usingDaemon {
+            control.send(ControlMessage(kind: .restartAgent))
+            return
+        }
+        stopLocalAgent()
+        startLocalAgent()
+    }
+
+    private func startLocalAgent() {
+        guard localServer == nil else { return }
         let server = AgentServer { [agent] request, client in
             await agent.handle(request, client: client)
         }
         do {
             try server.start()
-            self.server = server
+            localServer = server
             agentRunning = true
             agentError = nil
             socketPath = AppPaths.socketURL.path
-            Task { await audit.append(AuditEvent(kind: .agentStarted, detail: serverPathDescription)) }
+            Task { await audit.append(AuditEvent(kind: .agentStarted, detail: L10n.t("应用内临时 Agent 已启动"))) }
         } catch {
             agentRunning = false
             agentError = error.localizedDescription
@@ -147,30 +321,134 @@ final class AppModel {
         }
     }
 
-    func stopAgent() {
-        server?.stop()
-        server = nil
+    private func stopLocalAgent() {
+        localServer?.stop()
+        localServer = nil
         agentRunning = false
-        Task { await audit.append(AuditEvent(kind: .agentStopped)) }
-    }
-
-    func restartAgent() {
-        stopAgent()
-        startAgent()
+        Task { await audit.append(AuditEvent(kind: .agentStopped, detail: L10n.t("应用内临时 Agent 已停止"))) }
     }
 
     func applySettings() {
         ApprovalCenter.shared.updateSettings(settings.snapshot)
-        if settings.agentEnabled, server == nil {
-            startAgent()
-        } else if !settings.agentEnabled, server != nil {
-            stopAgent()
+        MenuBarState.shared.configure(
+            mode: settings.menuBarMode,
+            duration: settings.menuBarDisplayDuration
+        )
+        if usingDaemon {
+            control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
+            control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled))
+            agentRunning = settings.agentEnabled
+        } else if settings.agentEnabled, localServer == nil {
+            startLocalAgent()
+        } else if !settings.agentEnabled, localServer != nil {
+            stopLocalAgent()
         }
+    }
+
+    // MARK: - Control channel
+
+    private func handleRemoteOutcome(_ outcome: RemoteApprovalOutcome) {
+        switch outcome {
+        case let .allow(requestID, remember, pin):
+            control.send(
+                ControlMessage(
+                    kind: .approvalDecision,
+                    requestID: requestID,
+                    allow: true,
+                    remember: remember,
+                    pin: pin
+                )
+            )
+        case let .deny(requestID), let .cancel(requestID):
+            control.send(
+                ControlMessage(
+                    kind: .approvalDecision,
+                    requestID: requestID,
+                    allow: false
+                )
+            )
+        }
+    }
+
+    private func handleControl(_ message: ControlMessage) {
+        switch message.kind {
+        case .status:
+            usingDaemon = true
+            daemonConnected = true
+            if let running = message.agentRunning { agentRunning = running }
+            if let locked = message.locked {
+                if locked && !self.locked {
+                    ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
+                }
+                self.locked = locked
+            }
+
+        case .signRequest:
+            guard let request = message.request else { return }
+            usingDaemon = true
+            daemonConnected = true
+            MenuBarState.shared.noteActivity()
+            ApprovalCenter.shared.presentRemote(request)
+
+        case .approvalResolved, .requestEnded:
+            if let id = message.requestID {
+                ApprovalCenter.shared.remoteResolved(requestID: id, detail: message.detail)
+            }
+
+        case .approvalAuthFailed:
+            if let id = message.requestID {
+                ApprovalCenter.shared.remoteAuthenticationFailed(
+                    requestID: id,
+                    message: message.message ?? L10n.t("认证失败")
+                )
+            }
+
+        case .keysChanged, .auditChanged:
+            scheduleRefresh()
+
+        case .settings, .hello, .reloadKeys, .approvalDecision, .lock, .unlock,
+             .restartAgent, .setAgentEnabled, .shutdown:
+            break
+        }
+    }
+
+    private func scheduleRefresh() {
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
+        }
+    }
+
+    private func notifyKeysChanged() {
+        if usingDaemon {
+            control.send(ControlMessage(kind: .reloadKeys))
+        }
+    }
+
+    private func canQuitUI() -> Bool {
+        guard !isBusy, ApprovalCenter.shared.pendingCount == 0 else { return false }
+        // Any visible normal-level window counts as active UI: the main
+        // window, Settings, Integrations, alerts and sheets. Approval panels
+        // use `.modalPanel` and the menu bar popover is not `.normal`; both
+        // are already covered by pendingCount / menuOpen.
+        for window in NSApp.windows where window.isVisible && !window.isMiniaturized {
+            if window.level == .normal { return false }
+        }
+        if let key = NSApp.keyWindow, key.attachedSheet != nil { return false }
+        return true
     }
 
     // MARK: - Locking
 
     func lock() async {
+        if usingDaemon {
+            control.send(ControlMessage(kind: .lock))
+            locked = true
+            await refresh()
+            return
+        }
         await agent.setLocked(true, detail: L10n.t("应用内锁定"))
         locked = true
         await refresh()
@@ -180,7 +458,12 @@ final class AppModel {
         isBusy = true
         defer { isBusy = false }
         do {
-            try await agent.unlockWithAuthentication(reason: L10n.t("解锁 Clavis SSH Agent"))
+            try await signer.authenticateStandalone(reason: L10n.t("解锁 Clavis SSH Agent"))
+            if usingDaemon {
+                control.send(ControlMessage(kind: .unlock))
+            } else {
+                await agent.setLocked(false, detail: L10n.t("应用内认证解锁"))
+            }
             locked = false
             await refresh()
         } catch {
@@ -191,7 +474,11 @@ final class AppModel {
     func handleScreenLock() {
         guard settings.lockOnScreenLock else { return }
         Task {
-            await agent.setLocked(true, detail: L10n.t("屏幕锁定自动锁定"))
+            if usingDaemon {
+                control.send(ControlMessage(kind: .lock))
+            } else {
+                await agent.setLocked(true, detail: L10n.t("屏幕锁定自动锁定"))
+            }
             locked = true
             await audit.append(AuditEvent(kind: .screenLocked, detail: L10n.t("屏幕已锁定，agent 已暂停")))
             await refresh()
@@ -201,7 +488,11 @@ final class AppModel {
     func handleSleep() {
         guard settings.lockOnSleep else { return }
         Task {
-            await agent.setLocked(true, detail: L10n.t("系统睡眠自动锁定"))
+            if usingDaemon {
+                control.send(ControlMessage(kind: .lock))
+            } else {
+                await agent.setLocked(true, detail: L10n.t("系统睡眠自动锁定"))
+            }
             locked = true
             await refresh()
         }
@@ -227,6 +518,7 @@ final class AppModel {
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
+        notifyKeysChanged()
     }
 
     func addSoftwareKey(
@@ -263,6 +555,7 @@ final class AppModel {
         }
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
+        notifyKeysChanged()
     }
 
     func importKey(
@@ -284,6 +577,7 @@ final class AppModel {
         )
         await audit.append(AuditEvent(kind: .keyImported, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
+        notifyKeysChanged()
     }
 
     func addPIVKey(
@@ -305,6 +599,7 @@ final class AppModel {
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
+        notifyKeysChanged()
     }
 
     func scanPIVKeys() async throws -> [PIVSlotInfo] {
@@ -314,6 +609,7 @@ final class AppModel {
     func updateKey(_ record: KeyRecord) async {
         await keyStore.update(record)
         await refresh()
+        notifyKeysChanged()
     }
 
     func updateKeySettings(
@@ -339,6 +635,7 @@ final class AppModel {
             )
         )
         await refresh()
+        notifyKeysChanged()
     }
 
     func deleteKey(_ record: KeyRecord) async {
@@ -346,6 +643,7 @@ final class AppModel {
             try await keyStore.delete(id: record.id)
             await audit.append(AuditEvent(kind: .keyRemoved, keyName: record.name, keyFingerprint: record.fingerprint))
             await refresh()
+            notifyKeysChanged()
         } catch {
             report(L10n.t("无法删除密钥"), error.localizedDescription)
         }
@@ -390,6 +688,7 @@ final class AppModel {
         defer { isBusy = false }
         let summary = try await backup.importBackup(data: data, passphrase: passphrase)
         await refresh()
+        notifyKeysChanged()
         return summary
     }
 
@@ -468,6 +767,33 @@ final class AppModel {
         }
     }
 
+    func refreshBackgroundAgentLoginStatus() {
+        let status = SMAppService.agent(plistName: Self.backgroundAgentPlist).status
+        backgroundAgentLoginStatus = status
+        backgroundAgentAtLogin = status == .enabled
+    }
+
+    func setBackgroundAgentAtLogin(_ enabled: Bool) {
+        let service = SMAppService.agent(plistName: Self.backgroundAgentPlist)
+        do {
+            if enabled {
+                try service.register()
+            } else {
+                try service.unregister()
+            }
+            refreshBackgroundAgentLoginStatus()
+        } catch {
+            report(L10n.t("后台 Agent 登录项设置失败"), error.localizedDescription)
+            refreshBackgroundAgentLoginStatus()
+        }
+    }
+
+    func openLoginItemsSettings() {
+        SMAppService.openSystemSettingsLoginItems()
+    }
+
+    private static let backgroundAgentPlist = "me.whynbnb.Clavis.agent.plist"
+
     // MARK: - Helpers
 
     func copyToPasteboard(_ string: String) {
@@ -489,10 +815,6 @@ final class AppModel {
         FileHandle.standardError.write(Data((message + "\n").utf8))
     }
     #endif
-
-    private var serverPathDescription: String {
-        String(format: "socket: %@", AppPaths.socketURL.path)
-    }
 
     private func installObservers() {
         let workspace = NSWorkspace.shared.notificationCenter

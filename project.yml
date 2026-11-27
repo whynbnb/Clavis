@@ -33,6 +33,7 @@ targets:
         excludes:
           - "Resources/Info.plist"
           - "Resources/Clavis.entitlements"
+          - "Resources/me.whynbnb.Clavis.agent.plist"
     info:
       path: Clavis/Resources/Info.plist
       properties:
@@ -45,6 +46,17 @@ targets:
         NSHumanReadableCopyright: "© 2026 Clavis"
         NSHighResolutionCapable: true
         NSSupportsAutomaticGraphicsSwitching: true
+    postBuildScripts:
+      - name: Embed background agent LaunchAgent
+        script: |
+          set -e
+          destination="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/LaunchAgents"
+          mkdir -p "$destination"
+          cp "${SRCROOT}/Clavis/Resources/me.whynbnb.Clavis.agent.plist" "$destination/"
+        inputFiles:
+          - $(SRCROOT)/Clavis/Resources/me.whynbnb.Clavis.agent.plist
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchAgents/me.whynbnb.Clavis.agent.plist
     entitlements:
       path: Clavis/Resources/Clavis.entitlements
       properties:

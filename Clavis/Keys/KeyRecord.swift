@@ -53,7 +53,7 @@ enum KeyAccessPolicy: String, Codable, Sendable, CaseIterable {
     case ask
     /// Ask once, then reuse the approval for the configured session duration.
     case allowSession
-    /// Ask once per client, then allow until Clavis quits or the agent locks.
+    /// Ask once per client, then allow until the background agent stops or the agent locks.
     case allowUntilQuit
     /// Never show the approval panel. LocalAuthentication still applies when
     /// the key requires it.
@@ -78,7 +78,7 @@ enum KeyAccessPolicy: String, Codable, Sendable, CaseIterable {
         case .allowSession:
             return L10n.t("首次询问；之后同一客户端在「会话复用」设定时长内自动允许。")
         case .allowUntilQuit:
-            return L10n.t("每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。")
+            return L10n.t("每个客户端首次询问一次；之后一直允许，直到后台 Agent 停止或锁定。")
         case .allowSilent:
             return L10n.t("不显示确认面板。若密钥要求认证，仍会触发 Touch ID / 登录密码；否则任何本地进程都可以直接签名。")
         case .deny:

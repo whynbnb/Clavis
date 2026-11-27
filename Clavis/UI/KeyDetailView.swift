@@ -220,7 +220,7 @@ struct KeyDetailView: View {
                         }
                     }
                     .id("detail-approval-mode.\(locale.identifier)")
-                    Text("决定签名时显示确认面板、系统通知，或两者都显示。")
+                    Text(draftApprovalMode.detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
 

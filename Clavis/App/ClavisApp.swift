@@ -1,9 +1,21 @@
 import SwiftUI
+import AppKit
 
 @main
+enum ClavisMain {
+    static func main() {
+        if CommandLine.arguments.contains("--agent-daemon") {
+            AgentDaemonMain.run()
+        } else {
+            ClavisApp.main()
+        }
+    }
+}
+
 struct ClavisApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var model = AppModel()
+    @State private var model = AppModel.shared
+    @State private var menuBar = MenuBarState.shared
 
     var body: some Scene {
         WindowGroup("Clavis", id: "main") {
@@ -23,13 +35,14 @@ struct ClavisApp: App {
             }
         }
 
-        MenuBarExtra {
+        MenuBarExtra(isInserted: $menuBar.isInserted) {
             MenuBarView()
                 .environment(model)
                 .environment(\.locale, model.settings.effectiveLanguage.locale)
         } label: {
-            Image(systemName: model.locked ? "lock.shield.fill" : "key.horizontal.fill")
-                .accessibilityLabel("Clavis")
+            MenuBarStatusLabel()
+                .environment(model)
+                .environment(\.locale, model.settings.effectiveLanguage.locale)
         }
         .menuBarExtraStyle(.window)
 

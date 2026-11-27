@@ -64,7 +64,7 @@ final class ApprovalPanelPolicyTests: XCTestCase {
         XCTAssertTrue(model.primaryRemembers)
         XCTAssertFalse(model.showsTimedButton)
         XCTAssertTrue(model.showsOnceButton)
-        XCTAssertEqual(model.policyHint, L10n.t("本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。"))
+        XCTAssertEqual(model.policyHint, L10n.t("本次允许后，该客户端在后台 Agent 停止或锁定前不再询问。"))
     }
 
     func testPIVNeverOffersReuseEvenWithSilentPolicy() {

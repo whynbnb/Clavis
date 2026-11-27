@@ -31,6 +31,9 @@ struct RootView: View {
         } message: {
             Text(model.alertMessage ?? "")
         }
+        .onAppear {
+            AppWindowBridge.shared.openMain = { openWindow(id: "main") }
+        }
         .task {
             await model.start()
             #if DEBUG

@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-struct SignRequest: Identifiable, Sendable, Hashable {
+struct SignRequest: Identifiable, Sendable, Hashable, Codable {
     let id: UUID
     let record: KeyRecord
     let client: ClientIdentity
@@ -29,6 +29,7 @@ struct SignRequest: Identifiable, Sendable, Hashable {
 enum ApprovalSource: String, Sendable {
     case panel
     case notification
+    case menuBar
     case sessionGrant
     case automatic
 
@@ -36,6 +37,7 @@ enum ApprovalSource: String, Sendable {
         switch self {
         case .panel: L10n.t("面板")
         case .notification: L10n.t("通知来源")
+        case .menuBar: L10n.t("菜单栏")
         case .sessionGrant: L10n.t("会话授权")
         case .automatic: L10n.t("自动")
         }

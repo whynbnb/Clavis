@@ -108,6 +108,51 @@ struct SettingsView: View {
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }
                 ))
+                Toggle("登录时启动后台 Agent", isOn: Binding(
+                    get: { model.backgroundAgentAtLogin },
+                    set: { model.setBackgroundAgentAtLogin($0) }
+                ))
+                Text("后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if model.backgroundAgentLoginStatus == .requiresApproval {
+                    HStack {
+                        Label("需要在系统设置中允许 Clavis 的登录项。", systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button("打开登录项设置") { model.openLoginItemsSettings() }
+                            .controlSize(.small)
+                    }
+                }
+            }
+
+            Section("菜单栏") {
+                Picker("显示方式", selection: $settings.menuBarMode) {
+                    ForEach(MenuBarMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                .id("settings.menubar-mode.\(locale.identifier)")
+                Text(settings.menuBarMode.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if settings.menuBarMode.autoHides {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("显示时长")
+                            Spacer()
+                            Text(L10n.seconds(Int(settings.menuBarDisplayDuration)))
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        Slider(value: $settings.menuBarDisplayDuration, in: 5...120, step: 5)
+                        Text("到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。后台 Agent 始终继续监听，有新的签名请求时会重新显示菜单栏。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -145,6 +190,23 @@ struct SettingsView: View {
                 }
             }
 
+            Section("后台进程") {
+                HStack {
+                    Circle()
+                        .fill(model.daemonConnected ? Color.green : Color.secondary)
+                        .frame(width: 7, height: 7)
+                    Text(model.daemonConnected
+                         ? L10n.t("后台 Agent 已连接")
+                         : L10n.t("后台 Agent 未运行"))
+                    Spacer()
+                    Text(model.usingDaemon ? L10n.t("独立进程") : L10n.t("应用内进程"))
+                        .foregroundStyle(.secondary)
+                }
+                Text("SSH 监听在独立的后台进程中运行。关闭主窗口或选择「用完自动退出」只会结束界面进程，签名服务不会中断；下一次需要确认时会自动唤醒界面。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("自动锁定") {
                 Toggle("屏幕锁定时锁定 Agent", isOn: $settings.lockOnScreenLock)
                 Toggle("系统睡眠时锁定 Agent", isOn: $settings.lockOnSleep)
@@ -157,7 +219,7 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         return Form {
             Section("确认与认证") {
-                Text("每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知），可在密钥详情中查看。只读密钥不能修改。")
+                Text("每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知 / 菜单栏），可在密钥详情中查看。只读密钥不能修改。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text("通知按钮只是快捷入口；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。")
@@ -218,7 +280,7 @@ struct SettingsView: View {
                         Task { await model.refreshNotificationStatus() }
                     }
                 }
-                Text("macOS 的专注模式、通知摘要或横幅设置可能会隐藏通知。Clavis 的确认窗口始终是主要安全边界。")
+                Text("菜单栏和通知都只是快捷入口；点击后仍会完成本机认证。任何路径超时都会拒绝签名。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

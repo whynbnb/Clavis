@@ -5,39 +5,95 @@ enum NotificationMode: String, Codable, CaseIterable, Sendable {
     case panelAndNotification
     case panelOnly
     case notificationOnly
+    case menuBar
 
     var displayName: String {
         switch self {
         case .panelAndNotification: L10n.t("窗口 + 通知")
         case .panelOnly: L10n.t("仅窗口")
         case .notificationOnly: L10n.t("仅通知")
+        case .menuBar: L10n.t("菜单栏")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .panelAndNotification:
+            return L10n.t("同时显示确认窗口和系统通知；任一路径都可以批准，但都要完成本机认证。")
+        case .panelOnly:
+            return L10n.t("只显示确认窗口，不发送系统通知。")
+        case .notificationOnly:
+            return L10n.t("只发送带操作按钮的系统通知；通知不可用时会回退到确认窗口。")
+        case .menuBar:
+            return L10n.t("在菜单栏图标中确认；会显示菜单栏图标并发送提示通知，不在窗口或通知上批准。")
         }
     }
 
     var includesNotification: Bool {
-        self != .panelOnly
+        self == .panelAndNotification || self == .notificationOnly
     }
 
     var includesPanel: Bool {
-        self != .notificationOnly
+        self == .panelAndNotification || self == .panelOnly
+    }
+
+    var includesMenuBar: Bool {
+        self == .menuBar
     }
 }
 
-struct SettingsSnapshot: Sendable, Equatable {
+/// How the menu bar icon behaves. Modes 2 and 3 only show the icon while the
+/// app has something to say, then hide it (and optionally quit the UI process).
+/// The background agent is a separate process and is not affected.
+enum MenuBarMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case always
+    case onDemand
+    case quitAfterUse
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .always: L10n.t("常驻菜单栏")
+        case .onDemand: L10n.t("隐藏，使用时才显示")
+        case .quitAfterUse: L10n.t("用完自动退出")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .always:
+            return L10n.t("菜单栏图标始终可见。")
+        case .onDemand:
+            return L10n.t("有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。")
+        case .quitAfterUse:
+            return L10n.t("有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 继续运行。")
+        }
+    }
+
+    var autoHides: Bool { self != .always }
+}
+
+struct SettingsSnapshot: Sendable, Equatable, Codable {
     var approvalTimeout: TimeInterval = 60
     var sessionGrantDuration: TimeInterval = 300
     var allowPasswordFallback: Bool = true
     var notificationsEnabled: Bool = true
     var notifyWhenActive: Bool = false
     var soundEnabled: Bool = true
+    var menuBarMode: MenuBarMode = .always
+    var menuBarDisplayDuration: TimeInterval = 15
 }
 
 @MainActor
 @Observable
 final class SettingsStore {
     @ObservationIgnored private let defaults: UserDefaults
+    /// Called for changes that the background agent or approval center must
+    /// see immediately, even when no main window is open.
+    @ObservationIgnored var onChange: (() -> Void)?
 
-    var agentEnabled: Bool { didSet { defaults.set(agentEnabled, forKey: Keys.agentEnabled) } }
+    var agentEnabled: Bool { didSet { defaults.set(agentEnabled, forKey: Keys.agentEnabled); notifyChange() } }
     var appLanguage: AppLanguage {
         didSet {
             defaults.set(appLanguage.rawValue, forKey: Keys.appLanguage)
@@ -52,14 +108,33 @@ final class SettingsStore {
             AppTheme.apply(appTheme)
         }
     }
-    var notificationsEnabled: Bool { didSet { defaults.set(notificationsEnabled, forKey: Keys.notificationsEnabled) } }
-    var notifyWhenActive: Bool { didSet { defaults.set(notifyWhenActive, forKey: Keys.notifyWhenActive) } }
-    var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Keys.soundEnabled) } }
-    var approvalTimeout: Double { didSet { defaults.set(approvalTimeout, forKey: Keys.approvalTimeout) } }
-    var sessionGrantDuration: Double { didSet { defaults.set(sessionGrantDuration, forKey: Keys.sessionGrantDuration) } }
-    var allowPasswordFallback: Bool { didSet { defaults.set(allowPasswordFallback, forKey: Keys.allowPasswordFallback) } }
+    var notificationsEnabled: Bool { didSet { defaults.set(notificationsEnabled, forKey: Keys.notificationsEnabled); notifyChange() } }
+    var notifyWhenActive: Bool { didSet { defaults.set(notifyWhenActive, forKey: Keys.notifyWhenActive); notifyChange() } }
+    var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Keys.soundEnabled); notifyChange() } }
+    var approvalTimeout: Double { didSet { defaults.set(approvalTimeout, forKey: Keys.approvalTimeout); notifyChange() } }
+    var sessionGrantDuration: Double { didSet { defaults.set(sessionGrantDuration, forKey: Keys.sessionGrantDuration); notifyChange() } }
+    var allowPasswordFallback: Bool { didSet { defaults.set(allowPasswordFallback, forKey: Keys.allowPasswordFallback); notifyChange() } }
     var lockOnScreenLock: Bool { didSet { defaults.set(lockOnScreenLock, forKey: Keys.lockOnScreenLock) } }
     var lockOnSleep: Bool { didSet { defaults.set(lockOnSleep, forKey: Keys.lockOnSleep) } }
+    var menuBarMode: MenuBarMode {
+        didSet {
+            defaults.set(menuBarMode.rawValue, forKey: Keys.menuBarMode)
+            MenuBarState.shared.configure(mode: menuBarMode, duration: menuBarDisplayDuration)
+            notifyChange()
+        }
+    }
+    var menuBarDisplayDuration: Double {
+        didSet {
+            let clamped = min(max(menuBarDisplayDuration, 5), 300)
+            if clamped != menuBarDisplayDuration {
+                menuBarDisplayDuration = clamped
+                return
+            }
+            defaults.set(menuBarDisplayDuration, forKey: Keys.menuBarDisplayDuration)
+            MenuBarState.shared.configure(mode: menuBarMode, duration: menuBarDisplayDuration)
+            notifyChange()
+        }
+    }
 
     private enum Keys {
         static let agentEnabled = "clavis.agentEnabled"
@@ -73,6 +148,8 @@ final class SettingsStore {
         static let allowPasswordFallback = "clavis.allowPasswordFallback"
         static let lockOnScreenLock = "clavis.lockOnScreenLock"
         static let lockOnSleep = "clavis.lockOnSleep"
+        static let menuBarMode = "clavis.menuBarMode"
+        static let menuBarDisplayDuration = "clavis.menuBarDisplayDuration"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -88,6 +165,12 @@ final class SettingsStore {
         allowPasswordFallback = defaults.object(forKey: Keys.allowPasswordFallback) as? Bool ?? true
         lockOnScreenLock = defaults.object(forKey: Keys.lockOnScreenLock) as? Bool ?? true
         lockOnSleep = defaults.object(forKey: Keys.lockOnSleep) as? Bool ?? true
+        menuBarMode = MenuBarMode(rawValue: defaults.string(forKey: Keys.menuBarMode) ?? "") ?? .always
+        menuBarDisplayDuration = defaults.object(forKey: Keys.menuBarDisplayDuration) as? Double ?? 15
+    }
+
+    private func notifyChange() {
+        onChange?()
     }
 
     var effectiveLanguage: AppLanguage {
@@ -101,7 +184,9 @@ final class SettingsStore {
             allowPasswordFallback: allowPasswordFallback,
             notificationsEnabled: notificationsEnabled,
             notifyWhenActive: notifyWhenActive,
-            soundEnabled: soundEnabled
+            soundEnabled: soundEnabled,
+            menuBarMode: menuBarMode,
+            menuBarDisplayDuration: menuBarDisplayDuration
         )
     }
 }

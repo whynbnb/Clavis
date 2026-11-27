@@ -27,8 +27,15 @@ enum AppPaths {
         return url
     }
 
-    static var socketURL: URL {
-        let preferred = supportDirectory.appendingPathComponent(socketFileName)
+    static var socketURL: URL { socketURL(named: socketFileName) }
+
+    /// Control channel between the UI and the background agent process.
+    static var controlSocketURL: URL { socketURL(named: "ctl.sock") }
+
+    static var daemonLockURL: URL { supportDirectory.appendingPathComponent("agent-daemon.lock") }
+
+    private static func socketURL(named name: String) -> URL {
+        let preferred = supportDirectory.appendingPathComponent(name)
         if preferred.path.utf8.count <= maxSocketPathLength {
             return preferred
         }
@@ -36,7 +43,7 @@ enum AppPaths {
         // truncated sun_path (which silently connects to the wrong socket).
         let fallbackFolder = FileManager.default.temporaryDirectory.appendingPathComponent(appFolderName, isDirectory: true)
         try? FileManager.default.createDirectory(at: fallbackFolder, withIntermediateDirectories: true)
-        return fallbackFolder.appendingPathComponent(socketFileName)
+        return fallbackFolder.appendingPathComponent(name)
     }
 
     static var keysFile: URL { supportDirectory.appendingPathComponent("keys.json") }

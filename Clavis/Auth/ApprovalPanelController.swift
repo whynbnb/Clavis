@@ -84,7 +84,7 @@ final class ApprovalPanelModel: ObservableObject {
                 ? L10n.t("本次允许后，同一客户端在 %@内不再询问。", durationLabel)
                 : L10n.t("「会话复用」当前在设置中关闭；本次只会允许这一次。")
         case .allowUntilQuit:
-            return L10n.t("本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。")
+            return L10n.t("本次允许后，该客户端在后台 Agent 停止或锁定前不再询问。")
         case .allowSilent:
             return L10n.t("当前策略为不询问；此面板只会因 YubiKey PIN 出现。")
         case .ask, .deny:
@@ -168,6 +168,10 @@ final class ApprovalPanelController: NSObject, NSWindowDelegate {
         guard let entry = entries[requestID] else { return }
         NSApp.activate(ignoringOtherApps: true)
         entry.window.makeKeyAndOrderFront(nil)
+    }
+
+    func hasPanel(requestID: UUID) -> Bool {
+        entries[requestID] != nil
     }
 
     func close(requestID: UUID) {

@@ -1,0 +1,84 @@
+import XCTest
+@testable import Clavis
+
+final class MenuBarAndControlTests: XCTestCase {
+    @MainActor
+    func testMenuBarSettingsDefaultAndPersistence() {
+        let suiteName = "ClavisMenuBarTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.menuBarMode, .always)
+        XCTAssertEqual(store.menuBarDisplayDuration, 15)
+
+        store.menuBarMode = .onDemand
+        store.menuBarDisplayDuration = 30
+        store.menuBarMode = .always
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.menuBarMode, .always)
+        XCTAssertEqual(reloaded.menuBarDisplayDuration, 30)
+    }
+
+    func testMenuBarApprovalModeFlags() {
+        let mode = NotificationMode.menuBar
+        XCTAssertTrue(mode.includesMenuBar)
+        XCTAssertFalse(mode.includesPanel)
+        XCTAssertFalse(mode.includesNotification)
+
+        XCTAssertTrue(NotificationMode.panelOnly.includesPanel)
+        XCTAssertFalse(NotificationMode.panelOnly.includesNotification)
+        XCTAssertTrue(NotificationMode.notificationOnly.includesNotification)
+        XCTAssertFalse(NotificationMode.notificationOnly.includesPanel)
+    }
+
+    func testKeyRecordMenuBarApprovalModeRoundTrip() throws {
+        let record = KeyRecord(
+            name: "Menu",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data([1, 2, 3]),
+            protection: .none,
+            approvalMode: .menuBar
+        )
+        let data = try JSONEncoder.clavis.encode(record)
+        let decoded = try JSONDecoder.clavis.decode(KeyRecord.self, from: data)
+        XCTAssertEqual(decoded.resolvedApprovalMode, .menuBar)
+    }
+
+    func testControlMessageSignRequestRoundTrip() {
+        let record = KeyRecord(
+            name: "Control",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data([4, 5, 6]),
+            protection: .none,
+            accessPolicy: .ask,
+            approvalMode: .menuBar
+        )
+        let client = ClientIdentity(
+            pid: 123,
+            uid: 501,
+            executablePath: "/usr/bin/test",
+            signingIdentifier: "me.whynbnb.ClavisTests",
+            teamIdentifier: nil
+        )
+        let request = SignRequest(
+            record: record,
+            client: client,
+            data: Data("hello".utf8),
+            flags: 0
+        )
+        let message = ControlMessage(kind: .signRequest, request: request)
+        guard let framed = ControlFraming.encode(message) else {
+            return XCTFail("encode failed")
+        }
+        XCTAssertEqual(framed.last, 0x0A)
+        let decoded = ControlFraming.decode(Data(framed.dropLast()))
+        XCTAssertEqual(decoded?.kind, .signRequest)
+        XCTAssertEqual(decoded?.request?.id, request.id)
+        XCTAssertEqual(decoded?.request?.record.resolvedApprovalMode, .menuBar)
+        XCTAssertEqual(decoded?.request?.client.displayName, "test")
+        XCTAssertEqual(decoded?.request?.dataSize, 5)
+    }
+}

@@ -86,11 +86,14 @@ final class NotificationService {
         }
     }
 
-    func postInfo(title: String, body: String, identifier: String = UUID().uuidString) {
+    func postInfo(title: String, body: String, identifier: String = UUID().uuidString, sound: Bool = false) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.interruptionLevel = .active
+        if sound {
+            content.sound = .default
+        }
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         center.add(request, withCompletionHandler: nil)
     }

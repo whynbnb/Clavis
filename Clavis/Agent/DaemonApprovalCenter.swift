@@ -1,0 +1,330 @@
+import Foundation
+import AppKit
+import Observation
+
+/// Policy and approval orchestration for the background agent. It owns the
+/// session/run grants and the LocalAuthentication step, and asks the UI to
+/// present the request over the control channel. Signing never happens in the
+/// UI process for SSH traffic.
+@MainActor
+@Observable
+final class DaemonApprovalCenter {
+    private struct RemoteDecision: Sendable {
+        let allow: Bool
+        let remember: Bool
+        let pin: Data?
+    }
+
+    private final class Pending {
+        let request: SignRequest
+        let continuation: CheckedContinuation<RemoteDecision, Never>
+        let timeoutTask: Task<Void, Never>
+
+        init(
+            request: SignRequest,
+            continuation: CheckedContinuation<RemoteDecision, Never>,
+            timeoutTask: Task<Void, Never>
+        ) {
+            self.request = request
+            self.continuation = continuation
+            self.timeoutTask = timeoutTask
+        }
+    }
+
+    private let signer = SigningService.shared
+    private var pending: [UUID: Pending] = [:]
+    private var grants: [String: Date] = [:]
+    private var runGrants: Set<String> = []
+
+    var settings: SettingsSnapshot
+    @ObservationIgnored var send: (ControlMessage) -> Void = { _ in }
+    @ObservationIgnored var hasUIClient: () -> Bool = { false }
+
+    @ObservationIgnored private var lastWakeAttempt: Date?
+
+    init(settings: SettingsSnapshot) {
+        self.settings = settings
+    }
+
+    var pendingRequests: [SignRequest] {
+        pending.values.map(\.request).sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func updateSettings(_ settings: SettingsSnapshot) {
+        self.settings = settings
+    }
+
+    func cancelAll(detail: String) {
+        grants.removeAll()
+        runGrants.removeAll()
+        for id in Array(pending.keys) {
+            finish(
+                requestID: id,
+                decision: RemoteDecision(allow: false, remember: false, pin: nil),
+                endDetail: detail
+            )
+        }
+    }
+
+    // MARK: - Request flow
+
+    func request(_ request: SignRequest) async -> ApprovalDecision {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["CLAVIS_DEV_AUTOAPPROVE"] == "1" {
+            do {
+                try await signer.authorize(
+                    record: request.record,
+                    clientKey: request.clientKey,
+                    reason: biometricReason(for: request),
+                    reuse: 0,
+                    allowPasswordFallback: settings.allowPasswordFallback
+                )
+                return ApprovalDecision(
+                    action: .allowOnce,
+                    pin: nil,
+                    source: .automatic,
+                    detail: L10n.t("开发模式自动批准")
+                )
+            } catch {
+                let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                return ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: .automatic,
+                    detail: L10n.t("开发模式认证失败：%@", message)
+                )
+            }
+        }
+        #endif
+
+        // "No ask" policy: no UI. YubiKey needs a PIN, so it falls through.
+        if request.record.accessPolicy == .allowSilent, !request.requiresPIN {
+            if let decision = await automaticDecision(for: request, detail: L10n.t("策略：不询问")) {
+                return decision
+            }
+        }
+
+        if request.record.accessPolicy == .allowUntilQuit,
+           !request.requiresPIN,
+           runGrants.contains(request.clientGrantKey) {
+            if let decision = await automaticDecision(for: request, detail: L10n.t("本次运行已允许"), dropGrantOnFailure: true) {
+                return decision
+            }
+        }
+
+        if validGrant(for: request) != nil, request.record.kind != .yubikeyPIV {
+            if let decision = await automaticDecision(for: request, detail: L10n.t("会话授权有效"), dropGrantOnFailure: true) {
+                return decision
+            }
+        }
+
+        guard await ensureUI() else {
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("无法启动 Clavis 界面，签名请求已拒绝")
+            )
+        }
+
+        var notifyUI = true
+        while true {
+            let decision = await waitForDecision(request, notifyUI: notifyUI)
+            notifyUI = false
+            guard decision.allow else {
+                send(ControlMessage(kind: .approvalResolved, requestID: request.id, detail: L10n.t("已拒绝")))
+                return ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: approvalSource(for: request),
+                    detail: L10n.t("用户拒绝")
+                )
+            }
+
+            do {
+                try await signer.authorize(
+                    record: request.record,
+                    clientKey: request.clientKey,
+                    reason: biometricReason(for: request),
+                    reuse: decision.remember ? settings.sessionGrantDuration : 0,
+                    allowPasswordFallback: settings.allowPasswordFallback
+                )
+            } catch {
+                let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                send(ControlMessage(kind: .approvalAuthFailed, requestID: request.id, message: message))
+                continue
+            }
+
+            let scope = ApprovalCenter.grantScope(
+                policy: request.record.accessPolicy,
+                remember: decision.remember,
+                sessionDuration: settings.sessionGrantDuration
+            )
+            let detail: String
+            switch scope {
+            case .untilQuit:
+                runGrants.insert(request.clientGrantKey)
+                detail = L10n.t("允许直到后台 Agent 停止或锁定")
+            case .timed:
+                grants[request.clientGrantKey] = Date().addingTimeInterval(settings.sessionGrantDuration)
+                detail = L10n.t("允许并在 %@ 秒内复用", String(Int(settings.sessionGrantDuration)))
+            case .none:
+                detail = L10n.t("允许一次")
+            }
+            send(ControlMessage(kind: .approvalResolved, requestID: request.id, detail: detail))
+            return ApprovalDecision(
+                action: scope == .none ? .allowOnce : .allowSession,
+                pin: decision.pin,
+                source: approvalSource(for: request),
+                detail: detail
+            )
+        }
+    }
+
+    /// Called by the control server for messages from the UI.
+    func receiveDecision(requestID: UUID, allow: Bool, remember: Bool, pin: Data?) {
+        guard let entry = pending[requestID] else { return }
+        entry.timeoutTask.cancel()
+        pending.removeValue(forKey: requestID)
+        entry.continuation.resume(
+            returning: RemoteDecision(allow: allow, remember: remember, pin: pin)
+        )
+    }
+
+    func cancelRemote(requestID: UUID) {
+        guard let entry = pending[requestID] else { return }
+        entry.timeoutTask.cancel()
+        pending.removeValue(forKey: requestID)
+        entry.continuation.resume(
+            returning: RemoteDecision(allow: false, remember: false, pin: nil)
+        )
+        send(ControlMessage(kind: .approvalResolved, requestID: requestID, detail: L10n.t("界面已关闭")))
+    }
+
+    // MARK: - Helpers
+
+    private func automaticDecision(
+        for request: SignRequest,
+        detail: String,
+        dropGrantOnFailure: Bool = false
+    ) async -> ApprovalDecision? {
+        do {
+            try await signer.authorize(
+                record: request.record,
+                clientKey: request.clientKey,
+                reason: biometricReason(for: request),
+                reuse: settings.sessionGrantDuration,
+                allowPasswordFallback: settings.allowPasswordFallback
+            )
+            return ApprovalDecision(
+                action: .allowOnce,
+                pin: nil,
+                source: .automatic,
+                detail: detail
+            )
+        } catch {
+            if dropGrantOnFailure {
+                grants.removeValue(forKey: request.clientGrantKey)
+                runGrants.remove(request.clientGrantKey)
+                return nil
+            }
+            let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("自动允许失败：%@", message)
+            )
+        }
+    }
+
+    private func waitForDecision(_ request: SignRequest, notifyUI: Bool) async -> RemoteDecision {
+        await withCheckedContinuation { continuation in
+            let timeout = max(settings.approvalTimeout, 5)
+            let timeoutTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                guard !Task.isCancelled, let self, self.pending[request.id] != nil else { return }
+                self.finish(
+                    requestID: request.id,
+                    decision: RemoteDecision(allow: false, remember: false, pin: nil),
+                    endDetail: L10n.t("等待用户确认超时")
+                )
+            }
+            pending[request.id] = Pending(
+                request: request,
+                continuation: continuation,
+                timeoutTask: timeoutTask
+            )
+            if notifyUI {
+                send(ControlMessage(kind: .signRequest, request: request))
+            }
+        }
+    }
+
+    private func finish(requestID: UUID, decision: RemoteDecision, endDetail: String) {
+        guard let entry = pending.removeValue(forKey: requestID) else { return }
+        entry.timeoutTask.cancel()
+        send(ControlMessage(kind: .requestEnded, requestID: requestID, detail: endDetail))
+        entry.continuation.resume(returning: decision)
+    }
+
+    private func validGrant(for request: SignRequest) -> Date? {
+        guard settings.sessionGrantDuration > 0,
+              let expiry = grants[request.clientGrantKey],
+              expiry > Date() else { return nil }
+        return expiry
+    }
+
+    private func approvalSource(for request: SignRequest) -> ApprovalSource {
+        switch request.record.resolvedApprovalMode {
+        case .menuBar: return .menuBar
+        case .panelAndNotification, .panelOnly: return .panel
+        case .notificationOnly: return .notification
+        }
+    }
+
+    private func biometricReason(for request: SignRequest) -> String {
+        L10n.t("%@ 请求使用「%@」进行 SSH 签名", request.client.displayName, request.record.name)
+    }
+
+    private func ensureUI() async -> Bool {
+        if hasUIClient() { return true }
+        wakeUI()
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline {
+            if hasUIClient() { return true }
+            try? await Task.sleep(nanoseconds: 120_000_000)
+        }
+        return hasUIClient()
+    }
+
+    /// Launch (or activate) the UI in background mode. The main window is
+    /// suppressed, so only the menu bar/notification path appears.
+    private func wakeUI() {
+        if let last = lastWakeAttempt, Date().timeIntervalSince(last) < 2 { return }
+        lastWakeAttempt = Date()
+        let appURL = Bundle.main.bundleURL
+        guard appURL.pathExtension == "app" else { return }
+        // LaunchServices may not forward custom arguments to an app launch,
+        // so also record a short-lived flag in the shared preferences.
+        UserDefaults.standard.set(
+            Date().timeIntervalSince1970,
+            forKey: "clavis.backgroundLaunchRequestedAt"
+        )
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = ["--background"]
+        configuration.addsToRecentItems = false
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { _, error in
+            if let error {
+                ClavisLog.agent.error("Failed to wake UI: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+}
+
+private extension SignRequest {
+    var clientGrantKey: String {
+        "\(record.id.uuidString)|\(clientKey)"
+    }
+}

@@ -49,11 +49,29 @@ ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
 | --- | --- | --- |
 | 语言 | 跟随系统 / 简体中文 / English | 立即切换，无需重启；界面、日期格式、通知按钮和确认面板同步更新 |
 | 主题 | 跟随系统 / 浅色 / 深色 | 立即应用到主窗口、设置、菜单栏面板和签名确认窗口 |
+| 菜单栏 | 常驻菜单栏 / 隐藏，使用时才显示 / 用完自动退出 | 控制图标是否常驻、只在有活动时出现，以及是否在结束后关闭界面进程 |
+| 显示时长 | 5–120 秒（默认 15） | 非「常驻」模式下图标保持可见的时长 |
+| 登录时启动后台 Agent | 关闭 / 开启 | 注册 LaunchAgent，登录后无需打开 Clavis 窗口也保持监听 |
 
 - 默认都是「跟随系统」。
 - 语言只影响 Clavis 自己的界面，不修改系统语言。
 - 英文翻译使用中文原文作为 key，资源位于 `Clavis/Resources/en.lproj/Localizable.strings`；维护时编辑 `scripts/generate-strings.py` 并重新生成。
 - 旧版设置没有这两个字段时按「跟随系统」处理。
+
+## 后台 Agent 与菜单栏
+
+Clavis 的 SSH 监听运行在**独立的后台进程**中，由同一个已签名应用包启动。它使用相同的沙盒容器和 Keychain 条目，但不会创建 SwiftUI / AppKit 窗口。后台进程保持 agent socket、响应 `ssh-add -l`，并在确认后完成签名。
+
+- **常驻菜单栏**：界面进程和菜单栏图标一直保留。
+- **隐藏，使用时才显示**：显示时长结束后隐藏图标，界面进程仍然可用。
+- **用完自动退出**：显示时长结束后隐藏图标并关闭界面进程；后台 Agent 继续运行。
+- **登录时启动后台 Agent**：注册当前用户的 LaunchAgent；之后即使没有打开过 Clavis，登录后也会保持监听。系统可能要求在「登录项」中允许。
+- 需要界面确认时，后台 Agent 会以 background 模式唤醒 Clavis，主窗口保持隐藏，只显示菜单栏图标和提示通知。
+- 无法启动界面时，签名请求 **fail closed**，直接拒绝。
+- `Cmd+Q` 只结束界面；需要同时停止后台 Agent 时，使用菜单栏面板的 **完全退出**。
+- 设置修改会立即同步到后台 Agent；密钥变更会在两个进程间重新加载。
+
+菜单栏面板最多显示 4 个待确认请求，提供 **允许一次**、**允许并复用**、**拒绝**；YubiKey PIN 可以直接在菜单栏卡片中输入。
 
 ## 构建
 
@@ -202,14 +220,14 @@ com.apple.security.smartcard
 
 因此：
 
-- **确认面板是主要入口**，通知是快捷方式。
-- 点击通知的「允许」后仍会执行 Touch ID / 登录密码认证；认证失败不会签名。
+- 确认面板、通知和菜单栏都是确认入口；「仅菜单栏」密钥可以直接在菜单栏卡片中批准。
+- 点击通知或菜单栏的「允许」后仍会执行 Touch ID / 登录密码认证（由后台 Agent 完成）；认证失败不会签名。
 - 通知被关闭、超时、未知 action、session 失效都会 **fail closed**。
 - App 在前台且「前台也发送通知」关闭时，如果通知不会实际出现，Clavis 会强制显示确认面板，避免请求静默超时。
 - 「允许一次」**没有**绑定 Return 默认键，避免用户在别处按回车时误批准；必须显式点击。
 - YubiKey 请求的「允许」会打开面板输入 PIN；PIN 仅用于当前 APDU，不保存。
 
-每个密钥在创建时选择确认方式：**窗口 + 通知**、**仅窗口** 或 **仅通知**；只读密钥之后不能修改。全局设置可调整：
+每个密钥在创建时选择确认方式：**窗口 + 通知**、**仅窗口**、**仅通知** 或 **菜单栏**；只读密钥之后不能修改。全局设置可调整：
 
 - 确认超时（15–180 秒）
 - 会话复用（0–300 秒，同一客户端 + 同一密钥）
@@ -223,7 +241,7 @@ com.apple.security.smartcard
 | --- | --- |
 | 每次询问 | 每次签名都显示确认面板。 |
 | 会话复用 | 首次询问；之后同一客户端在「会话复用」设定时长内自动允许。 |
-| 首次询问，本次运行允许 | 每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。 |
+| 首次询问，本次运行允许 | 每个客户端首次询问一次；之后一直允许，直到后台 Agent 停止或锁定。 |
 | 不询问 | 不显示确认面板。若密钥要求认证，仍会触发 Touch ID / 登录密码；否则任何能连接 socket 的本地进程都可以直接签名。 |
 | 拒绝 | 不在 agent 中列出，并拒绝所有签名请求。 |
 
@@ -316,7 +334,7 @@ scripts/        自签名 + Hardened Runtime、翻译资源生成脚本
 project.yml     XcodeGen 配置
 ```
 
-Agent 运行在应用进程内（单进程，低内存），没有单独的 helper。`ssh-add -l` 和真实签名都通过同一个 socket。
+SSH Agent 运行在独立的后台进程中（同一个可执行文件的 `--agent-daemon` 模式）。界面和 Agent 共享 `keys.json` 与 Keychain 容器，通过 0600 control socket 通信；界面退出后 Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 
 ## 开发与测试
 
@@ -329,8 +347,9 @@ Agent 运行在应用进程内（单进程，低内存），没有单独的 help
 - OpenSSH 私钥解析（Ed25519、P-256、加密密钥拒绝）
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
 - PBKDF2 已知向量、AES-GCM 备份 round-trip
+- 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
-- 46 个测试通过
+- 50 个测试通过
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
@@ -347,6 +366,11 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 | `CLAVIS_DEV_SEED=1` | 如果没有密钥，创建一个无认证的 Ed25519 测试密钥 |
 | `CLAVIS_DEV_SEED_PROTECTED=1` | 与 `CLAVIS_DEV_SEED` 配合，把测试密钥改为 Touch ID / 登录密码保护 |
 | `CLAVIS_DEV_SEED_POLICY` | 与 `CLAVIS_DEV_SEED` 配合，测试密钥策略：`ask` / `session` / `run` / `silent` / `deny` |
+| `CLAVIS_DEV_SEED_APPROVAL` | 与 `CLAVIS_DEV_SEED` 配合，测试密钥确认方式：`panel` / `notification` / `menuBar` |
+| `CLAVIS_DEV_SEED_EDITABLE=1` | 与 `CLAVIS_DEV_SEED` 配合，允许修改测试密钥的策略和确认方式 |
+| `CLAVIS_DEV_MENUBAR_MODE` | 本次运行强制菜单栏模式：`always` / `onDemand` / `quitAfterUse` |
+| `CLAVIS_DEV_MENUBAR_DURATION` | 本次运行强制菜单栏显示时长（秒） |
+| `CLAVIS_DEV_APPROVAL_TIMEOUT` | 本次运行强制确认超时（秒，便于测试 `menuBar`） |
 | `CLAVIS_DEV_AUTOAPPROVE=1` | 跳过确认面板，直接批准签名；受保护密钥仍会触发本机认证（**仅用于自动化验证**） |
 | `CLAVIS_DEV_LANGUAGE` | 强制界面语言：`system` / `chinese` / `english`，不写入设置 |
 | `CLAVIS_DEV_THEME` | 强制外观：`system` / `light` / `dark`，不写入设置 |
@@ -355,6 +379,8 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 | `CLAVIS_DEV_PAGE` | 启动时打开指定页面：`overview` / `keys` / `activity` |
 | `CLAVIS_DEV_SETTINGS_TAB` | 启动时打开设置的指定标签页：`general` / `agent` / `approval` / `security` / `backup` |
 | `CLAVIS_DEV_RESET_PREFS=1` | 启动时把语言和主题恢复为「跟随系统」，不影响密钥 |
+| `CLAVIS_DEV_REGISTER_AGENT=1` | 注册后台 Agent 登录项（调试） |
+| `CLAVIS_DEV_UNREGISTER_AGENT=1` | 注销后台 Agent 登录项（调试） |
 
 示例：
 

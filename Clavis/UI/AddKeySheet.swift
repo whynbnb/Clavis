@@ -109,7 +109,7 @@ struct AddKeySheet: View {
                             }
                         }
                         .id("add-approval-mode.\(locale.identifier)")
-                        Text("决定签名时显示确认面板、系统通知，或两者都显示。")
+                        Text(approvalMode.detail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
 

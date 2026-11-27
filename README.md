@@ -49,11 +49,29 @@ The General tab contains:
 | --- | --- | --- |
 | Language | Follow System / 简体中文 / English | Switches immediately, no restart; UI, date formatting, notification actions, and approval panels update together |
 | Theme | Follow System / Light / Dark | Applies immediately to the main window, Settings, the menu bar panel, and signature approval windows |
+| Menu bar | Always in Menu Bar / Hidden Until Needed / Quit After Use | Controls whether the menu bar icon is permanent, appears only for activity, or also ends the interface process |
+| Display duration | 5–120 seconds (default 15) | How long the icon stays visible in the two non-permanent modes |
+| Start Background Agent at Login | Off / On | Registers a LaunchAgent so the agent listens after login without opening the Clavis window |
 
 - Both default to **Follow System**.
 - The language setting only changes Clavis's own UI; it never changes the macOS language.
 - English translations use the Chinese source text as the lookup key. Resources live in `Clavis/Resources/en.lproj/Localizable.strings`; edit `scripts/generate-strings.py` and regenerate to maintain them.
 - Settings from older versions without these fields are treated as **Follow System**.
+
+## Background agent and menu bar
+
+Clavis runs SSH listening in a **separate background process** started from the same signed app bundle. The process uses the same sandbox container and Keychain items, but no SwiftUI/AppKit window is created. It keeps the agent socket open, answers `ssh-add -l`, and performs signing after approval.
+
+- **Always in Menu Bar** keeps the UI process and the menu bar icon alive.
+- **Hidden Until Needed** hides the icon after the display duration; the UI process stays available.
+- **Quit After Use** hides the icon and ends the UI process after the duration. The background agent keeps running.
+- **Start Background Agent at Login** registers a per-user LaunchAgent; the agent then listens after login even if Clavis has never been opened. macOS may ask you to allow it under Login Items.
+- When a new signature request needs a UI, the agent wakes Clavis in background mode, so the main window stays hidden and only the menu bar/notification appears.
+- If the UI cannot be started, the request **fails closed** and is denied.
+- Quitting with `Cmd+Q` ends the UI only; use **Quit Completely** in the menu bar panel to stop the background agent too.
+- Settings changes are sent to the agent immediately; key changes reload in both processes.
+
+The menu bar panel can show up to four pending requests with **Allow Once**, **Allow & Reuse**, and **Deny** buttons. YubiKey PINs can be entered directly in the menu bar card.
 
 ## Build
 
@@ -202,14 +220,14 @@ Notifications cannot be the only authorization path:
 
 Therefore:
 
-- **The confirmation panel is the primary path**; notifications are shortcuts.
-- Clicking Allow in a notification still runs Touch ID / login-password authentication. Failed authentication never signs.
+- The confirmation panel, notification, and menu bar are all presentation paths. A menu-bar-only key can be approved from its menu bar card.
+- Clicking Allow in a notification or the menu bar still runs Touch ID / login-password authentication (performed by the background agent). Failed authentication never signs.
 - Disabled notifications, timeouts, unknown actions, and expired sessions **fail closed**.
 - When the app is active and “send notifications while in the foreground” is off, Clavis forces the panel so requests cannot silently time out.
 - **Allow Once** is not bound to Return, to avoid accidental approval when pressing Enter elsewhere; it must be clicked explicitly.
 - YubiKey requests open the panel for a PIN. The PIN is used only for the current APDU and is never stored.
 
-Each key chooses its approval mode at creation: **Panel + Notification**, **Panel Only**, or **Notification Only**. Read-only keys cannot change it later. Global settings can adjust:
+Each key chooses its approval mode at creation: **Panel + Notification**, **Panel Only**, **Notification Only**, or **Menu Bar**. Read-only keys cannot change it later. Global settings can adjust:
 
 - Approval timeout (15–180 seconds)
 - Session reuse (0–300 seconds, same client + same key)
@@ -223,7 +241,7 @@ Each key chooses an access policy **and approval mode at creation**. By default 
 | --- | --- |
 | Ask Every Time | Show the approval panel for every signature. |
 | Session Reuse | Ask once; the same client is then allowed automatically for the configured session duration. |
-| Ask Once, Allow for This Run | Ask once per client, then allow until Clavis quits or the agent locks. |
+| Ask Once, Allow for This Run | Ask once per client, then allow until the background agent stops or the agent locks. |
 | Don't Ask | No approval panel. If the key requires authentication, Touch ID / login password is still enforced; otherwise any local process with socket access can sign directly. |
 | Deny | Not listed by the agent; all signature requests are denied. |
 
@@ -316,7 +334,7 @@ scripts/        Self-signing + Hardened Runtime, translation resource generator
 project.yml     XcodeGen configuration
 ```
 
-The agent runs inside the app process (single process, low memory); there is no separate helper. `ssh-add -l` and real signatures use the same socket.
+The SSH agent runs in a separate background process (`--agent-daemon`) started from the same executable. The UI and the agent share `keys.json` and the Keychain container and communicate over a 0600 control socket; the agent keeps listening when the UI quits. `ssh-add -l` and real signatures use the agent socket.
 
 ## Development and testing
 
@@ -330,9 +348,10 @@ Unit tests cover:
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
 - PBKDF2 known vectors, AES-GCM backup round-trip
 - Access-policy grants, read-only policy enforcement, backup policy restoration
+- Menu bar modes, menu-bar approval flags, and the control-channel message format
 - Localization resources, format placeholders, and theme appearances
 
-46 tests currently pass.
+50 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
@@ -349,6 +368,11 @@ Compiled only under `#if DEBUG`; not present in release builds:
 | `CLAVIS_DEV_SEED=1` | If there are no keys, create an Ed25519 test key with no authentication |
 | `CLAVIS_DEV_SEED_PROTECTED=1` | With `CLAVIS_DEV_SEED`, protect the test key with Touch ID / login password |
 | `CLAVIS_DEV_SEED_POLICY` | With `CLAVIS_DEV_SEED`, choose the test key policy: `ask` / `session` / `run` / `silent` / `deny` |
+| `CLAVIS_DEV_SEED_APPROVAL` | With `CLAVIS_DEV_SEED`, choose the test key approval mode: `panel` / `notification` / `menuBar` |
+| `CLAVIS_DEV_SEED_EDITABLE=1` | With `CLAVIS_DEV_SEED`, allow editing the test key's policy and approval mode |
+| `CLAVIS_DEV_MENUBAR_MODE` | Override the menu bar mode for this run: `always` / `onDemand` / `quitAfterUse` |
+| `CLAVIS_DEV_MENUBAR_DURATION` | Override the menu bar display duration in seconds |
+| `CLAVIS_DEV_APPROVAL_TIMEOUT` | Override the approval timeout in seconds (useful with `menuBar`) |
 | `CLAVIS_DEV_AUTOAPPROVE=1` | Skip the panel and approve signatures directly; protected keys still run local authentication (**automation only**) |
 | `CLAVIS_DEV_LANGUAGE` | Force the UI language: `system` / `chinese` / `english`; does not write settings |
 | `CLAVIS_DEV_THEME` | Force the appearance: `system` / `light` / `dark`; does not write settings |
@@ -357,6 +381,8 @@ Compiled only under `#if DEBUG`; not present in release builds:
 | `CLAVIS_DEV_PAGE` | Open a sidebar page on launch: `overview` / `keys` / `activity` |
 | `CLAVIS_DEV_SETTINGS_TAB` | Open Settings on a tab: `general` / `agent` / `approval` / `security` / `backup` |
 | `CLAVIS_DEV_RESET_PREFS=1` | Reset language and theme to Follow System on launch; keys are untouched |
+| `CLAVIS_DEV_REGISTER_AGENT=1` | Register the background-agent login item (debug) |
+| `CLAVIS_DEV_UNREGISTER_AGENT=1` | Unregister the background-agent login item (debug) |
 
 Example:
 

@@ -1,0 +1,308 @@
+import Foundation
+import AppKit
+import Darwin
+
+/// Entry point for the background process. The same executable starts as the
+/// daemon with `--agent-daemon`, which keeps it in the same signed bundle and
+/// sandbox container as the UI (so Keychain and keys.json are shared).
+enum AgentDaemonMain {
+    static func run() -> Never {
+        signal(SIGPIPE, SIG_IGN)
+
+        guard DaemonLock.acquire() else {
+            // Another daemon already holds the socket and lock.
+            exit(0)
+        }
+
+        Task { @MainActor in
+            do {
+                try AgentDaemon.shared.start()
+            } catch {
+                FileHandle.standardError.write(
+                    Data("Clavis agent daemon failed: \(error.localizedDescription)\n".utf8)
+                )
+                exit(1)
+            }
+        }
+
+        signal(SIGTERM, SIG_IGN)
+        signal(SIGINT, SIG_IGN)
+        let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        term.setEventHandler {
+            Task { @MainActor in AgentDaemon.shared.shutdown() }
+        }
+        term.resume()
+        let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+        interrupt.setEventHandler {
+            Task { @MainActor in AgentDaemon.shared.shutdown() }
+        }
+        interrupt.resume()
+
+        dispatchMain()
+    }
+}
+
+enum DaemonLock {
+    static func acquire() -> Bool {
+        let path = AppPaths.daemonLockURL.path
+        try? FileManager.default.createDirectory(
+            at: AppPaths.daemonLockURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let fd = open(path, O_CREAT | O_RDWR, 0o600)
+        guard fd >= 0 else { return false }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            close(fd)
+            return false
+        }
+        // Keep the descriptor open for the lifetime of the process. Closing it
+        // would release the lock and allow a second daemon to start.
+        return true
+    }
+}
+
+@MainActor
+final class AgentDaemon {
+    static let shared = AgentDaemon()
+
+    private let keyStore = KeyStore()
+    private let audit = AuditLog()
+    private let signer = SigningService.shared
+    private let settingsStore = SettingsStore()
+
+    private var approval: DaemonApprovalCenter!
+    private var agentService: AgentService!
+    private var control: ControlServer!
+    private var server: AgentServer?
+
+    private var locked = false
+    private var agentEnabled = true
+    private var shuttingDown = false
+    private var startAttempts = 0
+
+    private init() {}
+
+    func start() throws {
+        agentEnabled = settingsStore.agentEnabled
+        approval = DaemonApprovalCenter(settings: settingsStore.snapshot)
+
+        agentService = AgentService(
+            keyStore: keyStore,
+            signer: signer,
+            audit: audit,
+            approval: { [approval] request in
+                await approval?.request(request) ?? ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: .automatic,
+                    detail: L10n.t("后台 Agent 未就绪")
+                )
+            },
+            onLocked: { [weak self] in
+                await MainActor.run {
+                    guard let self else { return }
+                    self.locked = true
+                    self.approval.cancelAll(detail: L10n.t("Agent 已锁定"))
+                    self.sendStatus()
+                }
+            }
+        )
+
+        control = ControlServer(
+            onMessage: { [weak self] message in
+                Task { @MainActor in self?.handle(message) }
+            },
+            onClientsChanged: { [weak self] connected in
+                Task { @MainActor in self?.uiConnectionChanged(connected) }
+            }
+        )
+        try control.start()
+
+        approval.send = { [weak self] message in
+            Task { @MainActor in self?.control.send(message) }
+        }
+        approval.hasUIClient = { [weak self] in
+            self?.control.hasClient ?? false
+        }
+
+        if settingsStore.agentEnabled {
+            startAgent()
+        }
+        ClavisLog.agent.info("Background agent daemon started")
+    }
+
+    func shutdown() {
+        guard !shuttingDown else { return }
+        shuttingDown = true
+        approval.cancelAll(detail: L10n.t("后台 Agent 已停止"))
+        server?.stop()
+        server = nil
+        control.stop()
+        ClavisLog.agent.info("Background agent daemon stopped")
+        exit(0)
+    }
+
+    private func startAgent() {
+        guard server == nil, agentEnabled, !shuttingDown else { return }
+        do {
+            let service = agentService!
+            let server = AgentServer { [weak self] request, client in
+                let response = await service.handle(request, client: client)
+                await MainActor.run {
+                    self?.notifyDataChanged()
+                }
+                return response
+            }
+            try server.start()
+            self.server = server
+            startAttempts = 0
+            agentEnabled = true
+            Task { await audit.append(AuditEvent(kind: .agentStarted, detail: L10n.t("后台 Agent 已启动"))) }
+            sendStatus()
+        } catch {
+            if case AgentServerError.alreadyRunning = error {
+                // The UI is still handing its temporary in-process server
+                // over to us. This is expected; wait and retry quietly.
+                ClavisLog.agent.info("Agent socket busy; waiting for UI handover")
+                scheduleStartRetry()
+                return
+            }
+            ClavisLog.agent.error("Agent daemon could not start server: \(error.localizedDescription, privacy: .public)")
+            Task {
+                await audit.append(
+                    AuditEvent(kind: .agentStopped, detail: L10n.t("后台 Agent 启动失败：%@", error.localizedDescription))
+                )
+            }
+            sendStatus()
+            scheduleStartRetry()
+        }
+    }
+
+    private func scheduleStartRetry() {
+        guard agentEnabled, !shuttingDown, startAttempts < 8 else { return }
+        startAttempts += 1
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            await MainActor.run {
+                guard let self, self.agentEnabled, self.server == nil else { return }
+                self.startAgent()
+            }
+        }
+    }
+
+    private func stopAgent() {
+        guard server != nil else {
+            agentEnabled = false
+            return
+        }
+        server?.stop()
+        server = nil
+        agentEnabled = false
+        Task { await audit.append(AuditEvent(kind: .agentStopped, detail: L10n.t("后台 Agent 已暂停监听"))) }
+        sendStatus()
+    }
+
+    private func handle(_ message: ControlMessage) {
+        switch message.kind {
+        case .hello:
+            sendStatus()
+            approval.resendPending()
+            send(ControlMessage(kind: .settings, snapshot: settingsStore.snapshot))
+
+        case .settings:
+            if let snapshot = message.snapshot {
+                approval.updateSettings(snapshot)
+            }
+
+        case .reloadKeys:
+            Task { [keyStore] in
+                await keyStore.reloadNow()
+                await MainActor.run { self.notifyDataChanged() }
+            }
+
+        case .lock:
+            Task {
+                await agentService.setLocked(true, detail: L10n.t("菜单栏锁定"))
+                await MainActor.run {
+                    self.locked = true
+                    self.sendStatus()
+                }
+            }
+
+        case .unlock:
+            Task {
+                await agentService.setLocked(false, detail: L10n.t("用户在界面认证后解锁"))
+                await MainActor.run {
+                    self.locked = false
+                    self.sendStatus()
+                }
+            }
+
+        case .restartAgent:
+            stopAgent()
+            startAgent()
+
+        case .setAgentEnabled:
+            if message.enabled == true {
+                agentEnabled = true
+                startAttempts = 0
+                startAgent()
+            } else {
+                agentEnabled = false
+                stopAgent()
+            }
+
+        case .approvalDecision:
+            guard let requestID = message.requestID, let allow = message.allow else { return }
+            approval.receiveDecision(
+                requestID: requestID,
+                allow: allow,
+                remember: message.remember ?? false,
+                pin: message.pin
+            )
+
+        case .shutdown:
+            shutdown()
+
+        case .status, .signRequest, .approvalResolved, .approvalAuthFailed,
+             .requestEnded, .keysChanged, .auditChanged:
+            break
+        }
+    }
+
+    private func uiConnectionChanged(_ connected: Bool) {
+        if connected {
+            sendStatus()
+            send(ControlMessage(kind: .settings, snapshot: settingsStore.snapshot))
+            approval.resendPending()
+        }
+    }
+
+    private func sendStatus() {
+        control.send(
+            ControlMessage(
+                kind: .status,
+                agentRunning: server != nil,
+                locked: locked
+            )
+        )
+    }
+
+    private func send(_ message: ControlMessage) {
+        control.send(message)
+    }
+
+    private func notifyDataChanged() {
+        control.send(ControlMessage(kind: .keysChanged))
+        control.send(ControlMessage(kind: .auditChanged))
+    }
+}
+
+extension DaemonApprovalCenter {
+    /// Re-send outstanding requests after the UI reconnects or relaunches.
+    func resendPending() {
+        for request in pendingRequests {
+            send(ControlMessage(kind: .signRequest, request: request))
+        }
+    }
+}

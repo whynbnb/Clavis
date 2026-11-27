@@ -1,20 +1,33 @@
 import Foundation
 
 actor AgentService {
+    typealias ApprovalProvider = @Sendable (SignRequest) async -> ApprovalDecision
+
     private let keyStore: KeyStore
     private let signer: SigningService
     private let audit: AuditLog
+    private let approval: ApprovalProvider
+    private let onLocked: @Sendable () async -> Void
     private var locked = false
 
-    init(keyStore: KeyStore, signer: SigningService, audit: AuditLog) {
+    init(
+        keyStore: KeyStore,
+        signer: SigningService,
+        audit: AuditLog,
+        approval: @escaping ApprovalProvider,
+        onLocked: @escaping @Sendable () async -> Void = {}
+    ) {
         self.keyStore = keyStore
         self.signer = signer
         self.audit = audit
+        self.approval = approval
+        self.onLocked = onLocked
     }
 
     var isLocked: Bool { locked }
 
     func handle(_ request: AgentRequest, client: ClientIdentity) async -> Data {
+        await keyStore.reloadIfChanged()
         switch request {
         case .requestIdentities:
             if locked { return AgentProtocol.identitiesAnswer([]) }
@@ -64,7 +77,7 @@ actor AgentService {
     private func lock(detail: String) async {
         locked = true
         await signer.clearSessions()
-        await ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
+        await onLocked()
         await audit.append(AuditEvent(kind: .agentLocked, detail: detail))
     }
 
@@ -113,7 +126,7 @@ actor AgentService {
             data: signRequest.data,
             flags: signRequest.flags
         )
-        let decision = await ApprovalCenter.shared.request(request)
+        let decision = await approval(request)
 
         guard decision.action.isAllowed else {
             let kind: AuditKind = decision.action == .timeout ? .signTimedOut : .signDenied

@@ -10,13 +10,30 @@ struct KeyFile: Codable {
 actor KeyStore {
     private var records: [KeyRecord]
     private let storageURL: URL
+    private var lastLoadedModificationDate: Date?
 
     init(storageURL: URL = AppPaths.keysFile) {
         self.storageURL = storageURL
         records = Self.loadRecords(from: storageURL)
+        lastLoadedModificationDate = Self.modificationDate(of: storageURL)
     }
 
     // MARK: - Queries
+
+    /// The background agent and the UI process each keep their own copy of
+    /// the records. Reload when the other process saved the file.
+    func reloadIfChanged() {
+        guard let date = Self.modificationDate(of: storageURL),
+              date != lastLoadedModificationDate else { return }
+        records = Self.loadRecords(from: storageURL)
+        lastLoadedModificationDate = date
+    }
+
+    /// Explicit reload after the UI reports a mutation.
+    func reloadNow() {
+        records = Self.loadRecords(from: storageURL)
+        lastLoadedModificationDate = Self.modificationDate(of: storageURL)
+    }
 
     func all() -> [KeyRecord] {
         records.sorted { $0.createdAt > $1.createdAt }
@@ -47,6 +64,7 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
+        reloadIfChanged()
         let id = UUID()
         let x963 = try KeychainService.createSecureEnclaveKey(id: id, protection: protection)
         let blob = SSHKeyFormat.ecdsaP256(x963: x963)
@@ -75,6 +93,7 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
+        reloadIfChanged()
         let id = UUID()
         let privateKey = Curve25519.Signing.PrivateKey()
         let seed = privateKey.rawRepresentation
@@ -105,6 +124,7 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
+        reloadIfChanged()
         let id = UUID()
         let privateKey = P256.Signing.PrivateKey()
         let seed = privateKey.rawRepresentation
@@ -135,6 +155,7 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
+        reloadIfChanged()
         if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
             throw KeychainError.invalidImportedKey(L10n.t("这个密钥已经存在。"))
         }
@@ -166,6 +187,7 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
+        reloadIfChanged()
         guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
             throw KeychainError.invalidImportedKey(L10n.t("YubiKey PIV 公钥不是 P-256。"))
         }
@@ -199,6 +221,7 @@ actor KeyStore {
     }
 
     func update(_ record: KeyRecord) {
+        reloadIfChanged()
         guard let index = records.firstIndex(where: { $0.id == record.id }) else { return }
         records[index] = Self.sanitizedForUpdate(record, existing: records[index])
         save()
@@ -206,6 +229,7 @@ actor KeyStore {
 
     @discardableResult
     func updatePolicy(id: UUID, policy: KeyAccessPolicy) -> Bool {
+        reloadIfChanged()
         guard let index = records.firstIndex(where: { $0.id == id }),
               records[index].isPolicyEditable else { return false }
         records[index].accessPolicy = policy
@@ -215,6 +239,7 @@ actor KeyStore {
 
     @discardableResult
     func updateSettings(id: UUID, policy: KeyAccessPolicy, approvalMode: NotificationMode) -> Bool {
+        reloadIfChanged()
         guard let index = records.firstIndex(where: { $0.id == id }),
               records[index].isPolicyEditable else { return false }
         records[index].accessPolicy = policy
@@ -224,12 +249,14 @@ actor KeyStore {
     }
 
     func markUsed(id: UUID) {
+        reloadIfChanged()
         guard let index = records.firstIndex(where: { $0.id == id }) else { return }
         records[index].lastUsedAt = Date()
         save()
     }
 
     func delete(id: UUID) throws {
+        reloadIfChanged()
         guard let record = records.first(where: { $0.id == id }) else { return }
         switch record.kind {
         case .secureEnclaveP256:
@@ -247,6 +274,7 @@ actor KeyStore {
     /// a backup on a different Mac. Never returns a key as usable if the
     /// private material is absent.
     func refreshAvailability() {
+        reloadIfChanged()
         var changed = false
         for index in records.indices {
             let record = records[index]
@@ -280,6 +308,7 @@ actor KeyStore {
     }
 
     func addRestoredKey(_ key: BackupKey) throws -> RestoreResult {
+        reloadIfChanged()
         if records.contains(where: { $0.publicKeyBlob == key.publicKeyBlob }) {
             return .skipped
         }
@@ -337,6 +366,7 @@ actor KeyStore {
     }
 
     func importRecords(_ imported: [KeyRecord]) {
+        reloadIfChanged()
         for var record in imported {
             if records.contains(where: { $0.publicKeyBlob == record.publicKeyBlob }) { continue }
             if records.contains(where: { $0.id == record.id }) {
@@ -348,6 +378,10 @@ actor KeyStore {
     }
 
     // MARK: - Persistence
+
+    private static func modificationDate(of url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
 
     private static func loadRecords(from url: URL) -> [KeyRecord] {
         guard let data = try? Data(contentsOf: url) else { return [] }
@@ -364,6 +398,7 @@ actor KeyStore {
             let data = try JSONEncoder.clavis.encode(file)
             try data.write(to: storageURL, options: [.atomic])
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: storageURL.path)
+            lastLoadedModificationDate = Self.modificationDate(of: storageURL)
         } catch {
             ClavisLog.keys.error("Failed to save keys metadata: \(error.localizedDescription, privacy: .public)")
         }

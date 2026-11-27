@@ -88,11 +88,13 @@ struct AuditEvent: Identifiable, Codable, Hashable, Sendable {
 
 actor AuditLog {
     private var events: [AuditEvent] = []
+    private var lastLoadedModificationDate: Date?
     private let maximumInMemory = 2_000
     private let maximumFileSize = 2 * 1024 * 1024
 
     init() {
         events = Self.loadRecent()
+        lastLoadedModificationDate = Self.modificationDate()
     }
 
     func append(_ event: AuditEvent) {
@@ -101,15 +103,31 @@ actor AuditLog {
             events.removeFirst(events.count - maximumInMemory)
         }
         appendToDisk(event)
+        lastLoadedModificationDate = Self.modificationDate()
     }
 
     func snapshot() -> [AuditEvent] {
-        events.sorted { $0.date > $1.date }
+        reloadIfChanged()
+        return events.sorted { $0.date > $1.date }
     }
 
     func clear() {
         events.removeAll()
         try? FileManager.default.removeItem(at: AppPaths.auditFile)
+        lastLoadedModificationDate = nil
+    }
+
+    /// Both the UI and the background agent append to the same file. Refresh
+    /// when the other process wrote something.
+    private func reloadIfChanged() {
+        guard let date = Self.modificationDate(),
+              date != lastLoadedModificationDate else { return }
+        events = Self.loadRecent()
+        lastLoadedModificationDate = date
+    }
+
+    private static func modificationDate() -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: AppPaths.auditFile.path))?[.modificationDate] as? Date
     }
 
     private func appendToDisk(_ event: AuditEvent) {
@@ -126,14 +144,25 @@ actor AuditLog {
            size.intValue > maximumFileSize {
             rotate()
         }
-        do {
-            let handle = try FileHandle(forWritingTo: url)
-            try handle.seekToEnd()
-            try handle.write(contentsOf: lineData)
-            try handle.close()
-        } catch {
-            ClavisLog.ui.error("Audit append failed: \(error.localizedDescription, privacy: .public)")
+        // O_APPEND keeps lines from the UI and the background agent from
+        // overwriting each other.
+        let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o600)
+        guard fd >= 0 else { return }
+        lineData.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            var written = 0
+            while written < raw.count {
+                let result = write(fd, base.advanced(by: written), raw.count - written)
+                if result > 0 {
+                    written += result
+                } else if result < 0 && errno == EINTR {
+                    continue
+                } else {
+                    break
+                }
+            }
         }
+        close(fd)
     }
 
     private func rotate() {
