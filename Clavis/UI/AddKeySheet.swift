@@ -31,7 +31,8 @@ struct AddKeySheet: View {
     @State private var comment = ""
     @State private var protection: KeyProtection = .userPresence
     @State private var accessPolicy: KeyAccessPolicy = .ask
-    @State private var policyEditable = false
+    @State private var approvalMode: NotificationMode = .panelAndNotification
+    @State private var readOnly = true
     @State private var silentRiskAccepted = false
     @State private var importText = ""
     @State private var importFileName = ""
@@ -91,7 +92,7 @@ struct AddKeySheet: View {
                             .foregroundStyle(protection == .none ? .orange : .secondary)
                     }
 
-                    Section("Agent 访问策略") {
+                    Section("访问策略与确认方式") {
                         Picker("默认策略", selection: $accessPolicy) {
                             ForEach(KeyAccessPolicy.allCases, id: \.self) { policy in
                                 Text(policy.displayName).tag(policy)
@@ -102,10 +103,20 @@ struct AddKeySheet: View {
                             .font(.caption)
                             .foregroundStyle(accessPolicy.isHighRisk ? .red : .secondary)
 
-                        Toggle("允许之后修改策略", isOn: $policyEditable)
-                        Text(policyEditable
-                             ? L10n.t("之后可在密钥详情中点击「修改」调整；改动会写入活动日志。")
-                             : L10n.t("策略在创建后锁定为只读。"))
+                        Picker("确认方式", selection: $approvalMode) {
+                            ForEach(NotificationMode.allCases, id: \.self) { mode in
+                                Text(mode.displayName).tag(mode)
+                            }
+                        }
+                        .id("add-approval-mode.\(locale.identifier)")
+                        Text("决定签名时显示确认面板、系统通知，或两者都显示。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        Toggle("创建后只读", isOn: $readOnly)
+                        Text(readOnly
+                             ? L10n.t("确认方式与访问策略在创建后不可修改。")
+                             : L10n.t("之后可在密钥详情中修改确认方式与访问策略。"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -335,7 +346,8 @@ struct AddKeySheet: View {
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,
                     accessPolicy: accessPolicy,
-                    policyEditable: policyEditable
+                    approvalMode: approvalMode,
+                    policyEditable: !readOnly
                 )
             case .ed25519:
                 try await model.addSoftwareKey(
@@ -344,7 +356,8 @@ struct AddKeySheet: View {
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,
                     accessPolicy: accessPolicy,
-                    policyEditable: policyEditable
+                    approvalMode: approvalMode,
+                    policyEditable: !readOnly
                 )
             case .importKey:
                 try await model.importKey(
@@ -352,7 +365,8 @@ struct AddKeySheet: View {
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,
                     accessPolicy: accessPolicy,
-                    policyEditable: policyEditable
+                    approvalMode: approvalMode,
+                    policyEditable: !readOnly
                 )
             case .yubiKey:
                 return
@@ -401,7 +415,9 @@ struct AddKeySheet: View {
                 name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? info.label
                     : name,
-                comment: comment.trimmingCharacters(in: .whitespacesAndNewlines)
+                comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
+                approvalMode: approvalMode,
+                policyEditable: !readOnly
             )
             pivKeys.removeAll { $0.slot == info.slot }
             if pivKeys.isEmpty { dismiss() }

@@ -158,10 +158,11 @@ final class ApprovalCenter {
             }
         }
 
+        let approvalMode = request.record.resolvedApprovalMode
         let notificationWillPost = settings.notificationsEnabled
-            && settings.notificationMode.includesNotification
+            && approvalMode.includesNotification
             && (!NSApp.isActive || settings.notifyWhenActive)
-        let shouldShowPanel = settings.notificationMode.includesPanel
+        let shouldShowPanel = approvalMode.includesPanel
             || request.requiresPIN
             || !notificationsAuthorized
             || !notificationWillPost
@@ -296,7 +297,7 @@ final class ApprovalCenter {
                 let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 self.panel.setAuthenticating(requestID: requestID, false)
                 self.panel.setError(requestID: requestID, message: message)
-                if source == .notification && !self.settings.notificationMode.includesPanel {
+                if source == .notification && !entry.request.record.resolvedApprovalMode.includesPanel {
                     self.panel.show(
                         request: entry.request,
                         settings: self.settings

@@ -30,7 +30,6 @@ struct SettingsSnapshot: Sendable, Equatable {
     var notificationsEnabled: Bool = true
     var notifyWhenActive: Bool = false
     var soundEnabled: Bool = true
-    var notificationMode: NotificationMode = .panelAndNotification
 }
 
 @MainActor
@@ -54,7 +53,6 @@ final class SettingsStore {
         }
     }
     var notificationsEnabled: Bool { didSet { defaults.set(notificationsEnabled, forKey: Keys.notificationsEnabled) } }
-    var notificationMode: NotificationMode { didSet { defaults.set(notificationMode.rawValue, forKey: Keys.notificationMode) } }
     var notifyWhenActive: Bool { didSet { defaults.set(notifyWhenActive, forKey: Keys.notifyWhenActive) } }
     var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Keys.soundEnabled) } }
     var approvalTimeout: Double { didSet { defaults.set(approvalTimeout, forKey: Keys.approvalTimeout) } }
@@ -68,7 +66,6 @@ final class SettingsStore {
         static let appLanguage = AppLanguage.defaultsKey
         static let appTheme = AppTheme.defaultsKey
         static let notificationsEnabled = "clavis.notificationsEnabled"
-        static let notificationMode = "clavis.notificationMode"
         static let notifyWhenActive = "clavis.notifyWhenActive"
         static let soundEnabled = "clavis.soundEnabled"
         static let approvalTimeout = "clavis.approvalTimeout"
@@ -84,8 +81,6 @@ final class SettingsStore {
         appLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.appLanguage) ?? "") ?? .system
         appTheme = AppTheme(rawValue: defaults.string(forKey: Keys.appTheme) ?? "") ?? .system
         notificationsEnabled = defaults.object(forKey: Keys.notificationsEnabled) as? Bool ?? true
-        notificationMode = NotificationMode(rawValue: defaults.string(forKey: Keys.notificationMode) ?? "")
-            ?? .panelAndNotification
         notifyWhenActive = defaults.object(forKey: Keys.notifyWhenActive) as? Bool ?? false
         soundEnabled = defaults.object(forKey: Keys.soundEnabled) as? Bool ?? true
         approvalTimeout = defaults.object(forKey: Keys.approvalTimeout) as? Double ?? 60
@@ -106,8 +101,7 @@ final class SettingsStore {
             allowPasswordFallback: allowPasswordFallback,
             notificationsEnabled: notificationsEnabled,
             notifyWhenActive: notifyWhenActive,
-            soundEnabled: soundEnabled,
-            notificationMode: notificationMode
+            soundEnabled: soundEnabled
         )
     }
 }

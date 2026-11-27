@@ -44,6 +44,7 @@ actor KeyStore {
         comment: String,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
@@ -57,6 +58,7 @@ actor KeyStore {
             publicKeyBlob: blob,
             protection: protection,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable
         )
         records.append(record)
@@ -70,6 +72,7 @@ actor KeyStore {
         comment: String,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
@@ -85,6 +88,7 @@ actor KeyStore {
             publicKeyBlob: blob,
             protection: protection,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable
         )
         records.append(record)
@@ -98,6 +102,7 @@ actor KeyStore {
         comment: String,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
@@ -113,6 +118,7 @@ actor KeyStore {
             publicKeyBlob: blob,
             protection: protection,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable
         )
         records.append(record)
@@ -126,6 +132,7 @@ actor KeyStore {
         name: String?,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
@@ -141,6 +148,7 @@ actor KeyStore {
             publicKeyBlob: imported.publicKeyBlob,
             protection: protection,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable
         )
         records.append(record)
@@ -155,6 +163,7 @@ actor KeyStore {
         slot: String,
         publicKeyBlob: Data,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
@@ -170,6 +179,7 @@ actor KeyStore {
             publicKeyBlob: publicKeyBlob,
             protection: .userPresence,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable,
             pivSlot: slot
         )
@@ -183,6 +193,7 @@ actor KeyStore {
     nonisolated static func sanitizedForUpdate(_ record: KeyRecord, existing: KeyRecord) -> KeyRecord {
         var sanitized = record
         sanitized.accessPolicy = existing.accessPolicy
+        sanitized.approvalMode = existing.approvalMode
         sanitized.policyEditable = existing.policyEditable
         return sanitized
     }
@@ -198,6 +209,16 @@ actor KeyStore {
         guard let index = records.firstIndex(where: { $0.id == id }),
               records[index].isPolicyEditable else { return false }
         records[index].accessPolicy = policy
+        save()
+        return true
+    }
+
+    @discardableResult
+    func updateSettings(id: UUID, policy: KeyAccessPolicy, approvalMode: NotificationMode) -> Bool {
+        guard let index = records.firstIndex(where: { $0.id == id }),
+              records[index].isPolicyEditable else { return false }
+        records[index].accessPolicy = policy
+        records[index].approvalMode = approvalMode
         save()
         return true
     }
@@ -304,6 +325,7 @@ actor KeyStore {
             createdAt: key.createdAt,
             protection: key.protection,
             accessPolicy: key.accessPolicy,
+            approvalMode: key.approvalMode,
             policyEditable: key.policyEditable,
             isListedInAgent: key.isListedInAgent,
             pivSlot: key.pivSlot,

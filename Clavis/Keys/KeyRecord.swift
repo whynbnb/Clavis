@@ -98,8 +98,12 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     var createdAt: Date
     var protection: KeyProtection
     var accessPolicy: KeyAccessPolicy
-    /// Whether the access policy may be changed after creation. Old records
-    /// and backups omit this field, which means read-only.
+    /// Per-key approval presentation (panel and/or notification). Old records
+    /// and backups omit this field and fall back to panel + notification.
+    var approvalMode: NotificationMode?
+    /// Whether the access policy and approval mode may be changed after
+    /// creation. Old records and backups omit this field, which means
+    /// read-only.
     var policyEditable: Bool?
     var isListedInAgent: Bool
     var pivSlot: String?
@@ -117,6 +121,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         createdAt: Date = Date(),
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
         policyEditable: Bool? = false,
         isListedInAgent: Bool = true,
         pivSlot: String? = nil,
@@ -131,6 +136,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         self.createdAt = createdAt
         self.protection = protection
         self.accessPolicy = accessPolicy
+        self.approvalMode = approvalMode
         self.policyEditable = policyEditable
         self.isListedInAgent = isListedInAgent
         self.pivSlot = pivSlot
@@ -139,6 +145,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     }
 
     var isPolicyEditable: Bool { policyEditable ?? false }
+    var resolvedApprovalMode: NotificationMode { approvalMode ?? .panelAndNotification }
     var fingerprint: String { SSHKeyFormat.fingerprint(publicKeyBlob) }
     var algorithm: SSHKeyAlgorithm { kind.algorithm }
     var isUsable: Bool { !needsReenrollment }

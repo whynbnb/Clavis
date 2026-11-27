@@ -209,16 +209,15 @@ Therefore:
 - **Allow Once** is not bound to Return, to avoid accidental approval when pressing Enter elsewhere; it must be clicked explicitly.
 - YubiKey requests open the panel for a PIN. The PIN is used only for the current APDU and is never stored.
 
-Settings can adjust:
+Each key chooses its approval mode at creation: **Panel + Notification**, **Panel Only**, or **Notification Only**. Read-only keys cannot change it later. Global settings can adjust:
 
-- Approval mode: Panel + Notification / Panel Only / Notification Only
 - Approval timeout (15–180 seconds)
 - Session reuse (0–300 seconds, same client + same key)
 - Notification sound, foreground notifications, password fallback
 
 ## Agent access policies
 
-Each key chooses an access policy **at creation** and decides whether the policy may be changed later; the default is read-only. Only keys created with “Allow Editing Policy Later” show an **Edit** entry in the key details (high-risk changes need extra confirmation, and changes are written to the activity log).
+Each key chooses an access policy **and approval mode at creation**. By default the key is **read-only**, so neither can be changed later. Turn off “Read-only After Creation” when adding the key to allow both to be edited in the key details; changes are written to the activity log. High-risk policy changes still show an extra confirmation.
 
 | Policy | Behavior |
 | --- | --- |
@@ -235,7 +234,7 @@ Notes:
 - Session reuse and run grants are bound to **the same client + the same key**; different SSH programs (Terminal, VS Code, Fork, etc.) are tracked separately.
 - Locking the agent, screen lock, sleep, or quitting Clavis clears all reuse grants.
 - Policies are read-only by default; only keys created with “Allow Editing Policy Later” can be changed in the key details.
-- Old records and backups without this field are treated as read-only.
+- Old records and backups without the editability field are treated as read-only; old keys default to Panel + Notification.
 
 ## Security model
 
@@ -283,6 +282,7 @@ The backup file is a JSON envelope:
 
 - Key derivation: PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte random salt.
 - Encryption: AES-256-GCM (CryptoKit).
+- Backups include each key's access policy, approval mode, and read-only flag.
 - Software keys export their 32-byte seed; each export triggers one local authentication.
 - Secure Enclave private keys are **not** exported; only the public key and metadata are backed up, and the record is marked “needs re-enrollment” after import.
 - For YubiKey, only the public key, slot, and comment are backed up; the same card works on a new Mac.
@@ -332,7 +332,7 @@ Unit tests cover:
 - Access-policy grants, read-only policy enforcement, backup policy restoration
 - Localization resources, format placeholders, and theme appearances
 
-44 tests currently pass.
+46 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

@@ -157,12 +157,9 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         return Form {
             Section("确认与认证") {
-                Picker("确认方式", selection: $settings.notificationMode) {
-                    ForEach(NotificationMode.allCases, id: \.self) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
-                }
-                .id("settings.approval-mode.\(locale.identifier)")
+                Text("每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知），可在密钥详情中查看。只读密钥不能修改。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text("通知按钮只是快捷入口；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。")
                     .font(.caption)
                     .foregroundStyle(.secondary)

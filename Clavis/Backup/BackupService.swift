@@ -26,6 +26,7 @@ struct BackupKey: Codable, Sendable {
     var createdAt: Date
     var protection: KeyProtection
     var accessPolicy: KeyAccessPolicy
+    var approvalMode: NotificationMode?
     var policyEditable: Bool?
     var isListedInAgent: Bool
     var pivSlot: String?
@@ -40,6 +41,7 @@ struct BackupKey: Codable, Sendable {
         createdAt = record.createdAt
         protection = record.protection
         accessPolicy = record.accessPolicy
+        approvalMode = record.approvalMode
         policyEditable = record.policyEditable
         isListedInAgent = record.isListedInAgent
         pivSlot = record.pivSlot

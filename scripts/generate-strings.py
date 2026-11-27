@@ -495,6 +495,14 @@ T = {
 "备份": "Backup",
 "语言与外观": "Language & Appearance",
 "启动": "Startup",
+"访问策略与确认方式": "Access Policy & Approval Mode",
+"创建后只读": "Read-only After Creation",
+"确认方式与访问策略在创建后不可修改。": "Approval mode and access policy cannot be changed after creation.",
+"之后可在密钥详情中修改确认方式与访问策略。": "You can change the approval mode and access policy in the key details later.",
+"决定签名时显示确认面板、系统通知，或两者都显示。": "Choose whether signing shows the panel, a notification, or both.",
+"每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知），可在密钥详情中查看。只读密钥不能修改。": "Each key chooses its approval mode at creation (Panel + Notification / Panel Only / Notification Only); view it in the key details. Read-only keys cannot change it.",
+"此密钥允许修改访问策略与确认方式；点击「修改」调整，改动会记录到活动日志。": "This key allows editing its access policy and approval mode; click Edit to change them. Changes are written to the activity log.",
+"此密钥的访问策略与确认方式在创建时设为只读，之后不能修改。": "This key's access policy and approval mode were set to read-only at creation and cannot be changed.",
 }
 
 def esc(s):

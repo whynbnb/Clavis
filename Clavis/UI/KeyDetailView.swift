@@ -10,12 +10,15 @@ struct KeyDetailView: View {
     @State private var confirmDelete = false
     @State private var isEditingPolicy = false
     @State private var draftPolicy: KeyAccessPolicy = .ask
+    @State private var draftApprovalMode: NotificationMode = .panelAndNotification
     @State private var policyRiskAccepted = false
 
     init(record: KeyRecord) {
         self.record = record
         _draftName = State(initialValue: record.name)
         _draftComment = State(initialValue: record.comment)
+        _draftPolicy = State(initialValue: record.accessPolicy)
+        _draftApprovalMode = State(initialValue: record.resolvedApprovalMode)
     }
 
     private var hasNameChanges: Bool {
@@ -167,7 +170,7 @@ struct KeyDetailView: View {
     private var policyCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
-                Label("Agent 访问策略", systemImage: "slider.horizontal.3")
+                Label("访问策略与确认方式", systemImage: "slider.horizontal.3")
                     .font(.headline)
                 Toggle("在 agent 中列出这个密钥", isOn: Binding(
                     get: { record.isListedInAgent },
@@ -210,6 +213,17 @@ struct KeyDetailView: View {
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
+
+                    Picker("确认方式", selection: $draftApprovalMode) {
+                        ForEach(NotificationMode.allCases, id: \.self) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    }
+                    .id("detail-approval-mode.\(locale.identifier)")
+                    Text("决定签名时显示确认面板、系统通知，或两者都显示。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
                     HStack {
                         Button("取消") {
                             isEditingPolicy = false
@@ -218,8 +232,9 @@ struct KeyDetailView: View {
                         Spacer()
                         Button("保存") {
                             let newPolicy = draftPolicy
+                            let newMode = draftApprovalMode
                             Task {
-                                await model.updateKeyPolicy(record, policy: newPolicy)
+                                await model.updateKeySettings(record, policy: newPolicy, approvalMode: newMode)
                                 isEditingPolicy = false
                                 policyRiskAccepted = false
                             }
@@ -236,12 +251,19 @@ struct KeyDetailView: View {
                         if record.isPolicyEditable, record.kind != .yubikeyPIV {
                             Button("修改") {
                                 draftPolicy = record.accessPolicy
+                                draftApprovalMode = record.resolvedApprovalMode
                                 policyRiskAccepted = false
                                 isEditingPolicy = true
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                         }
+                    }
+                    HStack(spacing: 8) {
+                        Text("确认方式")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.resolvedApprovalMode.displayName)
                     }
                     Text(record.accessPolicy.detail)
                         .font(.caption)
@@ -261,11 +283,11 @@ struct KeyDetailView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else if record.isPolicyEditable {
-                        Text("此密钥允许修改策略；点击「修改」调整，改动会记录到活动日志。")
+                        Text("此密钥允许修改访问策略与确认方式；点击「修改」调整，改动会记录到活动日志。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("此密钥的策略在创建时设为只读，之后不能修改。")
+                        Text("此密钥的访问策略与确认方式在创建时设为只读，之后不能修改。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

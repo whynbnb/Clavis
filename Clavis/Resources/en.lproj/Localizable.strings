@@ -98,6 +98,7 @@
 "临时" = "Temporary";
 "临时允许" = "Provisional";
 "主题" = "Theme";
+"之后可在密钥详情中修改确认方式与访问策略。" = "You can change the approval mode and access policy in the key details later.";
 "之后可在密钥详情中点击「修改」调整；改动会写入活动日志。" = "You can later click Edit in the key details; changes are written to the activity log.";
 "仅 Touch ID" = "Touch ID Only";
 "仅允许一次" = "Allow Once";
@@ -140,7 +141,9 @@
 "再次输入" = "Enter again";
 "写入备份失败：%@" = "Failed to write the backup: %@";
 "写入软件密钥" = "Write software key";
+"决定签名时显示确认面板、系统通知，或两者都显示。" = "Choose whether signing shows the panel, a notification, or both.";
 "创建 Secure Enclave 密钥" = "Create Secure Enclave key";
+"创建后只读" = "Read-only After Creation";
 "创建时间" = "Created";
 "创建访问控制" = "Create access control";
 "删除 Secure Enclave 密钥" = "Delete Secure Enclave key";
@@ -303,8 +306,11 @@
 "正在扫描…" = "Scanning…";
 "此 Mac 未配置可用的认证方式" = "No usable authentication method is configured on this Mac";
 "此密钥允许修改策略；点击「修改」调整，改动会记录到活动日志。" = "This key's policy can be edited; click Edit to change it. Changes are written to the activity log.";
+"此密钥允许修改访问策略与确认方式；点击「修改」调整，改动会记录到活动日志。" = "This key allows editing its access policy and approval mode; click Edit to change them. Changes are written to the activity log.";
 "此密钥的策略在创建时设为只读，之后不能修改。" = "This key's policy was set to read-only at creation and cannot be changed.";
+"此密钥的访问策略与确认方式在创建时设为只读，之后不能修改。" = "This key's access policy and approval mode were set to read-only at creation and cannot be changed.";
 "每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。" = "Ask once per client, then allow until Clavis quits or the agent locks.";
+"每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知），可在密钥详情中查看。只读密钥不能修改。" = "Each key chooses its approval mode at creation (Panel + Notification / Panel Only / Notification Only); view it in the key details. Read-only keys cannot change it.";
 "每个密钥独立存储、独立认证，可单独隐藏或拒绝。" = "Each key is stored and authenticated independently, and can be hidden or denied separately.";
 "每次签名时输入，不保存" = "Entered per signature, never stored";
 "每次签名都显示确认面板。" = "Show the approval panel for every signature.";
@@ -339,6 +345,7 @@
 "确认" = "Approval";
 "确认与认证" = "Approval & Authentication";
 "确认方式" = "Approval Mode";
+"确认方式与访问策略在创建后不可修改。" = "Approval mode and access policy cannot be changed after creation.";
 "确认超时" = "Approval Timeout";
 "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。" = "The private key is stored in the Keychain with the WhenUnlockedThisDeviceOnly protection level and requires local authentication before each use. Encrypted backups can migrate it to another Mac.";
 "私钥只在签名期间短暂解锁，缓冲区主动清零。" = "Private keys are unlocked only briefly while signing and buffers are actively zeroed.";
@@ -389,6 +396,7 @@
 "认证失败：%@" = "Authentication failed: %@";
 "认证方式" = "Authentication";
 "设置" = "Settings";
+"访问策略与确认方式" = "Access Policy & Approval Mode";
 "访问策略已更改" = "Access Policy Changed";
 "语言" = "Language";
 "语言与外观" = "Language & Appearance";

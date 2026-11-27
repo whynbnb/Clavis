@@ -214,6 +214,7 @@ final class AppModel {
         comment: String,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode = .panelAndNotification,
         policyEditable: Bool = false
     ) async throws {
         let record = try await keyStore.addSecureEnclaveKey(
@@ -221,6 +222,7 @@ final class AppModel {
             comment: comment,
             protection: protection,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
@@ -233,6 +235,7 @@ final class AppModel {
         comment: String,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode = .panelAndNotification,
         policyEditable: Bool = false
     ) async throws {
         let record: KeyRecord
@@ -243,6 +246,7 @@ final class AppModel {
                 comment: comment,
                 protection: protection,
                 accessPolicy: accessPolicy,
+                approvalMode: approvalMode,
                 policyEditable: policyEditable
             )
         case .softwareP256:
@@ -251,6 +255,7 @@ final class AppModel {
                 comment: comment,
                 protection: protection,
                 accessPolicy: accessPolicy,
+                approvalMode: approvalMode,
                 policyEditable: policyEditable
             )
         default:
@@ -265,6 +270,7 @@ final class AppModel {
         name: String?,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode = .panelAndNotification,
         policyEditable: Bool = false
     ) async throws {
         let imported = try OpenSSHKeyParser.parse(pem: pem)
@@ -273,6 +279,7 @@ final class AppModel {
             name: name,
             protection: protection,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable
         )
         await audit.append(AuditEvent(kind: .keyImported, keyName: record.name, keyFingerprint: record.fingerprint))
@@ -284,6 +291,7 @@ final class AppModel {
         name: String,
         comment: String,
         accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode = .panelAndNotification,
         policyEditable: Bool = false
     ) async throws {
         let record = try await keyStore.addPIVKey(
@@ -292,6 +300,7 @@ final class AppModel {
             slot: info.slot,
             publicKeyBlob: info.publicKeyBlob,
             accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
             policyEditable: policyEditable
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
@@ -307,17 +316,26 @@ final class AppModel {
         await refresh()
     }
 
-    func updateKeyPolicy(_ record: KeyRecord, policy: KeyAccessPolicy) async {
+    func updateKeySettings(
+        _ record: KeyRecord,
+        policy: KeyAccessPolicy,
+        approvalMode: NotificationMode
+    ) async {
         guard record.kind != .yubikeyPIV,
               record.isPolicyEditable,
-              record.accessPolicy != policy else { return }
-        guard await keyStore.updatePolicy(id: record.id, policy: policy) else { return }
+              record.accessPolicy != policy || record.resolvedApprovalMode != approvalMode else { return }
+        guard await keyStore.updateSettings(
+            id: record.id,
+            policy: policy,
+            approvalMode: approvalMode
+        ) else { return }
         await audit.append(
             AuditEvent(
                 kind: .keyPolicyChanged,
                 keyName: record.name,
                 keyFingerprint: record.fingerprint,
-                detail: "\(record.accessPolicy.displayName) → \(policy.displayName)"
+                detail: "\(record.accessPolicy.displayName) → \(policy.displayName) · "
+                    + "\(record.resolvedApprovalMode.displayName) → \(approvalMode.displayName)"
             )
         )
         await refresh()

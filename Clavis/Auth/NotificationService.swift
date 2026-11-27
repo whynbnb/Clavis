@@ -57,7 +57,8 @@ final class NotificationService {
     }
 
     func postSignRequest(_ request: SignRequest, timeout: TimeInterval, settings: SettingsSnapshot) {
-        guard settings.notificationsEnabled, settings.notificationMode.includesNotification else { return }
+        guard settings.notificationsEnabled,
+              request.record.resolvedApprovalMode.includesNotification else { return }
         if NSApp.isActive && !settings.notifyWhenActive { return }
 
         let content = UNMutableNotificationContent()
