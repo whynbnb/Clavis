@@ -333,6 +333,7 @@ Clavis/
   Resources/    Info.plist、entitlements、Assets
 ClavisTests/    单元测试
 scripts/        自签名 + Hardened Runtime、翻译资源生成脚本
+Tools/          应用图标生成脚本与预览图
 project.yml     XcodeGen 配置
 ```
 
@@ -356,6 +357,14 @@ SSH Agent 运行在独立的后台进程中（同一个可执行文件的 `--age
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
   -configuration Debug -destination 'platform=macOS' test
+```
+
+### 应用图标
+
+`Tools/GenerateAppIcon.swift` 用代码绘制图标：浅薄荷渐变底色上，一把横向的青绿色钥匙，左侧是带缺口的尖头钥匙齿，圆形钥匙头中开有确认勾形状的孔，对应 Clavis 的 SSH 签名与本地确认。修改设计后重新运行即可，脚本会生成 1024 pt 母版和全部 macOS 尺寸，写入 `Clavis/Resources/Assets.xcassets/AppIcon.appiconset` 并更新 `Contents.json`；大图预览保存在 `Tools/AppIcon-preview.png`。
+
+```bash
+swift Tools/GenerateAppIcon.swift
 ```
 
 ### DEBUG 专用开关
