@@ -72,6 +72,25 @@ struct MenuBarView: View {
 
             Divider()
 
+            Menu {
+                Button {
+                    openIntegrations(.terminal)
+                } label: {
+                    Label(L10n.t("第三方集成"), systemImage: "puzzlepiece.extension")
+                }
+                Button {
+                    openIntegrations(.sshConfig)
+                } label: {
+                    Label(L10n.t("SSH 配置"), systemImage: "network")
+                }
+            } label: {
+                Label(L10n.t("更多"), systemImage: "ellipsis.circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+
+            Divider()
+
             Text(model.socketPath)
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(.tertiary)
@@ -92,6 +111,12 @@ struct MenuBarView: View {
 
     private func openMain() {
         openWindow(id: "main")
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func openIntegrations(_ section: IntegrationSection) {
+        model.integrationSection = section
+        openWindow(id: "integrations")
         NSApp.activate(ignoringOtherApps: true)
     }
 }

@@ -168,6 +168,20 @@ There is no `com.apple.security.network.client`, so the app cannot make network 
 
 > The socket lives inside the App Sandbox container with mode `0600`. Other processes owned by the same user can still connect and **send requests**, so the real security boundary is per-signature approval + LocalAuthentication, not the socket itself.
 
+## Third-party integrations
+
+The toolbar's **More (⋯)** menu opens a dedicated **Third-Party Integrations** window. It contains copyable snippets for:
+
+- **Terminal (zsh / bash)** — export `SSH_AUTH_SOCK` and add it to your shell profile.
+- **GUI apps** — `launchctl setenv SSH_AUTH_SOCK ...`, then fully restart the app.
+- **SSH config** — a `Host *` / `IdentityAgent` block for `~/.ssh/config`.
+- **Common apps** — notes for VS Code, JetBrains IDEs, Fork / Tower / SourceTree, and 1Password / Secretive.
+- **Verify** — `ssh-add -l` and `ssh -T git@github.com`.
+
+The same menu also has an **SSH Config** entry that opens the window directly at that section, and the Overview page's "Connect Your Terminal" card has a **More Integrations** link.
+
+`IdentityAgent` takes precedence over `SSH_AUTH_SOCK`. If `~/.ssh/config` already points at Secretive, 1Password, or another agent, replace that `IdentityAgent` or scope the entries per `Host`. Keep the quotes around the socket path because the App Sandbox container path contains a space.
+
 ## Approval and notifications
 
 System notifications **can** carry action buttons. Clavis registers a `UNNotificationCategory`:
@@ -316,7 +330,7 @@ Unit tests cover:
 - Access-policy grants, read-only policy enforcement, backup policy restoration
 - Localization resources, format placeholders, and theme appearances
 
-40 tests currently pass.
+44 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
@@ -337,6 +351,7 @@ Compiled only under `#if DEBUG`; not present in release builds:
 | `CLAVIS_DEV_LANGUAGE` | Force the UI language: `system` / `chinese` / `english`; does not write settings |
 | `CLAVIS_DEV_THEME` | Force the appearance: `system` / `light` / `dark`; does not write settings |
 | `CLAVIS_DEV_OPEN_SETTINGS=1` | Open the Settings window automatically after launch |
+| `CLAVIS_DEV_OPEN_INTEGRATIONS` | Open the integrations window at launch: `terminal` / `guiApps` / `sshConfig` / `apps` / `verify` |
 | `CLAVIS_DEV_PAGE` | Open a sidebar page on launch: `overview` / `keys` / `activity` / `backup` / `settings` |
 | `CLAVIS_DEV_RESET_PREFS=1` | Reset language and theme to Follow System on launch; keys are untouched |
 

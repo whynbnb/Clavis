@@ -26,6 +26,8 @@ final class AppModel {
     var isBusy = false
     var alertTitle = "Clavis"
     var alertMessage: String?
+    /// Which section the integrations window should reveal next.
+    var integrationSection: IntegrationSection = .terminal
 
     @ObservationIgnored private var server: AgentServer?
     @ObservationIgnored private var started = false

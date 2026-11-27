@@ -4,6 +4,7 @@ import UserNotifications
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
+    @Environment(\.openWindow) private var openWindow
     @Binding var selection: SidebarItem?
     @State private var approval = ApprovalCenter.shared
 
@@ -133,6 +134,13 @@ struct OverviewView: View {
                     Label("连接终端", systemImage: "terminal")
                         .font(.headline)
                     Spacer()
+                    Button(L10n.t("更多集成")) {
+                        model.integrationSection = .terminal
+                        openWindow(id: "integrations")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help(L10n.t("打开第三方集成"))
                     CopyButton(text: model.sshExportLine, label: L10n.t("复制 export"))
                 }
                 Text("把下面一行加入 ~/.zshrc 或 ~/.bashrc，然后新开终端。Clavis 的 socket 位于 App Sandbox 容器内，权限为 0600。")

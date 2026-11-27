@@ -33,6 +33,13 @@ struct ClavisApp: App {
         }
         .menuBarExtraStyle(.window)
 
+        Window(Text(L10n.t("第三方集成")), id: "integrations") {
+            IntegrationsView()
+                .environment(model)
+                .environment(\.locale, model.settings.effectiveLanguage.locale)
+        }
+        .defaultSize(width: 880, height: 720)
+
         Settings {
             SettingsView()
                 .environment(model)

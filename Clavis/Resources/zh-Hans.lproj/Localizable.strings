@@ -31,7 +31,10 @@
 "Ed25519 字段长度不正确。" = "Ed25519 字段长度不正确。";
 "Ed25519 私钥与公钥不匹配。" = "Ed25519 私钥与公钥不匹配。";
 "Ed25519（加密存储）" = "Ed25519（加密存储）";
+"GUI 应用" = "GUI 应用";
 "GUI 应用（如 VS Code）需要：" = "GUI 应用（如 VS Code）需要：";
+"GitHub 需要先在账户中添加对应的公钥。" = "GitHub 需要先在账户中添加对应的公钥。";
+"IdentityAgent 优先于 SSH_AUTH_SOCK。如果已有指向 Secretive、1Password 等 agent 的配置，请替换原来的 IdentityAgent，或按 Host 分别设置。" = "IdentityAgent 优先于 SSH_AUTH_SOCK。如果已有指向 Secretive、1Password 等 agent 的配置，请替换原来的 IdentityAgent，或按 Host 分别设置。";
 "Keychain / Secure Enclave" = "Keychain / Secure Enclave";
 "Keychain / 可加密备份" = "Keychain / 可加密备份";
 "Keychain 模式" = "Keychain 模式";
@@ -53,6 +56,8 @@
 "PIV 槽位 %@ 没有密钥。" = "PIV 槽位 %@ 没有密钥。";
 "PIV 每次签名都需要 PIN，访问策略固定为每次询问。" = "PIV 每次签名都需要 PIN，访问策略固定为每次询问。";
 "SSH 签名请求" = "SSH 签名请求";
+"SSH 配置" = "SSH 配置";
+"SSH 配置（~/.ssh/config）" = "SSH 配置（~/.ssh/config）";
 "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。";
 "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。" = "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。";
 "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。" = "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。";
@@ -62,6 +67,7 @@
 "Touch ID 不可用或未录入" = "Touch ID 不可用或未录入";
 "Touch ID 已锁定，请使用登录密码解锁" = "Touch ID 已锁定，请使用登录密码解锁";
 "Touch ID 或登录密码" = "Touch ID 或登录密码";
+"VS Code、Fork、Tower 等应用不会读取 shell 配置，需要把环境变量写入 launchd 会话。" = "VS Code、Fork、Tower 等应用不会读取 shell 配置，需要把环境变量写入 launchd 会话。";
 "YubiKey PIN + 触摸" = "YubiKey PIN + 触摸";
 "YubiKey PIV 公钥不是 P-256。" = "YubiKey PIV 公钥不是 P-256。";
 "YubiKey PIV 密钥只需插入同一张卡；在服务器上保留原公钥即可。" = "YubiKey PIV 密钥只需插入同一张卡；在服务器上保留原公钥即可。";
@@ -104,6 +110,7 @@
 "会话复用" = "会话复用";
 "会话授权" = "会话授权";
 "会话授权有效" = "会话授权有效";
+"使用 SSH 配置或 launchctl 环境变量。" = "使用 SSH 配置或 launchctl 环境变量。";
 "使用 Touch ID 解锁 agent" = "使用 Touch ID 解锁 agent";
 "使用前认证" = "使用前认证";
 "例如 GitHub" = "例如 GitHub";
@@ -147,12 +154,14 @@
 "口令一致。" = "口令一致。";
 "口令太短。" = "口令太短。";
 "另一个 Clavis agent 正在使用这个 socket。" = "另一个 Clavis agent 正在使用这个 socket。";
+"只想对某个站点生效？把 Host * 换成 Host github.com。路径包含空格，引号不能省略；修改后对新开的 ssh 会话生效。" = "只想对某个站点生效？把 Host * 换成 Host github.com。路径包含空格，引号不能省略；修改后对新开的 ssh 会话生效。";
 "可用密钥" = "可用密钥";
 "名称" = "名称";
 "启动 Agent" = "启动 Agent";
 "启动 SSH Agent" = "启动 SSH Agent";
 "启用系统通知" = "启用系统通知";
 "在 agent 中列出这个密钥" = "在 agent 中列出这个密钥";
+"在 ~/.ssh/config 中移除它们的 IdentityAgent，让 Clavis 接管。" = "在 ~/.ssh/config 中移除它们的 IdentityAgent，让 Clavis 接管。";
 "在新 Mac 安装 Clavis，导入备份并确认密钥指纹。" = "在新 Mac 安装 Clavis，导入备份并确认密钥指纹。";
 "在旧 Mac 上删除密钥、备份文件和 shell 配置中的 SSH_AUTH_SOCK。" = "在旧 Mac 上删除密钥、备份文件和 shell 配置中的 SSH_AUTH_SOCK。";
 "备份与迁移" = "备份与迁移";
@@ -168,9 +177,12 @@
 "备份格式" = "备份格式";
 "备份版本 %@ 高于当前版本，请升级 Clavis。" = "备份版本 %@ 高于当前版本，请升级 Clavis。";
 "复制" = "复制";
+"复制 SSH 配置" = "复制 SSH 配置";
+"复制 Socket 路径" = "复制 Socket 路径";
 "复制 authorized_keys 行" = "复制 authorized_keys 行";
 "复制 export" = "复制 export";
 "复制 export SSH_AUTH_SOCK" = "复制 export SSH_AUTH_SOCK";
+"复制命令" = "复制命令";
 "复制指纹" = "复制指纹";
 "外观" = "外观";
 "失败" = "失败";
@@ -220,6 +232,7 @@
 "已跳过" = "已跳过";
 "已选择其他认证方式" = "已选择其他认证方式";
 "已锁定" = "已锁定";
+"常见应用" = "常见应用";
 "应用内认证解锁" = "应用内认证解锁";
 "应用内锁定" = "应用内锁定";
 "应用在前台时也发送通知" = "应用在前台时也发送通知";
@@ -240,9 +253,11 @@
 "我了解风险，仍要保存「不询问」" = "我了解风险，仍要保存「不询问」";
 "所有签名已暂停。解锁后才能继续使用。" = "所有签名已暂停。解锁后才能继续使用。";
 "打开 Clavis" = "打开 Clavis";
+"打开第三方集成" = "打开第三方集成";
 "打开系统设置" = "打开系统设置";
 "打开设置" = "打开设置";
 "扫描 PIV 槽位" = "扫描 PIV 槽位";
+"把 Clavis 接入终端、GUI 应用和 ~/.ssh/config。" = "把 Clavis 接入终端、GUI 应用和 ~/.ssh/config。";
 "把下面一行加入 ~/.zshrc 或 ~/.bashrc，然后新开终端。Clavis 的 socket 位于 App Sandbox 容器内，权限为 0600。" = "把下面一行加入 ~/.zshrc 或 ~/.bashrc，然后新开终端。Clavis 的 socket 位于 App Sandbox 容器内，权限为 0600。";
 "把密钥和策略带走，同时把风险留在加密边界内。" = "把密钥和策略带走，同时把风险留在加密边界内。";
 "拒绝" = "拒绝";
@@ -264,6 +279,8 @@
 "智能卡没有返回签名。" = "智能卡没有返回签名。";
 "智能卡返回错误 0x%04X" = "智能卡返回错误 0x%04X";
 "暂不支持 %@。目前支持 Ed25519 与 ECDSA P-256。" = "暂不支持 %@。目前支持 Ed25519 与 ECDSA P-256。";
+"更多" = "更多";
+"更多集成" = "更多集成";
 "更改语言后会立即生效，所有窗口和确认面板都会同步切换。" = "更改语言后会立即生效，所有窗口和确认面板都会同步切换。";
 "最小内存暴露" = "最小内存暴露";
 "最近使用" = "最近使用";
@@ -277,6 +294,7 @@
 "本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。" = "本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。";
 "本次运行已允许" = "本次运行已允许";
 "来源：%@" = "来源：%@";
+"查看 Clavis 当前提供的密钥：" = "查看 Clavis 当前提供的密钥：";
 "查看全部" = "查看全部";
 "查看公钥、访问策略和迁移信息。" = "查看公钥、访问策略和迁移信息。";
 "概览" = "概览";
@@ -299,6 +317,7 @@
 "注释（可选）" = "注释（可选）";
 "活动" = "活动";
 "浅色" = "浅色";
+"测试 GitHub SSH：" = "测试 GitHub SSH：";
 "测试密钥「%@」" = "测试密钥「%@」";
 "测试签名" = "测试签名";
 "深色" = "深色";
@@ -328,6 +347,7 @@
 "窗口 + 通知" = "窗口 + 通知";
 "立即暂停所有签名" = "立即暂停所有签名";
 "立即锁定" = "立即锁定";
+"第三方集成" = "第三方集成";
 "等待用户确认超时" = "等待用户确认超时";
 "等待确认" = "等待确认";
 "策略在创建后锁定为只读。" = "策略在创建后锁定为只读。";
@@ -354,6 +374,7 @@
 "系统睡眠自动锁定" = "系统睡眠自动锁定";
 "系统通知" = "系统通知";
 "系统通知已被关闭" = "系统通知已被关闭";
+"终端（zsh / bash）" = "终端（zsh / bash）";
 "自动" = "自动";
 "自动允许失败：%@" = "自动允许失败：%@";
 "自动锁定" = "自动锁定";
@@ -384,7 +405,9 @@
 "输入备份口令" = "输入备份口令";
 "迁移检查清单" = "迁移检查清单";
 "运行" = "运行";
+"运行 launchctl 命令后完全重启应用。" = "运行 launchctl 命令后完全重启应用。";
 "运行中" = "运行中";
+"运行后请完全退出并重新打开目标应用。重启 Mac 后需要重新执行，或使用 LaunchAgent 持久化。" = "运行后请完全退出并重新打开目标应用。重启 Mac 后需要重新执行，或使用 LaunchAgent 持久化。";
 "还没有密钥" = "还没有密钥";
 "还没有活动记录。" = "还没有活动记录。";
 "这不是有效的 Clavis 备份文件。" = "这不是有效的 Clavis 备份文件。";
@@ -413,6 +436,7 @@
 "通过 agent 协议锁定" = "通过 agent 协议锁定";
 "通过通知拒绝" = "通过通知拒绝";
 "重启 Agent" = "重启 Agent";
+"重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "重启后生效；Remote-SSH 会读取 ~/.ssh/config。";
 "锁定" = "锁定";
 "锁定 Agent" = "锁定 Agent";
 "需要 PIN" = "需要 PIN";
@@ -422,4 +446,5 @@
 "面板" = "面板";
 "首次询问，本次运行允许" = "首次询问，本次运行允许";
 "首次询问；之后同一客户端在「会话复用」设定时长内自动允许。" = "首次询问；之后同一客户端在「会话复用」设定时长内自动允许。";
+"验证" = "验证";
 "默认策略" = "默认策略";

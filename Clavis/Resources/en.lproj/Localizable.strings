@@ -31,7 +31,10 @@
 "Ed25519 字段长度不正确。" = "Invalid Ed25519 field length.";
 "Ed25519 私钥与公钥不匹配。" = "The Ed25519 private key does not match the public key.";
 "Ed25519（加密存储）" = "Ed25519 (Encrypted)";
+"GUI 应用" = "GUI Apps";
 "GUI 应用（如 VS Code）需要：" = "GUI apps (such as VS Code) also need:";
+"GitHub 需要先在账户中添加对应的公钥。" = "Add the matching public key to your GitHub account first.";
+"IdentityAgent 优先于 SSH_AUTH_SOCK。如果已有指向 Secretive、1Password 等 agent 的配置，请替换原来的 IdentityAgent，或按 Host 分别设置。" = "IdentityAgent takes precedence over SSH_AUTH_SOCK. If you already have an IdentityAgent pointing to Secretive, 1Password, or another agent, replace it or scope entries per Host.";
 "Keychain / Secure Enclave" = "Keychain / Secure Enclave";
 "Keychain / 可加密备份" = "Keychain / Encrypted Backup";
 "Keychain 模式" = "Keychain Mode";
@@ -53,6 +56,8 @@
 "PIV 槽位 %@ 没有密钥。" = "PIV slot %@ has no key.";
 "PIV 每次签名都需要 PIN，访问策略固定为每次询问。" = "Every PIV signature requires a PIN; the access policy is fixed to ask every time.";
 "SSH 签名请求" = "SSH Signature Request";
+"SSH 配置" = "SSH Config";
+"SSH 配置（~/.ssh/config）" = "SSH Config (~/.ssh/config)";
 "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave keys can only be stored in the Data Protection Keychain, which requires a provisioning profile containing com.apple.application-identifier. This is a manually signed development build; use Ed25519 or import an OpenSSH private key, and switch to Secure Enclave with a properly signed build.";
 "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。" = "Secure Enclave keys cannot be exported. Backups contain only the public key; moving to a new Mac requires generating a new key and updating authorized_keys.";
 "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。" = "Secure Enclave keys need the Data Protection Keychain; use a signing configuration with a provisioning profile.";
@@ -62,6 +67,7 @@
 "Touch ID 不可用或未录入" = "Touch ID is unavailable or not enrolled";
 "Touch ID 已锁定，请使用登录密码解锁" = "Touch ID is locked; unlock it with your login password";
 "Touch ID 或登录密码" = "Touch ID or Login Password";
+"VS Code、Fork、Tower 等应用不会读取 shell 配置，需要把环境变量写入 launchd 会话。" = "Apps such as VS Code, Fork, and Tower do not read shell configuration; set the environment variable in the launchd session.";
 "YubiKey PIN + 触摸" = "YubiKey PIN + Touch";
 "YubiKey PIV 公钥不是 P-256。" = "The YubiKey PIV public key is not P-256.";
 "YubiKey PIV 密钥只需插入同一张卡；在服务器上保留原公钥即可。" = "YubiKey PIV keys only require the same card; keep the original public key on the server.";
@@ -104,6 +110,7 @@
 "会话复用" = "Session Reuse";
 "会话授权" = "Session grant";
 "会话授权有效" = "Session grant is valid";
+"使用 SSH 配置或 launchctl 环境变量。" = "Use the SSH config or the launchctl environment variable.";
 "使用 Touch ID 解锁 agent" = "Unlock the agent with Touch ID";
 "使用前认证" = "Authentication Before Use";
 "例如 GitHub" = "e.g. GitHub";
@@ -147,12 +154,14 @@
 "口令一致。" = "Passphrases match.";
 "口令太短。" = "Passphrase is too short.";
 "另一个 Clavis agent 正在使用这个 socket。" = "Another Clavis agent is already using this socket.";
+"只想对某个站点生效？把 Host * 换成 Host github.com。路径包含空格，引号不能省略；修改后对新开的 ssh 会话生效。" = "Want it for one host only? Replace Host * with Host github.com. The path contains spaces, so keep the quotes; changes apply to new ssh sessions.";
 "可用密钥" = "Available Keys";
 "名称" = "Name";
 "启动 Agent" = "Start Agent";
 "启动 SSH Agent" = "Start SSH Agent";
 "启用系统通知" = "Enable Notifications";
 "在 agent 中列出这个密钥" = "List this key in the agent";
+"在 ~/.ssh/config 中移除它们的 IdentityAgent，让 Clavis 接管。" = "Remove their IdentityAgent entries from ~/.ssh/config so Clavis can take over.";
 "在新 Mac 安装 Clavis，导入备份并确认密钥指纹。" = "Install Clavis on the new Mac, import the backup, and verify key fingerprints.";
 "在旧 Mac 上删除密钥、备份文件和 shell 配置中的 SSH_AUTH_SOCK。" = "On the old Mac, delete the keys, backup files, and SSH_AUTH_SOCK from your shell configuration.";
 "备份与迁移" = "Backup & Migration";
@@ -168,9 +177,12 @@
 "备份格式" = "Backup Format";
 "备份版本 %@ 高于当前版本，请升级 Clavis。" = "Backup version %@ is newer than this build. Please update Clavis.";
 "复制" = "Copy";
+"复制 SSH 配置" = "Copy SSH Config";
+"复制 Socket 路径" = "Copy Socket Path";
 "复制 authorized_keys 行" = "Copy authorized_keys line";
 "复制 export" = "Copy export";
 "复制 export SSH_AUTH_SOCK" = "Copy export SSH_AUTH_SOCK";
+"复制命令" = "Copy Command";
 "复制指纹" = "Copy Fingerprint";
 "外观" = "Appearance";
 "失败" = "Failed";
@@ -220,6 +232,7 @@
 "已跳过" = "Skipped";
 "已选择其他认证方式" = "Another authentication method was selected";
 "已锁定" = "Locked";
+"常见应用" = "Common Apps";
 "应用内认证解锁" = "Unlocked with in-app authentication";
 "应用内锁定" = "In-app lock";
 "应用在前台时也发送通知" = "Send notifications while the app is in the foreground";
@@ -240,9 +253,11 @@
 "我了解风险，仍要保存「不询问」" = "I understand the risk and still want to save “Don't Ask”";
 "所有签名已暂停。解锁后才能继续使用。" = "All signing is paused. Unlock to continue.";
 "打开 Clavis" = "Open Clavis";
+"打开第三方集成" = "Open Third-Party Integrations";
 "打开系统设置" = "Open System Settings";
 "打开设置" = "Open Settings";
 "扫描 PIV 槽位" = "Scan PIV Slots";
+"把 Clavis 接入终端、GUI 应用和 ~/.ssh/config。" = "Connect Clavis to your terminal, GUI apps, and ~/.ssh/config.";
 "把下面一行加入 ~/.zshrc 或 ~/.bashrc，然后新开终端。Clavis 的 socket 位于 App Sandbox 容器内，权限为 0600。" = "Add the line below to ~/.zshrc or ~/.bashrc, then open a new terminal. Clavis's socket lives inside the App Sandbox container with mode 0600.";
 "把密钥和策略带走，同时把风险留在加密边界内。" = "Take your keys and policies with you while keeping risk inside the encrypted boundary.";
 "拒绝" = "Deny";
@@ -264,6 +279,8 @@
 "智能卡没有返回签名。" = "The smart card did not return a signature.";
 "智能卡返回错误 0x%04X" = "Smart card returned error 0x%04X";
 "暂不支持 %@。目前支持 Ed25519 与 ECDSA P-256。" = "%@ is not supported yet. Ed25519 and ECDSA P-256 are supported.";
+"更多" = "More";
+"更多集成" = "More Integrations";
 "更改语言后会立即生效，所有窗口和确认面板都会同步切换。" = "Changes take effect immediately across all windows and approval panels.";
 "最小内存暴露" = "Minimal Memory Exposure";
 "最近使用" = "Last Used";
@@ -277,6 +294,7 @@
 "本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。" = "After this approval, this client will not be asked again until Clavis quits or the agent locks.";
 "本次运行已允许" = "Already allowed for this run";
 "来源：%@" = "Source: %@";
+"查看 Clavis 当前提供的密钥：" = "See the keys Clavis currently offers:";
 "查看全部" = "View All";
 "查看公钥、访问策略和迁移信息。" = "View the public key, access policy, and migration details.";
 "概览" = "Overview";
@@ -299,6 +317,7 @@
 "注释（可选）" = "Comment (optional)";
 "活动" = "Activity";
 "浅色" = "Light";
+"测试 GitHub SSH：" = "Test GitHub SSH:";
 "测试密钥「%@」" = "Test key “%@”";
 "测试签名" = "Test Signature";
 "深色" = "Dark";
@@ -328,6 +347,7 @@
 "窗口 + 通知" = "Panel + Notification";
 "立即暂停所有签名" = "Pause all signing now";
 "立即锁定" = "Lock Now";
+"第三方集成" = "Third-Party Integrations";
 "等待用户确认超时" = "Timed out waiting for user approval";
 "等待确认" = "Pending Approvals";
 "策略在创建后锁定为只读。" = "The policy is locked to read-only after creation.";
@@ -354,6 +374,7 @@
 "系统睡眠自动锁定" = "Auto-locked on sleep";
 "系统通知" = "Notifications";
 "系统通知已被关闭" = "Notifications Are Disabled";
+"终端（zsh / bash）" = "Terminal (zsh / bash)";
 "自动" = "Automatic";
 "自动允许失败：%@" = "Automatic approval failed: %@";
 "自动锁定" = "Auto-Lock";
@@ -384,7 +405,9 @@
 "输入备份口令" = "Enter Backup Passphrase";
 "迁移检查清单" = "Migration Checklist";
 "运行" = "Runtime";
+"运行 launchctl 命令后完全重启应用。" = "Run the launchctl command and fully restart the app.";
 "运行中" = "Running";
+"运行后请完全退出并重新打开目标应用。重启 Mac 后需要重新执行，或使用 LaunchAgent 持久化。" = "Fully quit and reopen the target app afterwards. Run this again after a reboot, or persist it with a LaunchAgent.";
 "还没有密钥" = "No Keys Yet";
 "还没有活动记录。" = "No activity yet.";
 "这不是有效的 Clavis 备份文件。" = "This is not a valid Clavis backup file.";
@@ -413,6 +436,7 @@
 "通过 agent 协议锁定" = "Locked via the agent protocol";
 "通过通知拒绝" = "Denied via notification";
 "重启 Agent" = "Restart Agent";
+"重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "Takes effect after a restart; Remote-SSH reads ~/.ssh/config.";
 "锁定" = "Lock";
 "锁定 Agent" = "Lock Agent";
 "需要 PIN" = "PIN Required";
@@ -422,4 +446,5 @@
 "面板" = "Panel";
 "首次询问，本次运行允许" = "Ask Once, Allow for This Run";
 "首次询问；之后同一客户端在「会话复用」设定时长内自动允许。" = "Ask once; the same client is then allowed automatically for the configured session duration.";
+"验证" = "Verify";
 "默认策略" = "Default Policy";

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct Card<Content: View>: View {
     var padding: CGFloat = 18
@@ -123,4 +124,45 @@ struct EmptyHint: View {
 
 extension Date {
     var shortRelative: String { L10n.shortRelative(self) }
+}
+
+/// Applies a localized title to the hosting NSWindow. SwiftUI `Window` scene
+/// titles are resolved once, so this keeps the title in sync with the in-app
+/// language.
+struct WindowTitleSetter: NSViewRepresentable {
+    let title: String
+
+    func makeNSView(context: Context) -> NSView {
+        TitleView(title: title)
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? TitleView)?.title = title
+    }
+
+    private final class TitleView: NSView {
+        var title: String {
+            didSet { applyTitle() }
+        }
+
+        init(title: String) {
+            self.title = title
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyTitle()
+        }
+
+        private func applyTitle() {
+            guard let window, window.title != title else { return }
+            window.title = title
+        }
+    }
 }

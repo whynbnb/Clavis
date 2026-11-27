@@ -168,6 +168,20 @@ com.apple.security.smartcard
 
 > Socket 位于 App Sandbox 容器内，权限是 `0600`。同一用户的其他进程仍然可以连接并**发起**请求，所以真正的安全边界是每次签名确认 + LocalAuthentication，而不是 socket 本身。
 
+## 第三方集成
+
+主窗口工具栏最右侧的 **更多（⋯）** 菜单会打开独立的 **第三方集成** 窗口，包含可直接复制的配置：
+
+- **终端（zsh / bash）** — `export SSH_AUTH_SOCK`，写入 shell 配置后新开终端。
+- **GUI 应用** — `launchctl setenv SSH_AUTH_SOCK ...`，然后完全重启目标应用。
+- **SSH 配置** — 用于 `~/.ssh/config` 的 `Host *` / `IdentityAgent` 片段。
+- **常见应用** — VS Code、JetBrains IDEs、Fork / Tower / SourceTree、1Password / Secretive 的注意事项。
+- **验证** — `ssh-add -l` 和 `ssh -T git@github.com`。
+
+同一个「更多」菜单里还有 **SSH 配置** 入口，会直接把窗口定位到该段落；概览页的「连接终端」卡片也增加了「更多集成」入口。
+
+`IdentityAgent` 的优先级高于 `SSH_AUTH_SOCK`。如果 `~/.ssh/config` 已经指向 Secretive、1Password 等 agent，需要替换那条 `IdentityAgent`，或按 `Host` 分别配置。socket 路径位于 App Sandbox 容器内且包含空格，引号不能省略。
+
 ## 确认与通知
 
 系统通知**可以**带操作按钮。Clavis 注册了 `UNNotificationCategory`：
@@ -314,7 +328,7 @@ Agent 运行在应用进程内（单进程，低内存），没有单独的 help
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
 - PBKDF2 已知向量、AES-GCM 备份 round-trip
 - 本地化资源、格式占位符、主题外观
-- 40 个测试通过
+- 44 个测试通过
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
@@ -335,6 +349,7 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 | `CLAVIS_DEV_LANGUAGE` | 强制界面语言：`system` / `chinese` / `english`，不写入设置 |
 | `CLAVIS_DEV_THEME` | 强制外观：`system` / `light` / `dark`，不写入设置 |
 | `CLAVIS_DEV_OPEN_SETTINGS=1` | 启动后自动打开设置窗口 |
+| `CLAVIS_DEV_OPEN_INTEGRATIONS` | 启动时打开第三方集成窗口：`terminal` / `guiApps` / `sshConfig` / `apps` / `verify` |
 | `CLAVIS_DEV_PAGE` | 启动时打开指定页面：`overview` / `keys` / `activity` / `backup` / `settings` |
 | `CLAVIS_DEV_RESET_PREFS=1` | 启动时把语言和主题恢复为「跟随系统」，不影响密钥 |
 

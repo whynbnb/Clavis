@@ -1,9 +1,11 @@
 import SwiftUI
+import AppKit
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @State private var selection: SidebarItem? = .overview
     @State private var approval = ApprovalCenter.shared
 
@@ -39,6 +41,11 @@ struct RootView: View {
             if ProcessInfo.processInfo.environment["CLAVIS_DEV_OPEN_SETTINGS"] == "1" {
                 try? await Task.sleep(for: .milliseconds(600))
                 openSettings()
+            }
+            if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_OPEN_INTEGRATIONS"],
+               let section = IntegrationSection(rawValue: raw) {
+                try? await Task.sleep(for: .milliseconds(600))
+                openIntegrations(section)
             }
             #endif
         }
@@ -148,6 +155,35 @@ struct RootView: View {
             .disabled(!model.agentRunning || model.isBusy)
             .help(model.locked ? L10n.t("使用 Touch ID 解锁 agent") : L10n.t("立即暂停所有签名"))
         }
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button {
+                    openIntegrations(.terminal)
+                } label: {
+                    Label(L10n.t("第三方集成"), systemImage: "puzzlepiece.extension")
+                }
+                Button {
+                    openIntegrations(.sshConfig)
+                } label: {
+                    Label(L10n.t("SSH 配置"), systemImage: "network")
+                }
+                Divider()
+                Button {
+                    openSettings()
+                } label: {
+                    Label(L10n.t("设置"), systemImage: "gearshape")
+                }
+            } label: {
+                Label(L10n.t("更多"), systemImage: "ellipsis.circle")
+            }
+            .help(L10n.t("更多"))
+        }
+    }
+
+    private func openIntegrations(_ section: IntegrationSection) {
+        model.integrationSection = section
+        openWindow(id: "integrations")
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private var alertBinding: Binding<Bool> {
