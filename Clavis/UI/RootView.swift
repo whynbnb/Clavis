@@ -128,20 +128,17 @@ struct RootView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .status) {
-            if !model.agentRunning {
-                Label(L10n.t("已停止"), systemImage: "circle.slash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else if model.locked {
-                Label(L10n.t("已锁定"), systemImage: "lock.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-            } else {
-                Label(L10n.t("受保护"), systemImage: "lock.shield.fill")
-                    .font(.caption)
-                    .foregroundStyle(.green)
+        ToolbarItem(placement: .principal) {
+            // Status is icon-only. Use a button so the toolbar renders the
+            // same circular glass background as the lock and more buttons;
+            // a plain view here is squeezed into a narrow vertical pill.
+            Button {
+            } label: {
+                Image(systemName: statusIcon)
+                    .foregroundStyle(statusColor)
             }
+            .help(statusTitle)
+            .accessibilityLabel(statusTitle)
         }
         ToolbarItem(placement: .primaryAction) {
             Button {
@@ -178,6 +175,21 @@ struct RootView: View {
             }
             .help(L10n.t("更多"))
         }
+    }
+
+    private var statusTitle: String {
+        if !model.agentRunning { return L10n.t("已停止") }
+        return model.locked ? L10n.t("已锁定") : L10n.t("受保护")
+    }
+
+    private var statusIcon: String {
+        if !model.agentRunning { return "circle.slash" }
+        return model.locked ? "lock.fill" : "lock.shield.fill"
+    }
+
+    private var statusColor: Color {
+        if !model.agentRunning { return .secondary }
+        return model.locked ? .orange : .green
     }
 
     private func openIntegrations(_ section: IntegrationSection) {
