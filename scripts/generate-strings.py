@@ -558,6 +558,15 @@ T = {
 '本次允许后，该客户端在后台 Agent 停止或锁定前不再询问。': 'After this approval, this client will not be asked again until the background agent stops or locks.',
 '每个客户端首次询问一次；之后一直允许，直到后台 Agent 停止或锁定。': 'Ask once per client, then allow until the background agent stops or locks.',
 
+'Agent 运行中（应用内）': 'Agent Running (In-App)',
+'Agent 运行中（后台重连中）': 'Agent Running (Reconnecting)',
+'后台 Agent 正在重连': 'Background agent reconnecting',
+'应用内 Agent 运行中': 'In-app agent running',
+'Xcode 调试模式：Agent 在应用内运行，退出界面会同时停止 Agent。': 'Xcode debug mode: the agent runs in-app; quitting the interface also stops the agent.',
+'后台进程未连接：Agent 在应用内运行，退出界面会同时停止 Agent。': 'Background process is not connected: the agent runs in-app; quitting the interface also stops the agent.',
+'退出 Clavis（同时停止 Agent）': 'Quit Clavis (Stops Agent)',
+'当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会同时停止 Agent，届时新的签名请求无法唤醒。': 'The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface also stops the agent, so new signature requests cannot wake it.',
+
 }
 
 def esc(s):

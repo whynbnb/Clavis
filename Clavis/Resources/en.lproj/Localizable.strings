@@ -16,6 +16,8 @@
 "Agent 当前未运行。启动后客户端才能使用密钥。" = "The agent is not running. Start it before clients can use your keys.";
 "Agent 访问策略" = "Agent Access Policy";
 "Agent 运行中" = "Agent Running";
+"Agent 运行中（后台重连中）" = "Agent Running (Reconnecting)";
+"Agent 运行中（应用内）" = "Agent Running (In-App)";
 "Clavis 不会把备份上传到网络。应用没有网络权限，备份只写入你选择的文件。" = "Clavis never uploads backups. The app has no network access; backups are written only to the file you choose.";
 "Clavis 仍会显示确认窗口，但无法通过通知的“允许/拒绝”按钮操作。" = "Clavis still shows the approval panel, but notification Allow/Deny buttons will not work.";
 "Clavis 只读取公钥，签名在 YubiKey 内完成。PIN 不会保存；触摸策略由 YubiKey 自身决定。请在 YubiKey Manager 中先创建 9A 或 9C 槽位的 P-256 密钥。" = "Clavis reads only the public key; signing happens inside the YubiKey. PINs are never stored, and touch policy is enforced by the YubiKey itself. Create a P-256 key in slot 9A or 9C with YubiKey Manager first.";
@@ -69,6 +71,7 @@
 "Touch ID 已锁定，请使用登录密码解锁" = "Touch ID is locked; unlock it with your login password";
 "Touch ID 或登录密码" = "Touch ID or Login Password";
 "VS Code、Fork、Tower 等应用不会读取 shell 配置，需要把环境变量写入 launchd 会话。" = "Apps such as VS Code, Fork, and Tower do not read shell configuration; set the environment variable in the launchd session.";
+"Xcode 调试模式：Agent 在应用内运行，退出界面会同时停止 Agent。" = "Xcode debug mode: the agent runs in-app; quitting the interface also stops the agent.";
 "YubiKey PIN + 触摸" = "YubiKey PIN + Touch";
 "YubiKey PIV 公钥不是 P-256。" = "The YubiKey PIV public key is not P-256.";
 "YubiKey PIV 密钥只需插入同一张卡；在服务器上保留原公钥即可。" = "YubiKey PIV keys only require the same card; keep the original public key on the server.";
@@ -175,9 +178,11 @@
 "后台 Agent 未运行" = "Background agent is not running";
 "后台 Agent 未运行。" = "The background agent is not running.";
 "后台 Agent 未连接" = "Background agent not connected";
+"后台 Agent 正在重连" = "Background agent reconnecting";
 "后台 Agent 登录项设置失败" = "Could not update the background agent login item";
 "后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。" = "The background agent starts independently as a system login item without opening a window; the system manages it after you toggle this.";
 "后台进程" = "Background Process";
+"后台进程未连接：Agent 在应用内运行，退出界面会同时停止 Agent。" = "Background process is not connected: the agent runs in-app; quitting the interface also stops the agent.";
 "启动" = "Startup";
 "启动 Agent" = "Start Agent";
 "启动 SSH Agent" = "Start SSH Agent";
@@ -260,6 +265,7 @@
 "已锁定" = "Locked";
 "常见应用" = "Common Apps";
 "常驻菜单栏" = "Always in Menu Bar";
+"应用内 Agent 运行中" = "In-app agent running";
 "应用内临时 Agent 已停止" = "Temporary in-app agent stopped";
 "应用内临时 Agent 已启动" = "Temporary in-app agent started";
 "应用内认证解锁" = "Unlocked with in-app authentication";
@@ -274,6 +280,7 @@
 "开发模式自动批准" = "Auto-approved in development mode";
 "开发模式认证失败：%@" = "Development-mode authentication failed: %@";
 "开发测试密钥" = "Development Test Key";
+"当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会同时停止 Agent，届时新的签名请求无法唤醒。" = "The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface also stops the agent, so new signature requests cannot wake it.";
 "当前同时选择了「不要求认证」和「不询问」：签名将完全不经过任何确认。" = "“No Authentication” and “Don't Ask” are both selected: signatures will have no confirmation at all.";
 "当前构建无法持久化 Secure Enclave 密钥。" = "This build cannot persist Secure Enclave keys.";
 "当前策略为不询问；此面板只会因 YubiKey PIN 出现。" = "The current policy is Don't Ask; this panel only appears for a YubiKey PIN.";
@@ -478,6 +485,7 @@
 "这项设置只影响使用“Touch ID 或登录密码”创建的密钥；“仅 Touch ID”密钥始终只接受生物识别。" = "This only affects keys created with “Touch ID or Login Password”; “Touch ID Only” keys always require biometrics.";
 "连接终端" = "Connect Your Terminal";
 "退出 Clavis" = "Quit Clavis";
+"退出 Clavis（同时停止 Agent）" = "Quit Clavis (Stops Agent)";
 "退出界面（后台继续）" = "Quit Interface (Keep Background Running)";
 "适合需要加密备份和跨 Mac 迁移的场景。" = "Best for encrypted backups and migration between Macs.";
 "选择 .clavisbackup 文件并输入备份口令。重复的密钥会跳过；Secure Enclave 记录会标记为需要重新登记。" = "Choose a .clavisbackup file and enter its passphrase. Duplicate keys are skipped; Secure Enclave records are marked for re-enrollment.";

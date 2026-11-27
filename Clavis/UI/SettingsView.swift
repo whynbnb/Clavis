@@ -193,18 +193,26 @@ struct SettingsView: View {
             Section("后台进程") {
                 HStack {
                     Circle()
-                        .fill(model.daemonConnected ? Color.green : Color.secondary)
+                        .fill(model.daemonConnected
+                              ? Color.green
+                              : (model.usingDaemon ? Color.orange : Color.secondary))
                         .frame(width: 7, height: 7)
                     Text(model.daemonConnected
                          ? L10n.t("后台 Agent 已连接")
-                         : L10n.t("后台 Agent 未运行"))
+                         : (model.usingDaemon
+                            ? L10n.t("后台 Agent 正在重连")
+                            : (model.agentRunning
+                               ? L10n.t("应用内 Agent 运行中")
+                               : L10n.t("Agent 未运行"))))
                     Spacer()
                     Text(model.usingDaemon ? L10n.t("独立进程") : L10n.t("应用内进程"))
                         .foregroundStyle(.secondary)
                 }
-                Text("SSH 监听在独立的后台进程中运行。关闭主窗口或选择「用完自动退出」只会结束界面进程，签名服务不会中断；下一次需要确认时会自动唤醒界面。")
+                Text(model.usingDaemon
+                     ? L10n.t("SSH 监听在独立的后台进程中运行。关闭主窗口或选择「用完自动退出」只会结束界面进程，签名服务不会中断；下一次需要确认时会自动唤醒界面。")
+                     : L10n.t("当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会同时停止 Agent，届时新的签名请求无法唤醒。"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(model.usingDaemon ? Color.secondary : Color.orange)
             }
 
             Section("自动锁定") {

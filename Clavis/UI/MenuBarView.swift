@@ -108,17 +108,22 @@ struct MenuBarView: View {
 
             HStack(spacing: 6) {
                 Circle()
-                    .fill(model.daemonConnected ? Color.green : Color.secondary)
+                    .fill(connectionColor)
                     .frame(width: 6, height: 6)
-                Text(model.daemonConnected
-                     ? L10n.t("后台 Agent 已连接")
-                     : L10n.t("后台 Agent 未连接"))
+                Text(connectionLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text(model.settings.menuBarMode.displayName)
                     .font(.caption)
                     .foregroundStyle(.tertiary)
+            }
+
+            if !model.daemonConnected, model.agentRunning {
+                Text(inProcessWarning)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Text(model.socketPath)
@@ -131,7 +136,10 @@ struct MenuBarView: View {
                 Button {
                     NSApp.terminate(nil)
                 } label: {
-                    Label(L10n.t("退出界面（后台继续）"), systemImage: "power")
+                    Label(model.usingDaemon
+                          ? L10n.t("退出界面（后台继续）")
+                          : L10n.t("退出 Clavis（同时停止 Agent）"),
+                          systemImage: "power")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.borderless)
@@ -156,6 +164,34 @@ struct MenuBarView: View {
         }
     }
 
+    private var statusSubtitle: String {
+        if !model.agentRunning { return L10n.t("Agent 已停止") }
+        if model.locked { return L10n.t("Agent 已锁定") }
+        if !model.usingDaemon { return L10n.t("Agent 运行中（应用内）") }
+        if !model.daemonConnected { return L10n.t("Agent 运行中（后台重连中）") }
+        return L10n.t("Agent 运行中")
+    }
+
+    private var connectionColor: Color {
+        if model.daemonConnected { return .green }
+        if model.usingDaemon { return .orange }
+        return .secondary
+    }
+
+    private var connectionLabel: String {
+        if model.daemonConnected { return L10n.t("后台 Agent 已连接") }
+        if model.usingDaemon { return L10n.t("后台 Agent 正在重连") }
+        if model.agentRunning { return L10n.t("应用内 Agent 运行中") }
+        return L10n.t("Agent 未运行")
+    }
+
+    private var inProcessWarning: String {
+        if DebuggerCheck.isBeingDebugged {
+            return L10n.t("Xcode 调试模式：Agent 在应用内运行，退出界面会同时停止 Agent。")
+        }
+        return L10n.t("后台进程未连接：Agent 在应用内运行，退出界面会同时停止 Agent。")
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: model.locked ? "lock.shield.fill" : "key.horizontal.fill")
@@ -163,9 +199,7 @@ struct MenuBarView: View {
                 .foregroundStyle(model.locked ? .orange : Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Clavis").font(.headline)
-                Text(model.agentRunning
-                     ? (model.locked ? L10n.t("Agent 已锁定") : L10n.t("Agent 运行中"))
-                     : L10n.t("Agent 已停止"))
+                Text(statusSubtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
