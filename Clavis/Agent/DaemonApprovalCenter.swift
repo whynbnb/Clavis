@@ -290,7 +290,7 @@ final class DaemonApprovalCenter {
     private func ensureUI() async -> Bool {
         if hasUIClient() { return true }
         wakeUI()
-        let deadline = Date().addingTimeInterval(8)
+        let deadline = Date().addingTimeInterval(15)
         while Date() < deadline {
             if hasUIClient() { return true }
             try? await Task.sleep(nanoseconds: 120_000_000)

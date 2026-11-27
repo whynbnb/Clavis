@@ -53,7 +53,7 @@ ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
 | 显示时长 | 5–120 秒（默认 15） | 非「常驻」模式下图标保持可见的时长 |
 | 登录时启动后台 Agent | 关闭 / 开启 | 注册 LaunchAgent，登录后无需打开 Clavis 窗口也保持监听 |
 
-- 默认都是「跟随系统」。
+- 语言和主题默认都是「跟随系统」。
 - 语言只影响 Clavis 自己的界面，不修改系统语言。
 - 英文翻译使用中文原文作为 key，资源位于 `Clavis/Resources/en.lproj/Localizable.strings`；维护时编辑 `scripts/generate-strings.py` 并重新生成。
 - 旧版设置没有这两个字段时按「跟随系统」处理。

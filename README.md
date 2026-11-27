@@ -53,7 +53,7 @@ The General tab contains:
 | Display duration | 5–120 seconds (default 15) | How long the icon stays visible in the two non-permanent modes |
 | Start Background Agent at Login | Off / On | Registers a LaunchAgent so the agent listens after login without opening the Clavis window |
 
-- Both default to **Follow System**.
+- Language and theme default to **Follow System**.
 - The language setting only changes Clavis's own UI; it never changes the macOS language.
 - English translations use the Chinese source text as the lookup key. Resources live in `Clavis/Resources/en.lproj/Localizable.strings`; edit `scripts/generate-strings.py` and regenerate to maintain them.
 - Settings from older versions without these fields are treated as **Follow System**.
