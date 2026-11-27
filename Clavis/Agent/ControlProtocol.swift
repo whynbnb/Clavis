@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Darwin
 
 /// Newline-delimited JSON over a UNIX socket. The channel is private to the
@@ -513,15 +514,39 @@ final class ControlClient {
 
 // MARK: - Daemon launcher (UI process)
 
+enum DebuggerCheck {
+    /// A sandboxed process spawned as a child of a debugged app can abort in
+    /// libsecinit before `main`. Under a debugger we therefore prefer a
+    /// LaunchServices instance (a normal sandbox) and fall back to the
+    /// in-process agent instead of spawning a child.
+    static var isBeingDebugged: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        if environment["__XCODE_BUILT_PRODUCTS_DIR_PATHS"] != nil { return true }
+        if environment["DYLD_INSERT_LIBRARIES"]?.contains("Xcode") == true { return true }
+        var info = kinfo_proc()
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        var size = MemoryLayout<kinfo_proc>.stride
+        let result = sysctl(&mib, u_int(mib.count), &info, &size, nil, 0)
+        return result == 0 && (info.kp_proc.p_flag & P_TRACED) != 0
+    }
+}
+
 enum DaemonLauncher {
+    static func isRunning() -> Bool {
+        UnixSocketAddress.isAlive(path: AppPaths.controlSocketURL.path)
+    }
+
     /// Starts the background agent as a detached child of this process. The
     /// child keeps running if the UI quits, which is what makes the agent
     /// independent of the window and menu bar.
+    ///
+    /// A sandboxed child of a debugged process can abort in libsecinit before
+    /// `main` (`SYSCALL_SET_USERLAND_PROFILE`). While a debugger is attached we
+    /// therefore leave the agent in-process instead of spawning a child.
     @discardableResult
     static func ensureRunning() -> Bool {
-        if UnixSocketAddress.isAlive(path: AppPaths.controlSocketURL.path) {
-            return true
-        }
+        if isRunning() { return true }
+        guard !DebuggerCheck.isBeingDebugged else { return false }
         guard let executable = Bundle.main.executableURL else { return false }
         let process = Process()
         process.executableURL = executable
@@ -544,10 +569,6 @@ enum DaemonLauncher {
             ClavisLog.agent.error("Failed to launch agent daemon: \(error.localizedDescription, privacy: .public)")
             return false
         }
-    }
-
-    static func isRunning() -> Bool {
-        UnixSocketAddress.isAlive(path: AppPaths.controlSocketURL.path)
     }
 
     private static func daemonLogHandle() -> FileHandle? {

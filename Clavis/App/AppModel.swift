@@ -96,6 +96,9 @@ final class AppModel {
     func start() async {
         guard !started else { return }
         started = true
+        // A background-wake marker is only meaningful to the process that was
+        // just launched. Clear it as soon as a UI is running.
+        UserDefaults.standard.removeObject(forKey: "clavis.backgroundLaunchRequestedAt")
         #if DEBUG
         if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_MENUBAR_MODE"],
            let mode = MenuBarMode(rawValue: raw) {
@@ -236,9 +239,6 @@ final class AppModel {
         }
 
         _ = DaemonLauncher.ensureRunning()
-        // Give a freshly launched daemon a moment to bind. In the common case
-        // this avoids starting a temporary in-process server (and the socket
-        // handover churn) altogether.
         if await control.connect(timeout: 6) {
             usingDaemon = true
             daemonConnected = true
@@ -246,6 +246,8 @@ final class AppModel {
             return
         }
 
+        // Under a debugger, or if the daemon cannot start, keep the agent in
+        // this process. The UI remains fully functional.
         usingDaemon = false
         daemonConnected = false
         startLocalAgent()
