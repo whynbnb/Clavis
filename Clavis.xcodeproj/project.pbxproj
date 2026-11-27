@@ -18,6 +18,7 @@
 		2893C9E465FECC10777124B0 /* ApprovalPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 084DB6DB347C464831DB5776 /* ApprovalPanelController.swift */; };
 		2C5C7D7B6FC14B10084033B8 /* SecureBytes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2704D11C0508DE3FAA5F90AD /* SecureBytes.swift */; };
 		31D94C16538717C14988B21B /* KeyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3936CE8ED03B83C899F818AD /* KeyDetailView.swift */; };
+		3569026D19BF649541F56962 /* SingleInstanceGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E27EDA6B17DF09D84025DAB /* SingleInstanceGuard.swift */; };
 		35F0350D5951B8664D9156F0 /* MenuBarState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1946D25803713D8345C18184 /* MenuBarState.swift */; };
 		3D61FBC5040BDEF74198878C /* ApprovalPanelPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCA39E13AFF1247E9EE9AD45 /* ApprovalPanelPolicyTests.swift */; };
 		45AADAA6A2F1227D07F8F5E9 /* AddKeySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 876E0875DDD9AFAC31F64380 /* AddKeySheet.swift */; };
@@ -87,6 +88,7 @@
 		128B63307B68E2E88D7B2E7C /* SSHWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHWire.swift; sourceTree = "<group>"; };
 		1560E137329ED12ACFFB2477 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		1946D25803713D8345C18184 /* MenuBarState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarState.swift; sourceTree = "<group>"; };
+		1E27EDA6B17DF09D84025DAB /* SingleInstanceGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleInstanceGuard.swift; sourceTree = "<group>"; };
 		244193ABE79DF685C41565AF /* ControlProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlProtocol.swift; sourceTree = "<group>"; };
 		263710CE15569C4EA1670E70 /* MenuBarAndControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAndControlTests.swift; sourceTree = "<group>"; };
 		26D9C2051BC25B3831A0B1A4 /* BackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupView.swift; sourceTree = "<group>"; };
@@ -151,6 +153,7 @@
 				02874EDA2CA55C0F41264821 /* IntegrationSnippets.swift */,
 				EAFB4414FE5D947490310454 /* Localization.swift */,
 				2704D11C0508DE3FAA5F90AD /* SecureBytes.swift */,
+				1E27EDA6B17DF09D84025DAB /* SingleInstanceGuard.swift */,
 				9FB1774A1A4ABB2A206E123D /* SSHKeyFormat.swift */,
 				128B63307B68E2E88D7B2E7C /* SSHWire.swift */,
 			);
@@ -445,6 +448,7 @@
 				581CFE97945AD9355E76015C /* SettingsStore.swift in Sources */,
 				8F51D0C004FEF08556EEE30F /* SettingsView.swift in Sources */,
 				B9E44CB25B9AE98C83FBA6E7 /* SigningService.swift in Sources */,
+				3569026D19BF649541F56962 /* SingleInstanceGuard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

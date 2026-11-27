@@ -69,6 +69,7 @@ Clavis 的 SSH 监听运行在**独立的后台进程**中，由同一个已签�
 - 需要界面确认时，后台 Agent 会以 background 模式唤醒 Clavis，主窗口保持隐藏，只显示菜单栏图标和提示通知。
 - 无法启动界面时，签名请求 **fail closed**，直接拒绝。
 - `Cmd+Q` 只结束界面；需要同时停止后台 Agent 时，使用菜单栏面板的 **完全退出**。
+- 前台界面只允许一个实例。再次启动会激活已有窗口，不会产生第二个菜单栏图标或第二个 Agent；后台 Agent 由所有界面共享。
 - 设置修改会立即同步到后台 Agent；密钥变更会在两个进程间重新加载。
 - 当调试器附加时（例如在 Xcode 中直接 Run），Clavis 会让 Agent 运行在当前进程内。调试中的沙盒应用派生子进程时，子进程可能在 `main` 之前的 `libsecinit` 阶段因 `SYSCALL_SET_USERLAND_PROFILE` 退出。需要验证独立后台进程时，请从 Finder 或 Release 构建启动。
 

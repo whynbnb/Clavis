@@ -6,8 +6,11 @@ enum ClavisMain {
     static func main() {
         if CommandLine.arguments.contains("--agent-daemon") {
             AgentDaemonMain.run()
-        } else {
+        } else if SingleInstanceGuard.claim() {
             ClavisApp.main()
+        } else {
+            SingleInstanceGuard.activateExisting()
+            exit(0)
         }
     }
 }

@@ -41,6 +41,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 hideMainWindows()
             }
         }
+        DistributedNotificationCenter.default().addObserver(
+            forName: .clavisShowMainWindow,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.showMainWindow() }
+        }
     }
 
     private var launchTheme: AppTheme {
@@ -71,16 +78,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// is hidden reveals the main window instead of doing nothing.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard !flag else { return true }
-        sender.setActivationPolicy(.regular)
-        if let window = sender.windows.first(where: {
+        showMainWindow()
+        return false
+    }
+
+    func showMainWindow() {
+        NSApp.setActivationPolicy(.regular)
+        if let window = NSApp.windows.first(where: {
             $0.canBecomeMain && !($0 is NSPanel)
         }) {
             window.makeKeyAndOrderFront(nil)
         } else {
             AppWindowBridge.shared.openMain?()
         }
-        sender.activate(ignoringOtherApps: true)
-        return false
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
