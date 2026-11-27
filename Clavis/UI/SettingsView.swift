@@ -16,6 +16,9 @@ struct SettingsView: View {
                         Text(language.displayName).tag(language)
                     }
                 }
+                // AppKit caches NSMenu item titles, so rebuild the picker
+                // when the language (and therefore locale) changes.
+                .id(locale.identifier)
                 Text("更改语言后会立即生效，所有窗口和确认面板都会同步切换。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -24,6 +27,9 @@ struct SettingsView: View {
                         Text(theme.displayName).tag(theme)
                     }
                 }
+                // AppKit caches NSMenu item titles, so rebuild the picker
+                // when the language (and therefore locale) changes.
+                .id(locale.identifier)
             }
 
             Section("Agent") {
@@ -65,6 +71,9 @@ struct SettingsView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
+                // AppKit caches NSMenu item titles, so rebuild the picker
+                // when the language (and therefore locale) changes.
+                .id(locale.identifier)
                 Text("通知按钮只是快捷入口；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。")
                     .font(.caption)
                     .foregroundStyle(.secondary)

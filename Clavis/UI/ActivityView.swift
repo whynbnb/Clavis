@@ -65,6 +65,7 @@ struct ActivityView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .id(locale.identifier)
                 .frame(width: 260)
                 Button {
                     confirmClear = true

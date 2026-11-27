@@ -33,7 +33,7 @@ final class ApprovalPanelPolicyTests: XCTestCase {
 
     func testAskPolicyKeepsOneTimePrimaryAndTimedSecondary() {
         let model = makeModel(policy: .ask)
-        XCTAssertEqual(model.primaryTitle, "允许一次")
+        XCTAssertEqual(model.primaryTitle, L10n.t("允许一次"))
         XCTAssertFalse(model.primaryRemembers)
         XCTAssertTrue(model.showsTimedButton)
         XCTAssertFalse(model.showsOnceButton)
@@ -42,37 +42,37 @@ final class ApprovalPanelPolicyTests: XCTestCase {
 
     func testSessionPolicyMakesReuseThePrimaryAction() {
         let model = makeModel(policy: .allowSession)
-        XCTAssertEqual(model.primaryTitle, "允许并复用（5 分钟）")
+        XCTAssertEqual(model.primaryTitle, L10n.t("允许并复用（%@）", L10n.minutes(5)))
         XCTAssertTrue(model.primaryRemembers)
         XCTAssertFalse(model.showsTimedButton)
         XCTAssertTrue(model.showsOnceButton)
-        XCTAssertEqual(model.policyHint, "本次允许后，同一客户端在 5 分钟内不再询问。")
+        XCTAssertEqual(model.policyHint, L10n.t("本次允许后，同一客户端在 %@内不再询问。", L10n.minutes(5)))
     }
 
     func testSessionPolicyWithoutDurationFallsBackToOnce() {
         let model = makeModel(policy: .allowSession, duration: 0)
-        XCTAssertEqual(model.primaryTitle, "允许一次")
+        XCTAssertEqual(model.primaryTitle, L10n.t("允许一次"))
         XCTAssertFalse(model.primaryRemembers)
         XCTAssertFalse(model.showsOnceButton)
         XCTAssertFalse(model.showsTimedButton)
-        XCTAssertEqual(model.policyHint, "「会话复用」当前在设置中关闭；本次只会允许这一次。")
+        XCTAssertEqual(model.policyHint, L10n.t("「会话复用」当前在设置中关闭；本次只会允许这一次。"))
     }
 
     func testUntilQuitPolicyUsesRunPrimaryAction() {
         let model = makeModel(policy: .allowUntilQuit, duration: 0)
-        XCTAssertEqual(model.primaryTitle, "允许（本次运行）")
+        XCTAssertEqual(model.primaryTitle, L10n.t("允许（本次运行）"))
         XCTAssertTrue(model.primaryRemembers)
         XCTAssertFalse(model.showsTimedButton)
         XCTAssertTrue(model.showsOnceButton)
-        XCTAssertEqual(model.policyHint, "本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。")
+        XCTAssertEqual(model.policyHint, L10n.t("本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。"))
     }
 
     func testPIVNeverOffersReuseEvenWithSilentPolicy() {
         let model = makeModel(policy: .allowSilent, kind: .yubikeyPIV)
-        XCTAssertEqual(model.primaryTitle, "允许一次")
+        XCTAssertEqual(model.primaryTitle, L10n.t("允许一次"))
         XCTAssertFalse(model.primaryRemembers)
         XCTAssertFalse(model.showsOnceButton)
         XCTAssertFalse(model.showsTimedButton)
-        XCTAssertEqual(model.policyHint, "YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过此步骤。")
+        XCTAssertEqual(model.policyHint, L10n.t("YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过此步骤。"))
     }
 }

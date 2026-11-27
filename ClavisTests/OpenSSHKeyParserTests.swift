@@ -54,7 +54,8 @@ final class OpenSSHKeyParserTests: XCTestCase {
         -----END OPENSSH PRIVATE KEY-----
         """
         XCTAssertThrowsError(try OpenSSHKeyParser.parse(pem: encrypted)) { error in
-            XCTAssertTrue(error.localizedDescription.contains("口令"))
+            let reason = L10n.t("密钥带有口令加密。请先在终端运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除口令，再导入并删除临时文件。")
+            XCTAssertEqual(error.localizedDescription, L10n.t("无法导入密钥：%@", reason))
         }
     }
 
