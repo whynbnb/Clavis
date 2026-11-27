@@ -57,13 +57,33 @@ struct KeysView: View {
                             : "换个关键词试试。"
                     )
                 } else {
-                    List(selection: $selectedID) {
-                        ForEach(filteredKeys) { record in
-                            keyRow(record)
-                                .tag(record.id)
+                    // A plain List on macOS can leave stale row heights after
+                    // inserting a key (the selected row overlaps its neighbour
+                    // until the next click). A LazyVStack with explicit row
+                    // backgrounds keeps layout deterministic.
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(filteredKeys) { record in
+                                keyRow(record, isSelected: selectedID == record.id)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 5)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(selectedID == record.id
+                                                  ? Color.accentColor
+                                                  : Color.clear)
+                                    )
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { selectedID = record.id }
+                                    .accessibilityAddTraits(
+                                        selectedID == record.id ? [.isButton, .isSelected] : .isButton
+                                    )
+                            }
                         }
+                        .padding(6)
                     }
-                    .listStyle(.inset)
+                    .background(Color(nsColor: .controlBackgroundColor))
                 }
             }
             .frame(minWidth: 290, idealWidth: 320, maxWidth: 390)
@@ -95,35 +115,38 @@ struct KeysView: View {
         }
     }
 
-    private func keyRow(_ record: KeyRecord) -> some View {
+    private func keyRow(_ record: KeyRecord, isSelected: Bool) -> some View {
         HStack(spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(badgeColor(record.kind).opacity(0.12))
+                    .fill(isSelected
+                          ? Color.white.opacity(0.18)
+                          : badgeColor(record.kind).opacity(0.12))
                     .frame(width: 34, height: 34)
                 Image(systemName: badgeIcon(record.kind))
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(badgeColor(record.kind))
+                    .foregroundStyle(isSelected ? Color.white : badgeColor(record.kind))
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(record.name)
                         .font(.body.weight(.medium))
+                        .foregroundStyle(isSelected ? Color.white : .primary)
                         .lineLimit(1)
                     if record.needsReenrollment {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.caption2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(isSelected ? Color.white.opacity(0.8) : .orange)
                     }
                     if !record.isListedInAgent || record.accessPolicy == .deny {
                         Image(systemName: "eye.slash")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(isSelected ? Color.white.opacity(0.8) : .secondary)
                     }
                 }
                 Text(record.fingerprint)
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.8) : .secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -131,7 +154,7 @@ struct KeysView: View {
             if record.kind.isHardwareBound {
                 Image(systemName: "lock.fill")
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.7) : Color.secondary.opacity(0.6))
             }
         }
         .padding(.vertical, 3)
