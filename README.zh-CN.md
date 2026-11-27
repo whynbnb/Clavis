@@ -5,6 +5,9 @@
 Clavis 是一个本地优先的 macOS SSH Agent，用 Swift 6 + SwiftUI 编写。它把 SSH 私钥放在 Secure Enclave、Keychain 或 YubiKey PIV 中，并在每次签名前要求本机确认。没有网络请求、没有遥测，也不依赖云端同步。
 
 - Bundle ID：`me.whynbnb.Clavis`
+- 版本：1.0 (1)
+- 许可证：MIT
+- 仓库：[whynbnb/Clavis](https://github.com/whynbnb/Clavis)
 - 最低系统：macOS 15
 - 语言：Swift 6（strict concurrency）
 - UI：简体中文 / English，默认跟随系统；保留 SSH、Touch ID、Secure Enclave 等英文术语
@@ -41,7 +44,7 @@ ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
 
 ## 设置
 
-设置窗口改为 **通用 / Agent / 确认 / 安全 / 备份** 多标签页。可以通过 `Cmd+,`、应用菜单或工具栏 **更多（⋯）→ 设置** 打开。备份与迁移已整合到「备份」标签页，主界面不再单独显示设置和备份入口，也不再提供「关于」标签页。
+设置窗口改为 **通用 / Agent / 确认 / 安全 / 备份** 多标签页。可以通过 `Cmd+,`、应用菜单或工具栏 **更多（⋯）→ 设置** 打开。备份与迁移已整合到「备份」标签页，主界面不再单独显示设置和备份入口，也不再提供「关于」标签页。应用菜单中的 **关于 Clavis** 会打开独立窗口，显示版本、仓库地址和 MIT 许可证。
 
 「通用」标签页包含：
 
@@ -386,6 +389,7 @@ swift Tools/GenerateAppIcon.swift
 | `CLAVIS_DEV_LANGUAGE` | 强制界面语言：`system` / `chinese` / `english`，不写入设置 |
 | `CLAVIS_DEV_THEME` | 强制外观：`system` / `light` / `dark`，不写入设置 |
 | `CLAVIS_DEV_OPEN_SETTINGS=1` | 启动后自动打开设置窗口 |
+| `CLAVIS_DEV_SHOW_ABOUT=1` | 启动后自动打开「关于」窗口 |
 | `CLAVIS_DEV_OPEN_INTEGRATIONS` | 启动时打开第三方集成窗口：`terminal` / `guiApps` / `sshConfig` / `apps` / `verify` |
 | `CLAVIS_DEV_PAGE` | 启动时打开指定页面：`overview` / `keys` / `activity` |
 | `CLAVIS_DEV_SETTINGS_TAB` | 启动时打开设置的指定标签页：`general` / `agent` / `approval` / `security` / `backup` |
@@ -449,5 +453,8 @@ ad-hoc 签名的 designated requirement 是二进制 cdhash，每次重建都会
 - 无 provisioning profile 的构建无法创建 Secure Enclave 密钥（Data Protection Keychain 不可用）；软件 Ed25519 / P-256 仍可正常使用。
 - 无 profile 时软件密钥没有 Keychain ACL，认证由应用内 LocalAuthentication 完成；这是开发回退模式，正式分发应使用 profile。
 - 默认是 ad-hoc 签名且不包含开发者信息；需要 Secure Enclave / Data Protection Keychain 时，自行配置 provisioning profile。
-- AppIcon 资源目录目前是占位，未包含最终图标。
 - 未做 notarization；正式发布前需要 Developer ID 流程。
+
+## 许可证
+
+Clavis 以 MIT 许可证发布，完整文本见 [LICENSE](LICENSE)。

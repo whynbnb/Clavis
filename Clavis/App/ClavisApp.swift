@@ -29,6 +29,7 @@ struct ClavisApp: App {
         }
         .defaultSize(width: 1080, height: 720)
         .commands {
+            AboutCommands()
             CommandGroup(after: .appSettings) {
                 Button(L10n.t("锁定 Agent")) {
                     Task { await model.lock() }
@@ -55,6 +56,14 @@ struct ClavisApp: App {
                 .environment(\.locale, model.settings.effectiveLanguage.locale)
         }
         .defaultSize(width: 880, height: 720)
+
+        Window(Text(L10n.t("关于 Clavis")), id: "about") {
+            AboutView()
+                .environment(\.locale, model.settings.effectiveLanguage.locale)
+        }
+        .defaultSize(width: 420, height: 540)
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
 
         Settings {
             SettingsView()

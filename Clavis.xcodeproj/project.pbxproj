@@ -51,6 +51,7 @@
 		B288C1564FD3A5CA715AEE40 /* ClavisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80F8C63EDE5E09B0FB7067F /* ClavisApp.swift */; };
 		B9E44CB25B9AE98C83FBA6E7 /* SigningService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B104AF5551959772DFFAD4 /* SigningService.swift */; };
 		BF38B158264E417BDE4A5000 /* KeyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 641085CF63B0726D219C0AB1 /* KeyRecord.swift */; };
+		C3BF9AEE5D8E297CA810D078 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D803875E19CF01877DA06A00 /* AboutView.swift */; };
 		C60ADA24E59FC3CF515576E8 /* AgentProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01C5013A41B94416A64F80E3 /* AgentProtocol.swift */; };
 		D66C96091B1897955831FAEA /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1560E137329ED12ACFFB2477 /* RootView.swift */; };
 		DD76AF30E1AFACFF2AE73961 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80943039EC1460C4666EB4C7 /* MenuBarView.swift */; };
@@ -128,6 +129,7 @@
 		CEACCD6E056DCC9EFEC08569 /* KeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyStore.swift; sourceTree = "<group>"; };
 		CF6A3447A46F4274EFA19354 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		D73C54F8D4D75DF64959DFD8 /* AgentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentService.swift; sourceTree = "<group>"; };
+		D803875E19CF01877DA06A00 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		E58B1A22976F425C3C399DA2 /* ApprovalCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalCenter.swift; sourceTree = "<group>"; };
 		E7A6F8E99EDE9111614E76CC /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		EAFB4414FE5D947490310454 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
@@ -218,6 +220,7 @@
 		78DEF5EDC91EFBBCE25C0919 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				D803875E19CF01877DA06A00 /* AboutView.swift */,
 				3EC68E5884739A548E9C6F48 /* ActivityView.swift */,
 				876E0875DDD9AFAC31F64380 /* AddKeySheet.swift */,
 				26D9C2051BC25B3831A0B1A4 /* BackupView.swift */,
@@ -407,6 +410,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C3BF9AEE5D8E297CA810D078 /* AboutView.swift in Sources */,
 				1071E4AEC0B5D94A12F84581 /* ActivityView.swift in Sources */,
 				45AADAA6A2F1227D07F8F5E9 /* AddKeySheet.swift in Sources */,
 				A5D9AEB2C943ACECE2045B50 /* AgentDaemon.swift in Sources */,
@@ -676,7 +680,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0;
 				OTHER_CODE_SIGN_FLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Clavis;
 				PRODUCT_NAME = Clavis;
@@ -700,7 +704,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0;
 				OTHER_CODE_SIGN_FLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.Clavis;
 				PRODUCT_NAME = Clavis;

@@ -5,6 +5,9 @@
 Clavis is a local-first SSH agent for macOS, written in Swift 6 + SwiftUI. It keeps SSH private keys in the Secure Enclave, the Keychain, or a YubiKey PIV, and asks for local confirmation before every signature. There are no network requests, no telemetry, and no cloud sync.
 
 - Bundle ID: `me.whynbnb.Clavis`
+- Version: 1.0 (1)
+- License: MIT
+- Repository: [whynbnb/Clavis](https://github.com/whynbnb/Clavis)
 - Minimum OS: macOS 15
 - Language: Swift 6 (strict concurrency)
 - UI: English / Simplified Chinese, follows the system by default; SSH, Touch ID, Secure Enclave, and other technical terms stay in English
@@ -41,7 +44,7 @@ ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
 
 ## Settings
 
-Settings is a tabbed window with **General**, **Agent**, **Approval**, **Security**, and **Backup**. Open it with `Cmd+,`, the app menu, or **More (⋯) → Settings** in the toolbar. Backup and migration now live in the Backup tab; the main sidebar no longer has separate Settings or Backup entries, and there is no About tab.
+Settings is a tabbed window with **General**, **Agent**, **Approval**, **Security**, and **Backup**. Open it with `Cmd+,`, the app menu, or **More (⋯) → Settings** in the toolbar. Backup and migration now live in the Backup tab; the main sidebar no longer has separate Settings or Backup entries, and there is no About tab. The app menu's **About Clavis** item opens a dedicated window with the version, repository, and MIT license.
 
 The General tab contains:
 
@@ -388,6 +391,7 @@ Compiled only under `#if DEBUG`; not present in release builds:
 | `CLAVIS_DEV_LANGUAGE` | Force the UI language: `system` / `chinese` / `english`; does not write settings |
 | `CLAVIS_DEV_THEME` | Force the appearance: `system` / `light` / `dark`; does not write settings |
 | `CLAVIS_DEV_OPEN_SETTINGS=1` | Open the Settings window automatically after launch |
+| `CLAVIS_DEV_SHOW_ABOUT=1` | Open the About window automatically after launch |
 | `CLAVIS_DEV_OPEN_INTEGRATIONS` | Open the integrations window at launch: `terminal` / `guiApps` / `sshConfig` / `apps` / `verify` |
 | `CLAVIS_DEV_PAGE` | Open a sidebar page on launch: `overview` / `keys` / `activity` |
 | `CLAVIS_DEV_SETTINGS_TAB` | Open Settings on a tab: `general` / `agent` / `approval` / `security` / `backup` |
@@ -451,5 +455,8 @@ Ad-hoc designated requirements use the binary cdhash, which changes on every reb
 - Builds without a provisioning profile cannot create Secure Enclave keys (the Data Protection Keychain is unavailable); software Ed25519 / P-256 keys still work.
 - Without a profile, software keys have no Keychain ACL and authentication is handled by in-app LocalAuthentication. This is a development fallback; distribution builds should use a profile.
 - The default build is ad-hoc signed and contains no developer information; configure a provisioning profile yourself when you need Secure Enclave / Data Protection Keychain.
-- The AppIcon asset is a placeholder; the final icon is not included yet.
 - Notarization is not configured; a Developer ID flow is required before public distribution.
+
+## License
+
+Clavis is released under the MIT License. See [LICENSE](LICENSE) for the full text.

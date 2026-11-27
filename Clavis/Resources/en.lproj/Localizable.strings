@@ -21,6 +21,7 @@
 "Clavis 不会把备份上传到网络。应用没有网络权限，备份只写入你选择的文件。" = "Clavis never uploads backups. The app has no network access; backups are written only to the file you choose.";
 "Clavis 仍会显示确认窗口，但无法通过通知的“允许/拒绝”按钮操作。" = "Clavis still shows the approval panel, but notification Allow/Deny buttons will not work.";
 "Clavis 只读取公钥，签名在 YubiKey 内完成。PIN 不会保存；触摸策略由 YubiKey 自身决定。请在 YubiKey Manager 中先创建 9A 或 9C 槽位的 P-256 密钥。" = "Clavis reads only the public key; signing happens inside the YubiKey. PINs are never stored, and touch policy is enforced by the YubiKey itself. Create a P-256 key in slot 9A or 9C with YubiKey Manager first.";
+"Clavis 把 SSH 私钥保存在 Secure Enclave、Keychain 或 YubiKey PIV 中，并在每次签名前请求本地确认。没有网络请求、没有遥测、没有云同步。" = "Clavis keeps SSH private keys in the Secure Enclave, the Keychain, or a YubiKey PIV, and asks for local confirmation before every signature. No network requests, no telemetry, no cloud sync.";
 "Clavis 是一个本地优先的 SSH agent。它不包含遥测、更新检查或任何网络请求。" = "Clavis is a local-first SSH agent. It contains no telemetry, update checks, or network requests.";
 "Clavis 硬件密钥请求" = "Clavis Hardware Key Request";
 "Clavis 签名请求" = "Clavis Signature Request";
@@ -40,6 +41,7 @@
 "Keychain / Secure Enclave" = "Keychain / Secure Enclave";
 "Keychain / 可加密备份" = "Keychain / Encrypted Backup";
 "Keychain 模式" = "Keychain Mode";
+"MIT 开源" = "MIT";
 "OpenSSH 私钥" = "OpenSSH Private Key";
 "P-256 · 可加密备份" = "P-256 · Encrypted backup";
 "P-256 · 私钥不可导出" = "P-256 · Private key not exportable";
@@ -110,6 +112,7 @@
 "仅窗口" = "Panel Only";
 "仅通知" = "Notification Only";
 "从未" = "Never";
+"仓库" = "Repository";
 "任何能连接 agent socket 的本地进程都可以触发这个密钥的签名；若要求认证，仍需通过 Touch ID / 密码。" = "Any local process that can connect to the agent socket can trigger signatures with this key; if authentication is required, Touch ID / password is still enforced.";
 "优先 Touch ID，失败时允许使用 macOS 登录密码。" = "Prefer Touch ID; allow the macOS login password as a fallback.";
 "会话复用" = "Session Reuse";
@@ -141,6 +144,7 @@
 "公钥" = "Public Key";
 "公钥与记录不匹配，已拒绝签名。" = "The public key does not match the record; signing was refused.";
 "关于" = "About";
+"关于 Clavis" = "About Clavis";
 "关闭" = "Off";
 "关闭后，客户端看不到这个密钥，请求也会被拒绝。适合只偶尔使用的密钥。" = "When off, clients cannot see this key and requests are denied. Ideal for keys you rarely use.";
 "再次输入" = "Enter again";
@@ -331,6 +335,9 @@
 "未知通知操作" = "Unknown notification action";
 "未知错误" = "Unknown error";
 "未请求" = "Not Requested";
+"本地优先" = "Local-first";
+"本地优先的 macOS SSH Agent" = "A local-first SSH agent for macOS";
+"本地确认" = "Local approval";
 "本次允许后，同一客户端在 %@内不再询问。" = "After this approval, the same client will not be asked again for %@.";
 "本次允许后，该客户端在 Clavis 退出或 Agent 锁定前不再询问。" = "After this approval, this client will not be asked again until Clavis quits or the agent locks.";
 "本次允许后，该客户端在后台 Agent 停止或锁定前不再询问。" = "After this approval, this client will not be asked again until the background agent stops or locks.";
@@ -376,6 +383,7 @@
 "点击“允许”后仍需完成本机认证。" = "Clicking “Allow” still requires local authentication.";
 "点击菜单栏的 Clavis 图标进行确认：%@ → %@" = "Click the Clavis menu bar icon to confirm: %@ → %@";
 "版本" = "Version";
+"版本 %@ (%@)" = "Version %@ (%@)";
 "独立进程" = "Separate Process";
 "用完自动退出" = "Quit After Use";
 "用户取消" = "User cancelled";
@@ -448,6 +456,7 @@
 "认证失败后拒绝" = "Denied after authentication failed";
 "认证失败：%@" = "Authentication failed: %@";
 "认证方式" = "Authentication";
+"许可证" = "License";
 "设置" = "Settings";
 "访问策略与确认方式" = "Access Policy & Approval Mode";
 "访问策略已更改" = "Access Policy Changed";

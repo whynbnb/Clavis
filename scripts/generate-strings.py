@@ -4,6 +4,15 @@ import os
 
 T = {
 # App / settings
+"关于 Clavis": "About Clavis",
+"本地优先的 macOS SSH Agent": "A local-first SSH agent for macOS",
+"Clavis 把 SSH 私钥保存在 Secure Enclave、Keychain 或 YubiKey PIV 中，并在每次签名前请求本地确认。没有网络请求、没有遥测、没有云同步。": "Clavis keeps SSH private keys in the Secure Enclave, the Keychain, or a YubiKey PIV, and asks for local confirmation before every signature. No network requests, no telemetry, no cloud sync.",
+"版本 %@ (%@)": "Version %@ (%@)",
+"仓库": "Repository",
+"许可证": "License",
+"本地优先": "Local-first",
+"本地确认": "Local approval",
+"MIT 开源": "MIT",
 "跟随系统": "Follow System",
 "浅色": "Light",
 "深色": "Dark",

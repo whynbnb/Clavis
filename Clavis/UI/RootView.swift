@@ -50,6 +50,10 @@ struct RootView: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 openIntegrations(section)
             }
+            if ProcessInfo.processInfo.environment["CLAVIS_DEV_SHOW_ABOUT"] == "1" {
+                try? await Task.sleep(for: .milliseconds(600))
+                openWindow(id: "about")
+            }
             #endif
         }
     }
