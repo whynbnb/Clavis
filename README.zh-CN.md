@@ -39,9 +39,11 @@ ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
 # 导入后删除临时文件，并重新设置口令（如果需要）
 ```
 
-## 语言与外观
+## 设置
 
-设置窗口顶部新增「通用」：
+设置窗口改为 **通用 / Agent / 确认 / 安全 / 备份** 多标签页。可以通过 `Cmd+,`、应用菜单或工具栏 **更多（⋯）→ 设置** 打开。备份与迁移已整合到「备份」标签页，主界面不再单独显示设置和备份入口，也不再提供「关于」标签页。
+
+「通用」标签页包含：
 
 | 设置 | 选项 | 说明 |
 | --- | --- | --- |
@@ -263,7 +265,7 @@ Clavis 的硬件支持走 **YubiKey PIV**（CryptoTokenKit + PIV APDU），不�
 
 导出：
 
-1. 打开「备份与迁移」。
+1. 打开「设置」→「备份」。
 2. 输入至少 10 个字符的备份口令（建议 16+ 随机字符）。
 3. 选择保存位置。
 
@@ -350,7 +352,8 @@ xcodebuild -project Clavis.xcodeproj -scheme Clavis \
 | `CLAVIS_DEV_THEME` | 强制外观：`system` / `light` / `dark`，不写入设置 |
 | `CLAVIS_DEV_OPEN_SETTINGS=1` | 启动后自动打开设置窗口 |
 | `CLAVIS_DEV_OPEN_INTEGRATIONS` | 启动时打开第三方集成窗口：`terminal` / `guiApps` / `sshConfig` / `apps` / `verify` |
-| `CLAVIS_DEV_PAGE` | 启动时打开指定页面：`overview` / `keys` / `activity` / `backup` / `settings` |
+| `CLAVIS_DEV_PAGE` | 启动时打开指定页面：`overview` / `keys` / `activity` |
+| `CLAVIS_DEV_SETTINGS_TAB` | 启动时打开设置的指定标签页：`general` / `agent` / `approval` / `security` / `backup` |
 | `CLAVIS_DEV_RESET_PREFS=1` | 启动时把语言和主题恢复为「跟随系统」，不影响密钥 |
 
 示例：

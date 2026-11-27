@@ -22,7 +22,6 @@ struct BackupView: View {
         let _ = locale
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                header
                 exportCard
                 importCard
                 if let summary {
@@ -30,23 +29,13 @@ struct BackupView: View {
                 }
                 migrationCard
             }
-            .padding(22)
+            .padding(20)
             .frame(maxWidth: 1000, alignment: .leading)
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .sheet(isPresented: $showImportSheet) {
             importSheet
                 .environment(\.locale, locale)
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("备份与迁移")
-                .font(.system(size: 26, weight: .bold, design: .rounded))
-            Text("把密钥和策略带走，同时把风险留在加密边界内。")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
         }
     }
 

@@ -490,6 +490,11 @@ T = {
 "GitHub 需要先在账户中添加对应的公钥。": "Add the matching public key to your GitHub account first.",
 "更多": "More",
 "SSH 配置": "SSH Config",
+"确认": "Approval",
+"安全": "Security",
+"备份": "Backup",
+"语言与外观": "Language & Appearance",
+"启动": "Startup",
 }
 
 def esc(s):

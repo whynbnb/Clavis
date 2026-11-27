@@ -5,6 +5,7 @@ struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @State private var approval = ApprovalCenter.shared
 
     var body: some View {
@@ -82,6 +83,12 @@ struct MenuBarView: View {
                     openIntegrations(.sshConfig)
                 } label: {
                     Label(L10n.t("SSH 配置"), systemImage: "network")
+                }
+                Divider()
+                Button {
+                    openSettings()
+                } label: {
+                    Label(L10n.t("设置"), systemImage: "gearshape")
                 }
             } label: {
                 Label(L10n.t("更多"), systemImage: "ellipsis.circle")

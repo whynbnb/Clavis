@@ -61,7 +61,7 @@ struct AddKeySheet: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    .id(locale.identifier)
+                    .id("add-type.\(locale.identifier)")
                     .onChange(of: mode) { _, _ in
                         errorMessage = nil
                         // Keep a custom name, but refresh the suggestion when
@@ -85,7 +85,7 @@ struct AddKeySheet: View {
                             Text("仅 Touch ID").tag(KeyProtection.biometryCurrentSet)
                             Text("不要求认证（不推荐）").tag(KeyProtection.none)
                         }
-                        .id(locale.identifier)
+                        .id("add-protection.\(locale.identifier)")
                         Text(protectionExplanation)
                             .font(.caption)
                             .foregroundStyle(protection == .none ? .orange : .secondary)
@@ -97,7 +97,7 @@ struct AddKeySheet: View {
                                 Text(policy.displayName).tag(policy)
                             }
                         }
-                        .id(locale.identifier)
+                        .id("add-policy.\(locale.identifier)")
                         Text(accessPolicy.detail)
                             .font(.caption)
                             .foregroundStyle(accessPolicy.isHighRisk ? .red : .secondary)

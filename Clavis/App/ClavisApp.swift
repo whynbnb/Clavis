@@ -44,7 +44,7 @@ struct ClavisApp: App {
             SettingsView()
                 .environment(model)
                 .environment(\.locale, model.settings.effectiveLanguage.locale)
-                .frame(width: 660, height: 660)
+                .frame(width: 760, height: 640)
         }
     }
 }

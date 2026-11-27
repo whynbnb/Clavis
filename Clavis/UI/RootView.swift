@@ -58,10 +58,6 @@ struct RootView: View {
                 sidebarRow(.keys, title: "密钥", icon: "key.horizontal")
                 sidebarRow(.activity, title: "活动", icon: "list.bullet.rectangle")
             }
-            Section("管理") {
-                sidebarRow(.backup, title: "备份与迁移", icon: "archivebox")
-                sidebarRow(.settings, title: "设置", icon: "gearshape")
-            }
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
@@ -119,10 +115,6 @@ struct RootView: View {
             KeysView()
         case .activity:
             ActivityView()
-        case .backup:
-            BackupView()
-        case .settings:
-            SettingsView()
         }
     }
 
@@ -210,6 +202,4 @@ enum SidebarItem: String, Hashable, CaseIterable {
     case overview
     case keys
     case activity
-    case backup
-    case settings
 }

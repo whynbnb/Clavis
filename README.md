@@ -39,9 +39,11 @@ ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
 # Import, delete the temporary file, then set a passphrase again if needed
 ```
 
-## Language and appearance
+## Settings
 
-The top of the Settings window now includes a **General** section:
+Settings is a tabbed window with **General**, **Agent**, **Approval**, **Security**, and **Backup**. Open it with `Cmd+,`, the app menu, or **More (⋯) → Settings** in the toolbar. Backup and migration now live in the Backup tab; the main sidebar no longer has separate Settings or Backup entries, and there is no About tab.
+
+The General tab contains:
 
 | Setting | Options | Behavior |
 | --- | --- | --- |
@@ -263,7 +265,7 @@ Clavis uses **YubiKey PIV** for hardware support (CryptoTokenKit + PIV APDU), no
 
 Export:
 
-1. Open **Backup & Migration**.
+1. Open **Settings → Backup**.
 2. Enter a backup passphrase of at least 10 characters (16+ random characters recommended).
 3. Choose a save location.
 
@@ -352,7 +354,8 @@ Compiled only under `#if DEBUG`; not present in release builds:
 | `CLAVIS_DEV_THEME` | Force the appearance: `system` / `light` / `dark`; does not write settings |
 | `CLAVIS_DEV_OPEN_SETTINGS=1` | Open the Settings window automatically after launch |
 | `CLAVIS_DEV_OPEN_INTEGRATIONS` | Open the integrations window at launch: `terminal` / `guiApps` / `sshConfig` / `apps` / `verify` |
-| `CLAVIS_DEV_PAGE` | Open a sidebar page on launch: `overview` / `keys` / `activity` / `backup` / `settings` |
+| `CLAVIS_DEV_PAGE` | Open a sidebar page on launch: `overview` / `keys` / `activity` |
+| `CLAVIS_DEV_SETTINGS_TAB` | Open Settings on a tab: `general` / `agent` / `approval` / `security` / `backup` |
 | `CLAVIS_DEV_RESET_PREFS=1` | Reset language and theme to Follow System on launch; keys are untouched |
 
 Example:

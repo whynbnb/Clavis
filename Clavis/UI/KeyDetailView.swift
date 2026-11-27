@@ -189,7 +189,7 @@ struct KeyDetailView: View {
                             Text(policy.displayName).tag(policy)
                         }
                     }
-                    .id(locale.identifier)
+                    .id("detail-policy.\(locale.identifier)")
                     Text(draftPolicy.detail)
                         .font(.caption)
                         .foregroundStyle(draftPolicy.isHighRisk ? .red : .secondary)

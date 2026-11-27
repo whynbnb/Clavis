@@ -1,24 +1,97 @@
 import SwiftUI
 import UserNotifications
 
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general
+    case agent
+    case approval
+    case security
+    case backup
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: L10n.t("通用")
+        case .agent: "Agent"
+        case .approval: L10n.t("确认")
+        case .security: L10n.t("安全")
+        case .backup: L10n.t("备份")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: "gearshape"
+        case .agent: "key.horizontal"
+        case .approval: "hand.raised"
+        case .security: "lock.shield"
+        case .backup: "archivebox"
+        }
+    }
+
+    /// Debug-only initial tab for screenshots and QA.
+    static var initial: SettingsTab {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_SETTINGS_TAB"],
+           let tab = SettingsTab(rawValue: raw) {
+            return tab
+        }
+        #endif
+        return .general
+    }
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
+    @State private var tab: SettingsTab = SettingsTab.initial
 
     var body: some View {
         let _ = locale
-        @Bindable var settings = model.settings
+        TabView(selection: $tab) {
+            generalTab
+                .tabItem {
+                    Label(SettingsTab.general.title, systemImage: SettingsTab.general.icon)
+                }
+                .tag(SettingsTab.general)
 
-        Form {
-            Section("通用") {
+            agentTab
+                .tabItem {
+                    Label(SettingsTab.agent.title, systemImage: SettingsTab.agent.icon)
+                }
+                .tag(SettingsTab.agent)
+
+            approvalTab
+                .tabItem {
+                    Label(SettingsTab.approval.title, systemImage: SettingsTab.approval.icon)
+                }
+                .tag(SettingsTab.approval)
+
+            securityTab
+                .tabItem {
+                    Label(SettingsTab.security.title, systemImage: SettingsTab.security.icon)
+                }
+                .tag(SettingsTab.security)
+
+            BackupView()
+                .tabItem {
+                    Label(SettingsTab.backup.title, systemImage: SettingsTab.backup.icon)
+                }
+                .tag(SettingsTab.backup)
+        }
+    }
+
+    private var generalTab: some View {
+        @Bindable var settings = model.settings
+        return Form {
+            Section("语言与外观") {
                 Picker("语言", selection: $settings.appLanguage) {
                     ForEach(AppLanguage.allCases) { language in
                         Text(language.displayName).tag(language)
                     }
                 }
-                // AppKit caches NSMenu item titles, so rebuild the picker
-                // when the language (and therefore locale) changes.
-                .id(locale.identifier)
+                .id("settings.language.\(locale.identifier)")
                 Text("更改语言后会立即生效，所有窗口和确认面板都会同步切换。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -27,17 +100,24 @@ struct SettingsView: View {
                         Text(theme.displayName).tag(theme)
                     }
                 }
-                // AppKit caches NSMenu item titles, so rebuild the picker
-                // when the language (and therefore locale) changes.
-                .id(locale.identifier)
+                .id("settings.theme.\(locale.identifier)")
             }
 
-            Section("Agent") {
-                Toggle("启动 SSH Agent", isOn: $settings.agentEnabled)
+            Section("启动") {
                 Toggle("登录时启动 Clavis", isOn: Binding(
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }
                 ))
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var agentTab: some View {
+        @Bindable var settings = model.settings
+        return Form {
+            Section("Agent") {
+                Toggle("启动 SSH Agent", isOn: $settings.agentEnabled)
                 LabeledContent("Socket") {
                     HStack(spacing: 6) {
                         Text(model.socketPath)
@@ -65,15 +145,24 @@ struct SettingsView: View {
                 }
             }
 
+            Section("自动锁定") {
+                Toggle("屏幕锁定时锁定 Agent", isOn: $settings.lockOnScreenLock)
+                Toggle("系统睡眠时锁定 Agent", isOn: $settings.lockOnSleep)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var approvalTab: some View {
+        @Bindable var settings = model.settings
+        return Form {
             Section("确认与认证") {
                 Picker("确认方式", selection: $settings.notificationMode) {
                     ForEach(NotificationMode.allCases, id: \.self) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
-                // AppKit caches NSMenu item titles, so rebuild the picker
-                // when the language (and therefore locale) changes.
-                .id(locale.identifier)
+                .id("settings.approval-mode.\(locale.identifier)")
                 Text("通知按钮只是快捷入口；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -115,11 +204,6 @@ struct SettingsView: View {
                 }
             }
 
-            Section("自动锁定") {
-                Toggle("屏幕锁定时锁定 Agent", isOn: $settings.lockOnScreenLock)
-                Toggle("系统睡眠时锁定 Agent", isOn: $settings.lockOnSleep)
-            }
-
             Section("系统通知") {
                 HStack {
                     Text("通知权限")
@@ -141,7 +225,12 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var securityTab: some View {
+        Form {
             Section("安全模型") {
                 SecurityCheckRow(title: L10n.t("App Sandbox"), detail: L10n.t("应用运行在沙盒中，没有 network client 权限。"))
                 SecurityCheckRow(title: L10n.t("Keychain / Secure Enclave"), detail: L10n.t("软件密钥使用 WhenUnlockedThisDeviceOnly 并由本机认证把关；硬件密钥不可导出。"))
@@ -154,18 +243,8 @@ struct SettingsView: View {
                 SecurityCheckRow(title: L10n.t("客户端识别"), detail: L10n.t("通过 LOCAL_PEERPID 与代码签名识别连接进程，并写入审计日志。"))
                 SecurityCheckRow(title: L10n.t("最小内存暴露"), detail: L10n.t("私钥只在签名期间短暂解锁，缓冲区主动清零。"))
             }
-
-            Section("关于") {
-                LabeledContent("版本", value: appVersion)
-                LabeledContent("Bundle ID", value: "me.whynbnb.Clavis")
-                LabeledContent("备份格式", value: "clavis-backup v2")
-                Text("Clavis 是一个本地优先的 SSH agent。它不包含遥测、更新检查或任何网络请求。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
-        .navigationTitle("设置")
     }
 
     private var notificationStatusLabel: String {
@@ -185,11 +264,5 @@ struct SettingsView: View {
         case .denied: .red
         default: .secondary
         }
-    }
-
-    private var appVersion: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "\(version) (\(build))"
     }
 }
