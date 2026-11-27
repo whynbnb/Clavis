@@ -253,7 +253,6 @@
 "我了解风险，仍要保存「不询问」" = "I understand the risk and still want to save “Don't Ask”";
 "所有签名已暂停。解锁后才能继续使用。" = "All signing is paused. Unlock to continue.";
 "打开 Clavis" = "Open Clavis";
-"打开第三方集成" = "Open Third-Party Integrations";
 "打开系统设置" = "Open System Settings";
 "打开设置" = "Open Settings";
 "扫描 PIV 槽位" = "Scan PIV Slots";
@@ -280,7 +279,6 @@
 "智能卡返回错误 0x%04X" = "Smart card returned error 0x%04X";
 "暂不支持 %@。目前支持 Ed25519 与 ECDSA P-256。" = "%@ is not supported yet. Ed25519 and ECDSA P-256 are supported.";
 "更多" = "More";
-"更多集成" = "More Integrations";
 "更改语言后会立即生效，所有窗口和确认面板都会同步切换。" = "Changes take effect immediately across all windows and approval panels.";
 "最小内存暴露" = "Minimal Memory Exposure";
 "最近使用" = "Last Used";

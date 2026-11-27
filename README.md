@@ -178,7 +178,7 @@ The toolbar's **More (⋯)** menu opens a dedicated **Third-Party Integrations**
 - **Common apps** — notes for VS Code, JetBrains IDEs, Fork / Tower / SourceTree, and 1Password / Secretive.
 - **Verify** — `ssh-add -l` and `ssh -T git@github.com`.
 
-The same menu also has an **SSH Config** entry that opens the window directly at that section, and the Overview page's "Connect Your Terminal" card has a **More Integrations** link.
+The same menu also has an **SSH Config** entry that opens the window directly at that section.
 
 `IdentityAgent` takes precedence over `SSH_AUTH_SOCK`. If `~/.ssh/config` already points at Secretive, 1Password, or another agent, replace that `IdentityAgent` or scope the entries per `Host`. Keep the quotes around the socket path because the App Sandbox container path contains a space.
 

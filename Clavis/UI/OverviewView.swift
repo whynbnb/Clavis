@@ -4,7 +4,6 @@ import UserNotifications
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
-    @Environment(\.openWindow) private var openWindow
     @Binding var selection: SidebarItem?
     @State private var approval = ApprovalCenter.shared
 
@@ -23,7 +22,6 @@ struct OverviewView: View {
                 } else if model.notificationStatus == .notDetermined {
                     notificationRequestBanner
                 }
-                connectionCard
                 HStack(alignment: .top, spacing: 14) {
                     securityCard
                     recentCard
@@ -123,52 +121,6 @@ struct OverviewView: View {
                     Text(label).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-            }
-        }
-    }
-
-    private var connectionCard: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label("连接终端", systemImage: "terminal")
-                        .font(.headline)
-                    Spacer()
-                    Button(L10n.t("更多集成")) {
-                        model.integrationSection = .terminal
-                        openWindow(id: "integrations")
-                    }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
-                    .help(L10n.t("打开第三方集成"))
-                    CopyButton(text: model.sshExportLine, label: L10n.t("复制 export"))
-                }
-                Text("把下面一行加入 ~/.zshrc 或 ~/.bashrc，然后新开终端。Clavis 的 socket 位于 App Sandbox 容器内，权限为 0600。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(model.sshExportLine)
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .lineLimit(3)
-
-                HStack(spacing: 8) {
-                    Text("GUI 应用（如 VS Code）需要：")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("launchctl setenv SSH_AUTH_SOCK \"\(model.socketPath)\"")
-                        .font(.system(size: 10, design: .monospaced))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                    Spacer()
-                    CopyButton(text: "launchctl setenv SSH_AUTH_SOCK \"\(model.socketPath)\"")
-                }
-                .padding(.top, 2)
             }
         }
     }

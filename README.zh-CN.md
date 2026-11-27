@@ -178,7 +178,7 @@ com.apple.security.smartcard
 - **常见应用** — VS Code、JetBrains IDEs、Fork / Tower / SourceTree、1Password / Secretive 的注意事项。
 - **验证** — `ssh-add -l` 和 `ssh -T git@github.com`。
 
-同一个「更多」菜单里还有 **SSH 配置** 入口，会直接把窗口定位到该段落；概览页的「连接终端」卡片也增加了「更多集成」入口。
+同一个「更多」菜单里还有 **SSH 配置** 入口，会直接把窗口定位到该段落。
 
 `IdentityAgent` 的优先级高于 `SSH_AUTH_SOCK`。如果 `~/.ssh/config` 已经指向 Secretive、1Password 等 agent，需要替换那条 `IdentityAgent`，或按 `Host` 分别配置。socket 路径位于 App Sandbox 容器内且包含空格，引号不能省略。
 
