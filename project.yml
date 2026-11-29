@@ -40,7 +40,7 @@ targets:
         CFBundleDisplayName: Clavis
         CFBundleName: Clavis
         CFBundleShortVersionString: "1.1"
-        CFBundleVersion: "4"
+        CFBundleVersion: "2"
         LSMinimumSystemVersion: "15.0"
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: "© 2026 Clavis · MIT License"
@@ -68,7 +68,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.Clavis
         PRODUCT_NAME: Clavis
         MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "2"
         CODE_SIGN_ENTITLEMENTS: Clavis/Resources/Clavis.entitlements
         INFOPLIST_FILE: Clavis/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
