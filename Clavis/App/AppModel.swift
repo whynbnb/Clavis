@@ -261,7 +261,7 @@ final class AppModel {
         // A daemon left behind by an older copy/build cannot pass the control
         // handshake. Retire it so this app can start its own agent.
         if DaemonLauncher.retireStaleDaemonIfNeeded() {
-            try? await Task.sleep(for: .milliseconds(300))
+            await DaemonLauncher.waitUntilStopped(timeout: 2)
         }
         _ = DaemonLauncher.ensureRunning()
         if await control.connect(timeout: 6) {
@@ -269,6 +269,20 @@ final class AppModel {
             daemonConnected = true
             applyDaemonSettings()
             return
+        }
+
+        // The old daemon may have refused the socket and only then started
+        // shutting down. Give it one more chance to release the lock before
+        // falling back to an in-process agent.
+        if DaemonLauncher.retireStaleDaemonIfNeeded() {
+            await DaemonLauncher.waitUntilStopped(timeout: 2)
+            _ = DaemonLauncher.ensureRunning()
+            if await control.connect(timeout: 6) {
+                usingDaemon = true
+                daemonConnected = true
+                applyDaemonSettings()
+                return
+            }
         }
 
         // Under a debugger, or if the daemon cannot start, keep the agent in

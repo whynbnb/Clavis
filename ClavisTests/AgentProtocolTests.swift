@@ -59,6 +59,44 @@ final class AgentProtocolTests: XCTestCase {
         XCTAssertThrowsError(try AgentProtocol.parse(Data()))
     }
 
+    func testStalePeerDetectionForUnreadableSignatures() throws {
+        let ownPath = try XCTUnwrap(Bundle.main.executableURL?.path)
+        let bundleID = try XCTUnwrap(Bundle.main.bundleIdentifier)
+
+        func identity(path: String, signing: String?) -> ClientIdentity {
+            ClientIdentity(
+                pid: 42,
+                uid: getuid(),
+                executablePath: path,
+                signingIdentifier: signing,
+                teamIdentifier: nil,
+                codeHash: nil
+            )
+        }
+
+        // The daemon itself (same executable path) is never “stale”.
+        XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(
+            identity(path: ownPath, signing: bundleID)
+        ))
+        // A moved copy whose signature the sandbox cannot read.
+        XCTAssertTrue(ClientIdentityResolver.looksLikeStaleClavisPeer(
+            identity(path: "/Applications/Clavis.app/Contents/MacOS/Clavis", signing: nil)
+        ))
+        // A moved copy whose signature is readable.
+        XCTAssertTrue(ClientIdentityResolver.looksLikeStaleClavisPeer(
+            identity(path: "/Applications/Clavis.app/Contents/MacOS/Clavis", signing: bundleID)
+        ))
+        // Another signed app that happens to share the executable name.
+        XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(
+            identity(path: "/Applications/Clavis.app/Contents/MacOS/Clavis", signing: "com.example.other")
+        ))
+        // An unrelated local process with no Clavis bundle layout.
+        XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(
+            identity(path: "/usr/bin/curl", signing: nil)
+        ))
+        XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(nil))
+    }
+
     func testLockAndUnlockRequestsParse() throws {
         guard case .lock = try AgentProtocol.parse(Data([SSHAgentMessageType.lock.rawValue])) else {
             return XCTFail("expected lock")

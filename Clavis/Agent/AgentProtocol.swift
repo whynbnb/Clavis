@@ -215,6 +215,32 @@ enum ClientIdentityResolver {
         return peerPath == ownPath
     }
 
+    /// True when a *rejected* control peer still looks like another copy of
+    /// Clavis. App Sandbox can hide the code signature of a copy outside this
+    /// app's container (`signingIdentifier == nil`), so the bundle layout is
+    /// the only remaining signal. Such a peer is never granted control, but
+    /// the daemon should step aside so the copy the user just launched can
+    /// start its own agent. Worst case a local process can ask for a restart.
+    static func looksLikeStaleClavisPeer(_ identity: ClientIdentity?) -> Bool {
+        guard let identity, !identity.executablePath.isEmpty else { return false }
+        let peerPath = URL(fileURLWithPath: identity.executablePath)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        if let ownPath = Bundle.main.executableURL?
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path,
+           peerPath == ownPath {
+            return false
+        }
+        guard peerPath.hasSuffix("/Contents/MacOS/Clavis") else { return false }
+        if let signing = identity.signingIdentifier {
+            return signing == Bundle.main.bundleIdentifier
+        }
+        return true
+    }
+
     /// The current process's code directory hash, used to authenticate the
     /// UI/agent pair without trusting a self-declared bundle identifier.
     static let ownCodeHash: Data? = {

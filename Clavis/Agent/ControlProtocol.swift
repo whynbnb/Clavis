@@ -374,12 +374,10 @@ final class ControlServer: @unchecked Sendable {
             let identity = ClientIdentityResolver.resolve(fileDescriptor: clientFD)
             guard ClientIdentityResolver.isTrustedControlPeer(identity) else {
                 // A different copy of the same app (for example after an
-                // update or a rebuild) cannot talk to this agent. Let the
-                // daemon step aside so the new copy can start its own agent
-                // instead of leaving the UI without a working control channel.
-                if let identity,
-                   let signing = identity.signingIdentifier,
-                   signing == Bundle.main.bundleIdentifier {
+                // update or a move) cannot talk to this agent. Let the daemon
+                // step aside so the new copy can start its own agent instead
+                // of leaving the UI without a working control channel.
+                if ClientIdentityResolver.looksLikeStaleClavisPeer(identity) {
                     onStalePeer()
                 }
                 ClavisLog.agent.error("Rejected untrusted control connection: path=\(identity?.executablePath ?? "nil", privacy: .public) id=\(identity?.signingIdentifier ?? "nil", privacy: .public) hash=\(identity?.codeHash?.count ?? -1)")
@@ -657,6 +655,17 @@ enum DaemonLauncher {
         kill(pid, SIGTERM)
         ClavisLog.agent.info("Asked stale agent daemon \(pid) to stop")
         return true
+    }
+
+    /// Wait for the stale daemon to release the sockets before launching a
+    /// replacement. The old process also retires itself when it rejects the
+    /// control handshake, but that happens slightly after the connect attempt.
+    static func waitUntilStopped(timeout: TimeInterval) async {
+        let deadline = Date().addingTimeInterval(max(timeout, 0))
+        while Date() < deadline {
+            if !isRunning() { return }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
     }
 
     static func daemonPID() -> pid_t? {
