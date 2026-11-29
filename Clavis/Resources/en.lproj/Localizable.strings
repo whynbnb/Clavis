@@ -224,6 +224,7 @@
 "安全" = "Security";
 "安全模型" = "Security Model";
 "安全边界" = "Security Boundaries";
+"完全退出" = "Quit Completely";
 "完全退出（停止后台 Agent）" = "Quit Completely (Stop Background Agent)";
 "完整审计" = "Complete Audit Trail";
 "客户端" = "Client";
@@ -495,6 +496,7 @@
 "连接终端" = "Connect Your Terminal";
 "退出 Clavis" = "Quit Clavis";
 "退出 Clavis（同时停止 Agent）" = "Quit Clavis (Stops Agent)";
+"退出应用" = "Quit App";
 "退出界面（后台继续）" = "Quit Interface (Keep Background Running)";
 "适合需要加密备份和跨 Mac 迁移的场景。" = "Best for encrypted backups and migration between Macs.";
 "选择 .clavisbackup 文件并输入备份口令。重复的密钥会跳过；Secure Enclave 记录会标记为需要重新登记。" = "Choose a .clavisbackup file and enter its passphrase. Duplicate keys are skipped; Secure Enclave records are marked for re-enrollment.";
@@ -513,6 +515,7 @@
 "通过 agent 协议锁定" = "Locked via the agent protocol";
 "通过通知拒绝" = "Denied via notification";
 "重启 Agent" = "Restart Agent";
+"重启 Clavis" = "Restart Clavis";
 "重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "Takes effect after a restart; Remote-SSH reads ~/.ssh/config.";
 "锁定" = "Lock";
 "锁定 Agent" = "Lock Agent";

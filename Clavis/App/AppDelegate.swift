@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             mode: model.settings.menuBarMode,
             duration: model.settings.menuBarDisplayDuration
         )
+        MenuBarController.shared.install()
         Task { await model.start() }
         if launchedInBackground {
             // SwiftUI creates the WindowGroup window after launch. Order it
@@ -132,6 +133,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 final class AppWindowBridge {
     static let shared = AppWindowBridge()
     var openMain: (() -> Void)?
+    var openSettings: (() -> Void)?
+    var openAbout: (() -> Void)?
 
     private init() {}
 }

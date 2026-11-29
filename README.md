@@ -71,7 +71,8 @@ Clavis runs SSH listening in a **separate background process** started from the 
 - **Start Background Agent at Login** registers a per-user LaunchAgent; the agent then listens after login even if Clavis has never been opened. macOS may ask you to allow it under Login Items.
 - When a new signature request needs a UI, the agent wakes Clavis in background mode, so the main window stays hidden and only the menu bar/notification appears.
 - If the UI cannot be started, the request **fails closed** and is denied.
-- Quitting with `Cmd+Q` ends the UI only; use **Quit Completely** in the menu bar panel to stop the background agent too.
+- Quitting with `Cmd+Q` ends the UI only. The menu bar icon's right-click menu has **Quit App** and **Quit Completely** (stops the background agent too), along with **Settings**, **About Clavis** (with version), and **Restart Clavis**.
+- Left-clicking the menu bar icon opens the status panel; right-clicking opens the short menu.
 - Clavis keeps a single foreground UI instance. Launching it again activates the existing window instead of creating a second menu bar item or a second agent; the background agent is shared.
 - Settings changes are sent to the agent immediately; key changes reload in both processes.
 - When a debugger is attached (for example, **Run** from Xcode), Clavis keeps the agent **in-process**. A sandboxed child process of a debugged app can abort in `libsecinit` before `main` (`SYSCALL_SET_USERLAND_PROFILE`). Run the app from Finder or a Release build to exercise the separate background process.

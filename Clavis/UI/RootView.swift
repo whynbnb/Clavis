@@ -33,6 +33,8 @@ struct RootView: View {
         }
         .onAppear {
             AppWindowBridge.shared.openMain = { openWindow(id: "main") }
+            AppWindowBridge.shared.openSettings = { openSettings() }
+            AppWindowBridge.shared.openAbout = { openWindow(id: "about") }
         }
         .task {
             await model.start()

@@ -11,6 +11,8 @@ extension Notification.Name {
 /// background daemon; a second UI would only duplicate the menu bar item and
 /// approval prompts. `flock` is released automatically when the process exits.
 enum SingleInstanceGuard {
+    nonisolated(unsafe) private static var lockDescriptor: Int32?
+
     static func claim() -> Bool {
         let path = AppPaths.uiLockURL.path
         try? FileManager.default.createDirectory(
@@ -27,7 +29,17 @@ enum SingleInstanceGuard {
         let line = "\(getpid())\n"
         _ = line.withCString { write(fd, $0, strlen($0)) }
         // Keep the descriptor open for the lifetime of the UI process.
+        lockDescriptor = fd
         return true
+    }
+
+    /// Releases the lock early so a replacement process can start while this
+    /// one is still shutting down (used by “重启”).
+    static func release() {
+        guard let fd = lockDescriptor else { return }
+        lockDescriptor = nil
+        flock(fd, LOCK_UN)
+        close(fd)
     }
 
     static func activateExisting() {

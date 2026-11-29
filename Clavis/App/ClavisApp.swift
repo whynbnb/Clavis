@@ -18,7 +18,6 @@ enum ClavisMain {
 struct ClavisApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel.shared
-    @State private var menuBar = MenuBarState.shared
 
     var body: some Scene {
         WindowGroup("Clavis", id: "main") {
@@ -38,17 +37,6 @@ struct ClavisApp: App {
                 .disabled(!model.agentRunning)
             }
         }
-
-        MenuBarExtra(isInserted: $menuBar.isInserted) {
-            MenuBarView()
-                .environment(model)
-                .environment(\.locale, model.settings.effectiveLanguage.locale)
-        } label: {
-            MenuBarStatusLabel()
-                .environment(model)
-                .environment(\.locale, model.settings.effectiveLanguage.locale)
-        }
-        .menuBarExtraStyle(.window)
 
         Window(Text(L10n.t("第三方集成")), id: "integrations") {
             IntegrationsView()

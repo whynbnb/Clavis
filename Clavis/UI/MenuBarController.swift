@@ -1,0 +1,253 @@
+import AppKit
+import Observation
+import SwiftUI
+
+/// Hosts the menu bar item with AppKit so left and right clicks can do
+/// different things: left opens the status panel, right opens a short menu.
+/// Visibility still follows `MenuBarState`, which implements the menu bar
+/// modes (always / on demand / quit after use).
+@MainActor
+final class MenuBarController: NSObject, NSPopoverDelegate {
+    static let shared = MenuBarController()
+
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private var popover: NSPopover?
+    private var isInstalled = false
+
+    private var model: AppModel { AppModel.shared }
+
+    private override init() {
+        super.init()
+    }
+
+    func install() {
+        guard !isInstalled else { return }
+        isInstalled = true
+
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(handleClick(_:))
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem.button?.toolTip = "Clavis"
+
+        observeState()
+
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["CLAVIS_DEV_SHOW_MENUBAR_PANEL"] == "1"
+            || ProcessInfo.processInfo.environment["CLAVIS_DEV_SHOW_MENUBAR_MENU"] == "1" {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                guard let button = statusItem.button else { return }
+                if ProcessInfo.processInfo.environment["CLAVIS_DEV_SHOW_MENUBAR_PANEL"] == "1" {
+                    togglePopover(button)
+                } else {
+                    showMenu()
+                }
+            }
+        }
+        #endif
+    }
+
+    // MARK: - State
+
+    /// Re-arms itself after every observed change. `@Observable` only reports
+    /// the first mutation per arm, so the loop keeps the item current.
+    private func observeState() {
+        withObservationTracking {
+            apply(isInserted: MenuBarState.shared.isInserted,
+                  pending: MenuBarState.shared.pendingCount,
+                  agentRunning: model.agentRunning,
+                  locked: model.locked)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeState() }
+        }
+    }
+
+    private func apply(isInserted: Bool, pending: Int, agentRunning: Bool, locked: Bool) {
+        statusItem.isVisible = isInserted
+        guard isInserted else {
+            closePopover()
+            return
+        }
+        statusItem.button?.image = statusImage(
+            agentRunning: agentRunning,
+            locked: locked,
+            pending: pending
+        )
+    }
+
+    private func statusImage(agentRunning: Bool, locked: Bool, pending: Int) -> NSImage {
+        let symbolName: String
+        if !agentRunning {
+            symbolName = "circle.slash"
+        } else if locked {
+            symbolName = "lock.shield.fill"
+        } else {
+            symbolName = "key.horizontal.fill"
+        }
+
+        let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Clavis")
+            ?? NSImage(size: NSSize(width: 18, height: 18))
+        symbol.isTemplate = true
+
+        guard pending > 0 else { return symbol }
+
+        let text = "\(pending)" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10, weight: .bold),
+            .foregroundColor: NSColor.labelColor,
+        ]
+        let textSize = text.size(withAttributes: attributes)
+        let height = max(symbol.size.height, textSize.height)
+        let width = symbol.size.width + 3 + textSize.width
+
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
+            symbol.draw(in: NSRect(
+                x: 0,
+                y: (rect.height - symbol.size.height) / 2,
+                width: symbol.size.width,
+                height: symbol.size.height
+            ))
+            text.draw(
+                at: NSPoint(
+                    x: symbol.size.width + 3,
+                    y: (rect.height - textSize.height) / 2
+                ),
+                withAttributes: attributes
+            )
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    // MARK: - Click handling
+
+    @objc private func handleClick(_ sender: NSStatusBarButton) {
+        let rightClick = NSApp.currentEvent?.type == .rightMouseUp
+            || NSApp.currentEvent?.modifierFlags.contains(.control) == true
+        if rightClick {
+            closePopover()
+            showMenu()
+        } else {
+            togglePopover(sender)
+        }
+    }
+
+    private func togglePopover(_ sender: NSStatusBarButton) {
+        if let popover, popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+
+        let root = MenuBarView()
+            .environment(model)
+            .environment(\.locale, model.settings.effectiveLanguage.locale)
+        let hosting = NSHostingController(rootView: root)
+        hosting.sizingOptions = [.preferredContentSize]
+
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.animates = false
+        popover.delegate = self
+        popover.contentViewController = hosting
+        hosting.view.layoutSubtreeIfNeeded()
+        let fitting = hosting.view.fittingSize
+        popover.contentSize = NSSize(width: 340, height: max(fitting.height, 120))
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        self.popover = popover
+    }
+
+    private func closePopover() {
+        popover?.performClose(nil)
+        popover = nil
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        popover = nil
+        MenuBarState.shared.setMenuOpen(false)
+    }
+
+    // MARK: - Right-click menu
+
+    private func showMenu() {
+        let menu = NSMenu()
+
+        menu.addItem(menuItem(L10n.t("设置"), action: #selector(openSettings)))
+        menu.addItem(menuItem(aboutTitle, action: #selector(openAbout)))
+        menu.addItem(.separator())
+        menu.addItem(menuItem(L10n.t("重启 Clavis"), action: #selector(restartApp)))
+        menu.addItem(menuItem(L10n.t("退出应用"), action: #selector(quitApp)))
+        menu.addItem(menuItem(L10n.t("完全退出"), action: #selector(quitEverything)))
+
+        // Attaching the menu and clicking is the reliable way to open it at
+        // the item's own position without leaking menu state afterwards.
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    private func menuItem(_ title: String, action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    private var aboutTitle: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "\(L10n.t("关于 Clavis")) \(short) (\(build))"
+    }
+
+    // MARK: - Actions
+
+    @objc private func openSettings() {
+        NSApp.setActivationPolicy(.regular)
+        if let open = AppWindowBridge.shared.openSettings {
+            open()
+        } else {
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func openAbout() {
+        NSApp.setActivationPolicy(.regular)
+        AppWindowBridge.shared.openAbout?()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func restartApp() {
+        // Release the single-instance lock so the replacement process can take
+        // over before this one finishes terminating.
+        SingleInstanceGuard.release()
+
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(
+            at: Bundle.main.bundleURL,
+            configuration: configuration
+        ) { _, error in
+            Task { @MainActor in
+                if error == nil {
+                    NSApp.terminate(nil)
+                } else {
+                    _ = SingleInstanceGuard.claim()
+                }
+            }
+        }
+    }
+
+    @objc private func quitApp() {
+        NSApp.terminate(nil)
+    }
+
+    @objc private func quitEverything() {
+        if model.daemonConnected {
+            model.control.send(ControlMessage(kind: .shutdown))
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            NSApp.terminate(nil)
+        }
+    }
+}
