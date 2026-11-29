@@ -43,6 +43,7 @@ final class AppModel {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var loginItemDesired: [LoginItemTarget: Bool] = [:]
+    @ObservationIgnored private var pendingDaemonLock = false
 
     init() {
         #if DEBUG
@@ -156,7 +157,13 @@ final class AppModel {
         installObservers()
 
         control.onConnect = { [weak self] in
-            self?.applyDaemonSettings()
+            guard let self else { return }
+            self.applyDaemonSettings()
+            if self.pendingDaemonLock {
+                self.pendingDaemonLock = false
+                _ = self.control.send(ControlMessage(kind: .lock))
+                self.locked = true
+            }
         }
         control.onDisconnect = { [weak self] in
             guard let self else { return }
@@ -296,7 +303,10 @@ final class AppModel {
 
     func startAgent() {
         if usingDaemon {
-            control.send(ControlMessage(kind: .setAgentEnabled, enabled: true))
+            guard control.send(ControlMessage(kind: .setAgentEnabled, enabled: true)) else {
+                report(L10n.t("后台 Agent 未连接"), L10n.t("操作未生效，请稍后重试。"))
+                return
+            }
             agentRunning = true
             agentError = nil
             return
@@ -306,16 +316,32 @@ final class AppModel {
 
     func stopAgent() {
         if usingDaemon {
-            control.send(ControlMessage(kind: .setAgentEnabled, enabled: false))
+            guard control.send(ControlMessage(kind: .setAgentEnabled, enabled: false)) else {
+                report(L10n.t("后台 Agent 未连接"), L10n.t("操作未生效，请稍后重试。"))
+                return
+            }
             agentRunning = false
             return
         }
         stopLocalAgent()
     }
 
+    /// UI entry point for the runtime enable/disable switches. Persists the
+    /// choice so a later settings change cannot silently re-enable the agent.
+    func setAgentEnabled(_ enabled: Bool) {
+        if settings.agentEnabled == enabled {
+            applySettings()
+        } else {
+            settings.agentEnabled = enabled
+        }
+    }
+
     func restartAgent() {
         if usingDaemon {
-            control.send(ControlMessage(kind: .restartAgent))
+            guard control.send(ControlMessage(kind: .restartAgent)) else {
+                report(L10n.t("后台 Agent 未连接"), L10n.t("操作未生效，请稍后重试。"))
+                return
+            }
             return
         }
         stopLocalAgent()
@@ -337,6 +363,11 @@ final class AppModel {
         } catch {
             agentRunning = false
             agentError = error.localizedDescription
+            // A daemon that bound the socket while we were starting is the
+            // normal handover, not an error worth interrupting the user for.
+            if let serverError = error as? AgentServerError, case .alreadyRunning = serverError {
+                return
+            }
             report(L10n.t("无法启动 Agent"), error.localizedDescription)
         }
     }
@@ -355,9 +386,10 @@ final class AppModel {
             duration: settings.menuBarDisplayDuration
         )
         if usingDaemon {
-            control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
-            control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled))
-            agentRunning = settings.agentEnabled
+            _ = control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
+            if control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled)) {
+                agentRunning = settings.agentEnabled
+            }
         } else if settings.agentEnabled, localServer == nil {
             startLocalAgent()
         } else if !settings.agentEnabled, localServer != nil {
@@ -464,12 +496,16 @@ final class AppModel {
 
     func lock() async {
         if usingDaemon {
-            control.send(ControlMessage(kind: .lock))
+            guard control.send(ControlMessage(kind: .lock)) else {
+                report(L10n.t("后台 Agent 未连接"), L10n.t("无法锁定，请稍后重试。"))
+                return
+            }
             locked = true
             await refresh()
             return
         }
         await agent.setLocked(true, detail: L10n.t("应用内锁定"))
+        ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
         locked = true
         await refresh()
     }
@@ -480,7 +516,10 @@ final class AppModel {
         do {
             try await signer.authenticateStandalone(reason: L10n.t("解锁 Clavis SSH Agent"))
             if usingDaemon {
-                control.send(ControlMessage(kind: .unlock))
+                guard control.send(ControlMessage(kind: .unlock)) else {
+                    report(L10n.t("后台 Agent 未连接"), L10n.t("无法解锁，请稍后重试。"))
+                    return
+                }
             } else {
                 await agent.setLocked(false, detail: L10n.t("应用内认证解锁"))
             }
@@ -495,9 +534,15 @@ final class AppModel {
         guard settings.lockOnScreenLock else { return }
         Task {
             if usingDaemon {
-                control.send(ControlMessage(kind: .lock))
+                if !control.send(ControlMessage(kind: .lock)) {
+                    // The daemon also watches screen lock itself; this is a
+                    // backstop for the case where the control channel is
+                    // reconnecting at the wrong moment.
+                    pendingDaemonLock = true
+                }
             } else {
                 await agent.setLocked(true, detail: L10n.t("屏幕锁定自动锁定"))
+                ApprovalCenter.shared.cancelAll(detail: L10n.t("屏幕已锁定"))
             }
             locked = true
             await audit.append(AuditEvent(kind: .screenLocked, detail: L10n.t("屏幕已锁定，agent 已暂停")))
@@ -509,9 +554,12 @@ final class AppModel {
         guard settings.lockOnSleep else { return }
         Task {
             if usingDaemon {
-                control.send(ControlMessage(kind: .lock))
+                if !control.send(ControlMessage(kind: .lock)) {
+                    pendingDaemonLock = true
+                }
             } else {
                 await agent.setLocked(true, detail: L10n.t("系统睡眠自动锁定"))
+                ApprovalCenter.shared.cancelAll(detail: L10n.t("系统睡眠"))
             }
             locked = true
             await refresh()

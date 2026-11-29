@@ -129,9 +129,7 @@ struct MenuBarView: View {
     private var runningBinding: Binding<Bool> {
         Binding(
             get: { model.agentRunning },
-            set: { running in
-                if running { model.startAgent() } else { model.stopAgent() }
-            }
+            set: { model.setAgentEnabled($0) }
         )
     }
 

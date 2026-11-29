@@ -105,7 +105,11 @@ struct OverviewView: View {
                     .disabled(!model.agentRunning || model.isBusy)
 
                     Button {
-                        model.agentRunning ? model.restartAgent() : model.startAgent()
+                        if model.agentRunning {
+                            model.restartAgent()
+                        } else {
+                            model.setAgentEnabled(true)
+                        }
                     } label: {
                         Text(model.agentRunning ? L10n.t("重启 Agent") : L10n.t("启动 Agent"))
                             .frame(minWidth: 92)

@@ -256,7 +256,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func toggleEnabled() {
-        if model.agentRunning { model.stopAgent() } else { model.startAgent() }
+        model.setAgentEnabled(!model.settings.agentEnabled)
     }
 
     @objc private func toggleLaunchAtLogin() {

@@ -14,6 +14,7 @@
 "Agent 已解锁" = "Agent Unlocked";
 "Agent 已锁定" = "Agent locked";
 "Agent 当前未运行。启动后客户端才能使用密钥。" = "The agent is not running. Start it before clients can use your keys.";
+"Agent 未运行" = "Agent Not Running";
 "Agent 访问策略" = "Agent Access Policy";
 "Agent 运行中" = "Agent Running";
 "Agent 运行中（后台重连中）" = "Agent Running (Reconnecting)";
@@ -314,6 +315,7 @@
 "换个关键词试试。" = "Try a different search term.";
 "搜索名称、注释或指纹" = "Search name, comment, or fingerprint";
 "搜索密钥、客户端或事件" = "Search keys, clients, or events";
+"操作未生效，请稍后重试。" = "The action did not take effect. Try again in a moment.";
 "支持未加密的 Ed25519 与 ECDSA P-256。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。RSA 暂不支持。" = "Supports unencrypted Ed25519 and ECDSA P-256 keys. If the key has a passphrase, run ssh-keygen -p -f <private key> -N \"\" to remove it temporarily, then import and delete the temporary file. RSA is not supported yet.";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
 "无法删除密钥" = "Unable to Delete Key";
@@ -322,8 +324,10 @@
 "无法导入密钥：%@" = "Unable to import key: %@";
 "无法打开 PIV 应用：%@" = "Unable to open the PIV application: %@";
 "无法解锁" = "Unable to Unlock";
+"无法解锁，请稍后重试。" = "Could not unlock the agent. Try again in a moment.";
 "无法读取备份" = "Unable to Read Backup";
 "无法进行认证：%@" = "Unable to authenticate: %@";
+"无法锁定，请稍后重试。" = "Could not lock the agent. Try again in a moment.";
 "显示方式" = "Display Style";
 "显示时长" = "Display Duration";
 "智能卡响应无效：%@" = "Invalid smart card response: %@";
@@ -443,6 +447,7 @@
 "管理" = "Management";
 "类型" = "Type";
 "系统" = "System";
+"系统睡眠" = "System Sleep";
 "系统睡眠时锁定 Agent" = "Lock the agent when the system sleeps";
 "系统睡眠自动锁定" = "Auto-locked on sleep";
 "系统通知" = "Notifications";
