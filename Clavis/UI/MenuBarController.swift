@@ -192,7 +192,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         menu.addItem(stateItem(
             L10n.t("开机自启"),
             on: model.launchAtLogin,
-            action: #selector(toggleLaunchAtLogin)
+            action: #selector(toggleLaunchAtLogin),
+            enabled: !model.launchAtLoginPending
         ))
         menu.addItem(.separator())
         menu.addItem(menuItem(L10n.t("设置"), action: #selector(openPreferencesAction)))

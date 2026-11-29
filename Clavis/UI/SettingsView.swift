@@ -125,7 +125,8 @@ struct SettingsView: View {
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }
                 ))
-                loginItemStatusLine(model.launchAtLoginStatus)
+                .disabled(model.launchAtLoginPending)
+                loginItemStatusLine(model.launchAtLoginStatus, pending: model.launchAtLoginPending)
                 if let error = model.launchAtLoginError {
                     loginItemErrorLine(error)
                 }
@@ -136,7 +137,8 @@ struct SettingsView: View {
                     get: { model.backgroundAgentAtLogin },
                     set: { model.setBackgroundAgentAtLogin($0) }
                 ))
-                loginItemStatusLine(model.backgroundAgentLoginStatus)
+                .disabled(model.backgroundAgentLoginPending)
+                loginItemStatusLine(model.backgroundAgentLoginStatus, pending: model.backgroundAgentLoginPending)
                 if let error = model.backgroundAgentLoginError {
                     loginItemErrorLine(error)
                 }
@@ -195,10 +197,11 @@ struct SettingsView: View {
         .onAppear { model.refreshLoginItems() }
     }
 
-    private func loginItemStatusLine(_ status: SMAppService.Status) -> some View {
-        Text(statusDescription(status))
+    private func loginItemStatusLine(_ status: SMAppService.Status, pending: Bool) -> some View {
+        let color: Color = pending ? .secondary : (status == .requiresApproval ? .orange : .secondary)
+        return Text(pending ? L10n.t("正在应用…") : statusDescription(status))
             .font(.caption2)
-            .foregroundStyle(status == .requiresApproval ? Color.orange : Color.secondary)
+            .foregroundStyle(color)
     }
 
     /// Inline feedback for a switch that macOS refused. Kept next to the

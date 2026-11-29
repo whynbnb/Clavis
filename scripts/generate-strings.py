@@ -584,6 +584,7 @@ T = {
 "系统状态：未登记": "System status: not registered",
 "系统状态：尚未登记（请把 Clavis 放在「应用程序」文件夹）": "System status: not registered yet (move Clavis to the Applications folder)",
 "系统状态：未知": "System status: unknown",
+"正在应用…": "Applying…",
 "登录项设置失败（%@），请在系统设置的「登录项与扩展」中允许 Clavis。": "Login item setup failed (%@). Allow Clavis in System Settings → Login Items & Extensions.",
 "登录项尚未生效，请在系统设置的「登录项与扩展」中检查 Clavis。": "The login item has not taken effect yet. Check Clavis in System Settings → Login Items & Extensions.",
 

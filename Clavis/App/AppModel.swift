@@ -29,12 +29,14 @@ final class AppModel {
     var notificationStatus: UNAuthorizationStatus = .notDetermined
     var launchAtLogin = false
     var launchAtLoginStatus: SMAppService.Status = .notRegistered
+    var launchAtLoginPending = false
     /// Inline failure shown under the matching switch. Login-item problems are
     /// deliberately not alerts: the user only needs to see that the switch did
     /// not take effect, right where they flipped it.
     var launchAtLoginError: String?
     var backgroundAgentAtLogin = false
     var backgroundAgentLoginStatus: SMAppService.Status = .notRegistered
+    var backgroundAgentLoginPending = false
     var backgroundAgentLoginError: String?
     var isBusy = false
     var alertTitle = "Clavis"
@@ -163,12 +165,11 @@ final class AppModel {
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_REGISTER_AGENT"] == "1" {
             setBackgroundAgentAtLogin(true)
-            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus)) error: \(backgroundAgentLoginError ?? "nil")")
+            devLog("background agent register requested")
         }
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_UNREGISTER_AGENT"] == "1" {
-            try? await SMAppService.agent(plistName: Self.backgroundAgentPlist).unregister()
-            refreshBackgroundAgentLoginStatus()
-            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus)) error: \(backgroundAgentLoginError ?? "nil")")
+            setBackgroundAgentAtLogin(false)
+            devLog("background agent unregister requested")
         }
         if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_LAUNCH_AT_LOGIN"] {
             setLaunchAtLogin(raw == "1")
@@ -867,12 +868,7 @@ final class AppModel {
     }
 
     func refreshLaunchAtLogin() {
-        let status = SMAppService.mainApp.status
-        launchAtLoginStatus = status
-        launchAtLogin = status == .enabled
-        if status == .enabled || status == .requiresApproval {
-            launchAtLoginError = nil
-        }
+        refreshLoginItemStatus(.mainApp)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -880,12 +876,7 @@ final class AppModel {
     }
 
     func refreshBackgroundAgentLoginStatus() {
-        let status = SMAppService.agent(plistName: Self.backgroundAgentPlist).status
-        backgroundAgentLoginStatus = status
-        backgroundAgentAtLogin = status == .enabled
-        if status == .enabled || status == .requiresApproval {
-            backgroundAgentLoginError = nil
-        }
+        refreshLoginItemStatus(.backgroundAgent)
     }
 
     func setBackgroundAgentAtLogin(_ enabled: Bool) {
@@ -896,71 +887,98 @@ final class AppModel {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    private static let backgroundAgentPlist = "me.whynbnb.Clavis.agent.plist"
-
-    private enum LoginItemTarget: Hashable {
-        case mainApp
-        case backgroundAgent
-    }
-
-    private func loginItem(_ target: LoginItemTarget) -> SMAppService {
-        switch target {
-        case .mainApp:
-            return .mainApp
-        case .backgroundAgent:
-            return .agent(plistName: Self.backgroundAgentPlist)
+    /// Reading `SMAppService.mainApp.status` can block for tens of
+    /// milliseconds because it round-trips to Background Task Management, so
+    /// every status read happens on the login-item actor, never on the main
+    /// thread.
+    private func refreshLoginItemStatus(_ target: LoginItemTarget) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let status = await LoginItemWorker.shared.status(target)
+            self.applyLoginItemStatus(target, status: status)
         }
     }
 
-    private func loginItemStatus(_ target: LoginItemTarget) -> SMAppService.Status {
-        loginItem(target).status
-    }
-
-    private func refreshLoginItem(_ target: LoginItemTarget) {
+    private func applyLoginItemStatus(_ target: LoginItemTarget, status: SMAppService.Status) {
         switch target {
         case .mainApp:
-            refreshLaunchAtLogin()
+            launchAtLoginStatus = status
+            // While a switch change is in flight, keep the optimistic value;
+            // the operation's completion owns the final state.
+            guard !launchAtLoginPending else { return }
+            launchAtLogin = status == .enabled
+            if status == .enabled || status == .requiresApproval {
+                launchAtLoginError = nil
+            }
         case .backgroundAgent:
-            refreshBackgroundAgentLoginStatus()
+            backgroundAgentLoginStatus = status
+            guard !backgroundAgentLoginPending else { return }
+            backgroundAgentAtLogin = status == .enabled
+            if status == .enabled || status == .requiresApproval {
+                backgroundAgentLoginError = nil
+            }
         }
     }
 
     /// Registers or removes a login item and keeps the toggles honest.
     ///
-    /// This intentionally only touches Clavis's own item. If macOS refuses the
-    /// registration (stale Background Task Management state, missing approval,
-    /// or a wrong bundle location) we show the exact error and let the user
-    /// allow Clavis in System Settings; we never unregister other items and
-    /// never run destructive resets.
+    /// This intentionally only touches Clavis's own item. The system call runs
+    /// on a serial actor instead of the main thread because Background Task
+    /// Management can take seconds to answer; the switch updates optimistically
+    /// so the UI never freezes. Only one call per switch can be in flight, so
+    /// rapid flipping cannot register/unregister the same service at once.
     private func applyLoginItem(_ target: LoginItemTarget, enabled: Bool) {
+        guard !isLoginItemPending(target) else { return }
         loginItemDesired[target] = enabled
         setLoginItemError(nil, for: target)
-        let service = loginItem(target)
-        do {
-            if enabled {
-                try service.register()
-            } else {
-                try service.unregister()
-            }
-        } catch {
-            let nsError = error as NSError
+        setLoginItemPending(true, for: target)
+        setLoginItemSwitch(target, enabled: enabled)
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let failure = await LoginItemWorker.shared.set(target, enabled: enabled)
+            await self.finishLoginItemChange(target, enabled: enabled, failure: failure)
+        }
+    }
+
+    private func finishLoginItemChange(
+        _ target: LoginItemTarget,
+        enabled: Bool,
+        failure: LoginItemFailure?
+    ) async {
+        guard loginItemDesired[target] == enabled else { return }
+        if let failure {
             ClavisLog.ui.error(
-                "Login item \(enabled ? "register" : "unregister") failed (\(String(describing: target), privacy: .public)): \(nsError.domain, privacy: .public) \(nsError.code)"
+                "Login item \(enabled ? "register" : "unregister") failed (\(String(describing: target), privacy: .public)): \(failure.domain, privacy: .public) \(failure.code)"
             )
-            refreshLoginItem(target)
-            let status = loginItemStatus(target)
-            if status == .enabled { return }
-            if status == .requiresApproval { return }
+            let status = await LoginItemWorker.shared.status(target)
+            setLoginItemPending(false, for: target)
+            applyLoginItemStatus(target, status: status)
+            if status == .enabled || status == .requiresApproval { return }
+            if !enabled, status != .enabled {
+                // The switch is already off; a failed unregister of an item
+                // that is no longer registered is not worth surfacing.
+                markLoginItemOff(target)
+                setLoginItemError(nil, for: target)
+                return
+            }
             setLoginItemError(
                 L10n.t(
                     "登录项设置失败（%@），请在系统设置的「登录项与扩展」中允许 Clavis。",
-                    "\(nsError.domain) \(nsError.code)"
+                    "\(failure.domain) \(failure.code)"
                 ),
                 for: target
             )
             return
         }
-        refreshLoginItemAfterChange(target, enabled: enabled)
+        if !enabled {
+            // unregister() succeeded. Do not wait for a stale `.enabled` read
+            // or let it flip the switch back on.
+            setLoginItemPending(false, for: target)
+            setLoginItemError(nil, for: target)
+            markLoginItemOff(target)
+            return
+        }
+        refreshLoginItemAfterChange(target, enabled: true)
     }
 
     /// macOS updates the login-item status asynchronously. Poll briefly so a
@@ -968,20 +986,23 @@ final class AppModel {
     private func refreshLoginItemAfterChange(_ target: LoginItemTarget, enabled: Bool) {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let deadline = Date().addingTimeInterval(3.0)
-            var status = self.loginItemStatus(target)
-            while Date() < deadline, status != .enabled, status != .requiresApproval {
-                try? await Task.sleep(nanoseconds: 150_000_000)
-                status = self.loginItemStatus(target)
+            let deadline = Date().addingTimeInterval(enabled ? 3.0 : 1.0)
+            var status = await LoginItemWorker.shared.status(target)
+            while Date() < deadline, !Self.loginItemStatusSettled(status, enabled: enabled) {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                status = await LoginItemWorker.shared.status(target)
             }
             guard self.loginItemDesired[target] == enabled else { return }
-            self.refreshLoginItem(target)
-            if status == .requiresApproval || !enabled || status == .enabled {
+            if Self.loginItemStatusSettled(status, enabled: enabled) {
+                self.setLoginItemPending(false, for: target)
+                self.applyLoginItemStatus(target, status: status)
                 self.setLoginItemError(nil, for: target)
             } else {
-                // macOS accepted register() but never applied it. This is the
-                // BTM/launchd desync some releases exhibit; show it under the
-                // switch instead of silently flipping the toggle back.
+                // macOS accepted register() but never applied it. Update the
+                // status line while pending still protects the optimistic
+                // switch, then explain the desync underneath.
+                self.applyLoginItemStatus(target, status: status)
+                self.setLoginItemPending(false, for: target)
                 self.setLoginItemError(
                     L10n.t("登录项尚未生效，请在系统设置的「登录项与扩展」中检查 Clavis。"),
                     for: target
@@ -990,9 +1011,50 @@ final class AppModel {
         }
     }
 
+    /// A registration is only settled once macOS reports enabled/approval; a
+    /// removal is settled as soon as the item is no longer enabled.
+    nonisolated static func loginItemStatusSettled(
+        _ status: SMAppService.Status,
+        enabled: Bool
+    ) -> Bool {
+        enabled ? (status == .enabled || status == .requiresApproval) : (status != .enabled)
+    }
+
     func refreshLoginItems() {
         refreshLaunchAtLogin()
         refreshBackgroundAgentLoginStatus()
+    }
+
+    private func isLoginItemPending(_ target: LoginItemTarget) -> Bool {
+        switch target {
+        case .mainApp: launchAtLoginPending
+        case .backgroundAgent: backgroundAgentLoginPending
+        }
+    }
+
+    private func setLoginItemPending(_ pending: Bool, for target: LoginItemTarget) {
+        switch target {
+        case .mainApp: launchAtLoginPending = pending
+        case .backgroundAgent: backgroundAgentLoginPending = pending
+        }
+    }
+
+    private func setLoginItemSwitch(_ target: LoginItemTarget, enabled: Bool) {
+        switch target {
+        case .mainApp: launchAtLogin = enabled
+        case .backgroundAgent: backgroundAgentAtLogin = enabled
+        }
+    }
+
+    private func markLoginItemOff(_ target: LoginItemTarget) {
+        switch target {
+        case .mainApp:
+            launchAtLogin = false
+            launchAtLoginStatus = .notRegistered
+        case .backgroundAgent:
+            backgroundAgentAtLogin = false
+            backgroundAgentLoginStatus = .notRegistered
+        }
     }
 
     private func setLoginItemError(_ message: String?, for target: LoginItemTarget) {
@@ -1062,5 +1124,51 @@ final class AppModel {
                 self?.refreshBackgroundAgentLoginStatus()
             }
         })
+    }
+}
+
+private let loginItemAgentPlistName = "me.whynbnb.Clavis.agent.plist"
+
+private enum LoginItemTarget: Hashable, Sendable {
+    case mainApp
+    case backgroundAgent
+
+    var service: SMAppService {
+        switch self {
+        case .mainApp:
+            return .mainApp
+        case .backgroundAgent:
+            return .agent(plistName: loginItemAgentPlistName)
+        }
+    }
+}
+
+private struct LoginItemFailure: Sendable {
+    let domain: String
+    let code: Int
+}
+
+/// Serializes ServiceManagement calls away from the main thread. Besides
+/// keeping the settings UI responsive, the actor prevents `register()` and
+/// `unregister()` from overlapping when a switch is clicked repeatedly.
+private actor LoginItemWorker {
+    static let shared = LoginItemWorker()
+
+    func status(_ target: LoginItemTarget) -> SMAppService.Status {
+        target.service.status
+    }
+
+    func set(_ target: LoginItemTarget, enabled: Bool) -> LoginItemFailure? {
+        do {
+            if enabled {
+                try target.service.register()
+            } else {
+                try target.service.unregister()
+            }
+            return nil
+        } catch {
+            let nsError = error as NSError
+            return LoginItemFailure(domain: nsError.domain, code: nsError.code)
+        }
     }
 }

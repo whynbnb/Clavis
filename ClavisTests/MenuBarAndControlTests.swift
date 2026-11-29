@@ -108,6 +108,20 @@ final class MenuBarAndControlTests: XCTestCase {
         ))
     }
 
+    func testLoginItemStatusSettlesWithoutWaitingForEnableOnRemoval() {
+        XCTAssertFalse(AppModel.loginItemStatusSettled(.notRegistered, enabled: true))
+        XCTAssertFalse(AppModel.loginItemStatusSettled(.notFound, enabled: true))
+        XCTAssertTrue(AppModel.loginItemStatusSettled(.enabled, enabled: true))
+        XCTAssertTrue(AppModel.loginItemStatusSettled(.requiresApproval, enabled: true))
+
+        // Turning a switch off must finish as soon as the item stops being
+        // enabled; waiting for `.enabled` here caused a three-second stall.
+        XCTAssertTrue(AppModel.loginItemStatusSettled(.notRegistered, enabled: false))
+        XCTAssertTrue(AppModel.loginItemStatusSettled(.notFound, enabled: false))
+        XCTAssertTrue(AppModel.loginItemStatusSettled(.requiresApproval, enabled: false))
+        XCTAssertFalse(AppModel.loginItemStatusSettled(.enabled, enabled: false))
+    }
+
     func testMenuBarApprovalModeFlags() {        let mode = NotificationMode.menuBar
         XCTAssertTrue(mode.includesMenuBar)
         XCTAssertFalse(mode.includesPanel)
