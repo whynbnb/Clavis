@@ -82,6 +82,17 @@ struct SettingsView: View {
         }
     }
 
+    private var loginItemApprovalHint: some View {
+        HStack {
+            Label("需要在系统设置中允许 Clavis 的登录项。", systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.orange)
+            Spacer()
+            Button("打开登录项设置") { model.openLoginItemsSettings() }
+                .controlSize(.small)
+        }
+    }
+
     private var generalTab: some View {
         @Bindable var settings = model.settings
         return Form {
@@ -108,6 +119,9 @@ struct SettingsView: View {
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }
                 ))
+                if model.launchAtLoginStatus == .requiresApproval {
+                    loginItemApprovalHint
+                }
                 Toggle("登录时启动后台 Agent", isOn: Binding(
                     get: { model.backgroundAgentAtLogin },
                     set: { model.setBackgroundAgentAtLogin($0) }
@@ -116,14 +130,15 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if model.backgroundAgentLoginStatus == .requiresApproval {
-                    HStack {
-                        Label("需要在系统设置中允许 Clavis 的登录项。", systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                        Spacer()
-                        Button("打开登录项设置") { model.openLoginItemsSettings() }
-                            .controlSize(.small)
-                    }
+                    loginItemApprovalHint
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    Text("如果切换失败，请把 Clavis 移到「应用程序」文件夹，并在系统设置的「登录项」中移除旧条目。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("打开登录项设置") { model.openLoginItemsSettings() }
+                        .controlSize(.small)
                 }
             }
 

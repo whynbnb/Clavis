@@ -566,6 +566,10 @@ T = {
 '需要在系统设置中允许 Clavis 的登录项。': 'Allow Clavis in System Settings → Login Items.',
 '打开登录项设置': 'Open Login Items Settings',
 '后台 Agent 登录项设置失败': 'Could not update the background agent login item',
+'需要在系统设置中允许登录项': 'Login Item Approval Required',
+'「%@」已登记，正在等待你在系统设置的「登录项」中允许。': '“%@” is registered and waiting for approval in System Settings → Login Items.',
+'macOS 未能登记这个登录项。如果 Clavis 曾从其他位置运行过，系统可能保留了旧的登录项记录。请打开「登录项」移除旧的 Clavis 条目，或把 Clavis 放到「应用程序」文件夹后重试；若列表中没有旧条目，可在终端运行 sudo sfltool resetbtm 并重启。': 'macOS could not register this login item. If Clavis has run from another location, the system may still hold an old login item record. Open Login Items to remove the old Clavis entry, or move Clavis to the Applications folder and try again. If no old entry is listed, run sudo sfltool resetbtm in Terminal and restart.',
+'如果切换失败，请把 Clavis 移到「应用程序」文件夹，并在系统设置的「登录项」中移除旧条目。': 'If a switch fails, move Clavis to the Applications folder and remove old Clavis entries in System Settings → Login Items.',
 
 '应用内临时 Agent 已启动': 'Temporary in-app agent started',
 '应用内临时 Agent 已停止': 'Temporary in-app agent stopped',

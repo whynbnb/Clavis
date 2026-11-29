@@ -28,6 +28,12 @@ struct RootView: View {
         }
         .alert(model.alertTitle, isPresented: alertBinding) {
             Button(L10n.t("好")) { model.clearAlert() }
+            if model.alertOffersLoginItems {
+                Button(L10n.t("打开登录项设置")) {
+                    model.clearAlert()
+                    model.openLoginItemsSettings()
+                }
+            }
         } message: {
             Text(model.alertMessage ?? "")
         }

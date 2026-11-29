@@ -38,9 +38,17 @@ ad-hoc 签名的 designated requirement 是二进制 cdhash，每次重建都会
 
 ## 登录时启动失败
 
-`SMAppService.mainApp` 需要稳定的签名身份；ad-hoc 或未签名的构建可能注册失败。
-后台 Agent 登录项是独立的 `SMAppService.agent(plistName:)` 注册，可能需要在
-系统设置 → 通用 → 登录项 中允许。
+- **等待允许** — macOS 已接受登记，但需要你在 **系统设置 → 通用 → 登录项** 中允许。
+  在允许之前，开关会自动回到关闭状态。
+- **`Operation not permitted`** — macOS 按 bundle identifier 保留一条后台任务记录，并记住
+  应用所在位置。如果 Clavis 之前从其他目录运行过（例如 Xcode 构建目录），旧记录会阻止
+  新副本登记。请在「登录项」中移除旧的 Clavis 条目后重试，或只保留
+  `/Applications` 中的一份副本。
+- 如果列表里没有旧条目，可以重置登录项数据库并重启 Mac：`sudo sfltool resetbtm`。
+  这会重置所有应用的登录项，之后需要重新开启其他应用。
+- ad-hoc 构建的 designated requirement 在每次重建后都会变化；长期使用登录项时建议使用
+  稳定的签名身份。后台 Agent 是独立的 `SMAppService.agent(plistName:)` 注册，也需要在
+  系统设置中允许。
 
 ## 菜单栏图标不见了
 

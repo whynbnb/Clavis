@@ -28,11 +28,13 @@ final class AppModel {
     var agentError: String?
     var notificationStatus: UNAuthorizationStatus = .notDetermined
     var launchAtLogin = false
+    var launchAtLoginStatus: SMAppService.Status = .notRegistered
     var backgroundAgentAtLogin = false
     var backgroundAgentLoginStatus: SMAppService.Status = .notRegistered
     var isBusy = false
     var alertTitle = "Clavis"
     var alertMessage: String?
+    var alertOffersLoginItems = false
     /// Which section the integrations window should reveal next.
     var integrationSection: IntegrationSection = .terminal
 
@@ -40,6 +42,7 @@ final class AppModel {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var loginItemDesired: [LoginItemTarget: Bool] = [:]
 
     init() {
         #if DEBUG
@@ -144,6 +147,10 @@ final class AppModel {
             try? await SMAppService.agent(plistName: Self.backgroundAgentPlist).unregister()
             refreshBackgroundAgentLoginStatus()
             devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus))")
+        }
+        if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_LAUNCH_AT_LOGIN"] {
+            setLaunchAtLogin(raw == "1")
+            devLog("launch at login status: \(String(describing: launchAtLoginStatus))")
         }
         #endif
         installObservers()
@@ -755,21 +762,13 @@ final class AppModel {
     }
 
     func refreshLaunchAtLogin() {
-        launchAtLogin = SMAppService.mainApp.status == .enabled
+        let status = SMAppService.mainApp.status
+        launchAtLoginStatus = status
+        launchAtLogin = status == .enabled
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-            refreshLaunchAtLogin()
-        } catch {
-            report(L10n.t("登录项设置失败"), error.localizedDescription)
-            refreshLaunchAtLogin()
-        }
+        applyLoginItem(.mainApp, enabled: enabled)
     }
 
     func refreshBackgroundAgentLoginStatus() {
@@ -779,18 +778,7 @@ final class AppModel {
     }
 
     func setBackgroundAgentAtLogin(_ enabled: Bool) {
-        let service = SMAppService.agent(plistName: Self.backgroundAgentPlist)
-        do {
-            if enabled {
-                try service.register()
-            } else {
-                try service.unregister()
-            }
-            refreshBackgroundAgentLoginStatus()
-        } catch {
-            report(L10n.t("后台 Agent 登录项设置失败"), error.localizedDescription)
-            refreshBackgroundAgentLoginStatus()
-        }
+        applyLoginItem(.backgroundAgent, enabled: enabled)
     }
 
     func openLoginItemsSettings() {
@@ -799,6 +787,101 @@ final class AppModel {
 
     private static let backgroundAgentPlist = "me.whynbnb.Clavis.agent.plist"
 
+    private enum LoginItemTarget: Hashable {
+        case mainApp
+        case backgroundAgent
+    }
+
+    private func loginItem(_ target: LoginItemTarget) -> SMAppService {
+        switch target {
+        case .mainApp:
+            return .mainApp
+        case .backgroundAgent:
+            return .agent(plistName: Self.backgroundAgentPlist)
+        }
+    }
+
+    private func loginItemStatus(_ target: LoginItemTarget) -> SMAppService.Status {
+        loginItem(target).status
+    }
+
+    private func refreshLoginItem(_ target: LoginItemTarget) {
+        switch target {
+        case .mainApp:
+            refreshLaunchAtLogin()
+        case .backgroundAgent:
+            refreshBackgroundAgentLoginStatus()
+        }
+    }
+
+    /// Registers or removes a login item and keeps the toggles honest.
+    ///
+    /// macOS sometimes reports a transient "Operation not permitted" while the
+    /// login-item database is still settling (for example right after an
+    /// unregister or a rebuild), and it may throw that error even though the
+    /// item ended up as `requiresApproval`. Both cases are handled here instead
+    /// of surfacing the raw error to the user.
+    private func applyLoginItem(_ target: LoginItemTarget, enabled: Bool, attempt: Int = 0) {
+        loginItemDesired[target] = enabled
+        let service = loginItem(target)
+        do {
+            if enabled {
+                try service.register()
+            } else {
+                try service.unregister()
+            }
+            refreshLoginItem(target)
+            if loginItemStatus(target) == .requiresApproval {
+                presentLoginItemApproval(target)
+            }
+        } catch {
+            refreshLoginItem(target)
+            let status = loginItemStatus(target)
+            if status == .enabled { return }
+            if status == .requiresApproval {
+                presentLoginItemApproval(target)
+                return
+            }
+            if attempt == 0 {
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    guard let self, self.loginItemDesired[target] == enabled else { return }
+                    self.applyLoginItem(target, enabled: enabled, attempt: 1)
+                }
+                return
+            }
+            presentLoginItemFailure(target, error: error)
+        }
+    }
+
+    private func presentLoginItemApproval(_ target: LoginItemTarget) {
+        let item = switch target {
+        case .mainApp: L10n.t("登录时启动 Clavis")
+        case .backgroundAgent: L10n.t("登录时启动后台 Agent")
+        }
+        presentLoginItemAlert(
+            title: L10n.t("需要在系统设置中允许登录项"),
+            message: L10n.t("「%@」已登记，正在等待你在系统设置的「登录项」中允许。", item)
+        )
+    }
+
+    private func presentLoginItemFailure(_ target: LoginItemTarget, error: Error) {
+        let title = switch target {
+        case .mainApp: L10n.t("登录项设置失败")
+        case .backgroundAgent: L10n.t("后台 Agent 登录项设置失败")
+        }
+        let hint = L10n.t("macOS 未能登记这个登录项。如果 Clavis 曾从其他位置运行过，系统可能保留了旧的登录项记录。请打开「登录项」移除旧的 Clavis 条目，或把 Clavis 放到「应用程序」文件夹后重试；若列表中没有旧条目，可在终端运行 sudo sfltool resetbtm 并重启。")
+        presentLoginItemAlert(title: title, message: hint + "\n\n" + error.localizedDescription)
+    }
+
+    private func presentLoginItemAlert(title: String, message: String) {
+        report(title, message, offersLoginItems: true)
+        // The alert lives on the main window; make sure it is visible even
+        // when the switch was flipped from Settings or the menu bar.
+        AppWindowBridge.shared.openMain?()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     // MARK: - Helpers
 
     func copyToPasteboard(_ string: String) {
@@ -806,13 +889,15 @@ final class AppModel {
         NSPasteboard.general.setString(string, forType: .string)
     }
 
-    func report(_ title: String, _ message: String) {
+    func report(_ title: String, _ message: String, offersLoginItems: Bool = false) {
         alertTitle = title
         alertMessage = message
+        alertOffersLoginItems = offersLoginItems
     }
 
     func clearAlert() {
         alertMessage = nil
+        alertOffersLoginItems = false
     }
 
     #if DEBUG
@@ -843,6 +928,19 @@ final class AppModel {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.handleScreenLock() }
+        })
+        // Login items may be approved or removed in System Settings while the
+        // app is in the background; re-read the real state on activation so the
+        // switches never disagree with what macOS shows.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshLaunchAtLogin()
+                self?.refreshBackgroundAgentLoginStatus()
+            }
         })
     }
 }

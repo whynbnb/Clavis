@@ -40,10 +40,19 @@ reduce prompts.
 
 ## Launch at login fails
 
-`SMAppService.mainApp` needs a stable signing identity; ad-hoc or unsigned builds may fail
-to register. The background-agent login item is a separate
-`SMAppService.agent(plistName:)` registration and may require approval in System Settings →
-General → Login Items.
+- **Approval pending** — macOS accepted the registration but waits for you to allow it in
+  **System Settings → General → Login Items**. The switch turns back off until then.
+- **`Operation not permitted`** — macOS keeps one background-task record per bundle
+  identifier and remembers the app's location. If Clavis previously ran from another
+  folder (for example an Xcode build directory), that stale record blocks the new copy.
+  Remove the old Clavis entry in Login Items and try again, or keep a single copy in
+  `/Applications`.
+- If no old entry is listed, reset the login-item database and restart the Mac:
+  `sudo sfltool resetbtm`. This resets login items for every app, so re-enable the others
+  afterwards.
+- Ad-hoc builds change their designated requirement on every rebuild; a stable signing
+  identity is better for long-lived login items. The background agent is a separate
+  `SMAppService.agent(plistName:)` registration and may need its own approval.
 
 ## The menu bar icon is missing
 
