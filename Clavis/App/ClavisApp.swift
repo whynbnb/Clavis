@@ -32,13 +32,6 @@ struct ClavisApp: App {
         .restorationBehavior(.disabled)
         .commands {
             AboutCommands()
-            CommandGroup(after: .appSettings) {
-                Button(L10n.t("锁定 Agent")) {
-                    Task { await model.lock() }
-                }
-                .keyboardShortcut("l", modifiers: [.command, .shift])
-                .disabled(!model.agentRunning)
-            }
         }
 
         Window(Text(L10n.t("第三方集成")), id: "integrations") {
