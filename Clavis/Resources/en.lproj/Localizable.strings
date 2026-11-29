@@ -299,6 +299,7 @@
 "当前构建无法持久化 Secure Enclave 密钥。" = "This build cannot persist Secure Enclave keys.";
 "当前策略为不询问；此面板只会因 YubiKey PIN 出现。" = "The current policy is Don't Ask; this panel only appears for a YubiKey PIN.";
 "当前认证方式为「不要求认证」：保存后签名将完全不经过确认。" = "This key uses “No Authentication”: after saving, signatures will have no confirmation at all.";
+"待确认的签名请求过多，请稍后重试" = "Too many signature requests are waiting for approval. Try again shortly.";
 "待签名数据" = "Data to Sign";
 "我了解风险，仍要使用「不询问」" = "I understand the risk and still want to use “Don't Ask”";
 "我了解风险，仍要保存「不询问」" = "I understand the risk and still want to save “Don't Ask”";

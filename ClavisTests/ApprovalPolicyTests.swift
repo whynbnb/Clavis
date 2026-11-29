@@ -79,4 +79,23 @@ final class ApprovalPolicyTests: XCTestCase {
         XCTAssertEqual(KeyAccessPolicy.allowSilent.rawValue, "allowSilent")
         XCTAssertEqual(KeyAccessPolicy.deny.rawValue, "deny")
     }
+
+    func testApprovalCapacityCapsConcurrentRequests() {
+        XCTAssertFalse(ApprovalCapacity.isOverloaded(
+            ApprovalCapacity.maxPendingPanels - 1,
+            limit: ApprovalCapacity.maxPendingPanels
+        ))
+        XCTAssertTrue(ApprovalCapacity.isOverloaded(
+            ApprovalCapacity.maxPendingPanels,
+            limit: ApprovalCapacity.maxPendingPanels
+        ))
+        XCTAssertTrue(ApprovalCapacity.isOverloaded(
+            ApprovalCapacity.maxPendingPanels + 1,
+            limit: ApprovalCapacity.maxPendingPanels
+        ))
+        XCTAssertGreaterThan(
+            ApprovalCapacity.maxConcurrentRequests,
+            ApprovalCapacity.maxPendingPanels
+        )
+    }
 }

@@ -35,6 +35,9 @@ final class DaemonApprovalCenter {
     private var pending: [UUID: Pending] = [:]
     private var grants: [String: Date] = [:]
     private var runGrants: Set<String> = []
+    /// Requests currently being evaluated, including ones still in the
+    /// automatic/authentication stages before they reach `pending`.
+    private var inFlight = 0
 
     var settings: SettingsSnapshot
     @ObservationIgnored var send: (ControlMessage) -> Void = { _ in }
@@ -69,6 +72,21 @@ final class DaemonApprovalCenter {
     // MARK: - Request flow
 
     func request(_ request: SignRequest) async -> ApprovalDecision {
+        guard !ApprovalCapacity.isOverloaded(
+            inFlight,
+            limit: ApprovalCapacity.maxConcurrentRequests
+        ) else {
+            ClavisLog.agent.error("Refusing approval request: too many in flight")
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("待确认的签名请求过多，请稍后重试")
+            )
+        }
+        inFlight += 1
+        defer { inFlight -= 1 }
+
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_AUTOAPPROVE"] == "1" {
             do {

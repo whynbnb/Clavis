@@ -3,6 +3,21 @@ import Observation
 import AppKit
 import UserNotifications
 
+/// Shared caps for queued approval work. A single SSH connection can pipeline
+/// up to 32 requests and a client may open many connections, so without a cap
+/// a stream of prompts could bury the screen and the agent.
+enum ApprovalCapacity {
+    /// Panels/notifications the UI process will keep open at once.
+    static let maxPendingPanels = 8
+    /// Requests the background agent will work on at once (including the
+    /// LocalAuthentication step before a panel is shown).
+    static let maxConcurrentRequests = 32
+
+    static func isOverloaded(_ count: Int, limit: Int) -> Bool {
+        count >= limit
+    }
+}
+
 /// What the UI wants the background agent to do with a remote approval.
 enum RemoteApprovalOutcome: Sendable {
     case allow(requestID: UUID, remember: Bool, pin: Data?)
@@ -183,6 +198,18 @@ final class ApprovalCenter {
             }
         }
 
+        guard !ApprovalCapacity.isOverloaded(
+            pending.count,
+            limit: ApprovalCapacity.maxPendingPanels
+        ) else {
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("待确认的签名请求过多，请稍后重试")
+            )
+        }
+
         return await withCheckedContinuation { continuation in
             present(request, localCompletion: { continuation.resume(returning: $0) })
         }
@@ -199,6 +226,18 @@ final class ApprovalCenter {
             if panel.hasPanel(requestID: request.id) {
                 panel.focus(requestID: request.id)
             }
+            return
+        }
+        guard !ApprovalCapacity.isOverloaded(
+            pending.count,
+            limit: ApprovalCapacity.maxPendingPanels
+        ) else {
+            // Refuse the overflow instead of silently dropping it, so the
+            // agent can finish the SSH request and the client is not left
+            // waiting for a panel that will never appear.
+            ClavisLog.ui.error("Refusing approval request: too many pending panels")
+            MenuBarState.shared.noteActivity()
+            remoteOutcomeHandler?(.deny(requestID: request.id))
             return
         }
         present(request, localCompletion: nil)

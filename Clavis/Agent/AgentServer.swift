@@ -149,7 +149,6 @@ final class AgentServer: @unchecked Sendable {
     private func acceptPending() {
         stateLock.lock()
         let fd = listenerFD
-        let atCapacity = connections.count >= maxConnections
         stateLock.unlock()
         guard fd >= 0 else { return }
 
@@ -167,6 +166,11 @@ final class AgentServer: @unchecked Sendable {
             var timeout = timeval(tv_sec: 10, tv_usec: 0)
             _ = setsockopt(clientFD, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
 
+            // Re-check per accepted socket: one accept wake-up can drain a
+            // whole backlog, and a batch must not push us past the cap.
+            stateLock.lock()
+            let atCapacity = connections.count >= maxConnections
+            stateLock.unlock()
             if atCapacity {
                 close(clientFD)
                 continue
