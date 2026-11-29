@@ -100,6 +100,22 @@ final class MenuBarAndControlTests: XCTestCase {
         ))
     }
 
+    func testLastWindowCloseQuitsOnlyWithoutResidentMenuBar() {
+        XCTAssertFalse(AppModel.shouldQuitAfterLastWindowClosed(
+            menuBarResident: true,
+            canQuitUI: true
+        ))
+        XCTAssertTrue(AppModel.shouldQuitAfterLastWindowClosed(
+            menuBarResident: false,
+            canQuitUI: true
+        ))
+        // An in-app agent depends on the UI process; never end the only agent.
+        XCTAssertFalse(AppModel.shouldQuitAfterLastWindowClosed(
+            menuBarResident: false,
+            canQuitUI: false
+        ))
+    }
+
     func testAutoQuitRequiresConnectedBackgroundAgent() {
         XCTAssertFalse(AppModel.allowsAutoQuit(
             agentEnabled: true,

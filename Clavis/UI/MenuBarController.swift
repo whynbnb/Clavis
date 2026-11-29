@@ -186,7 +186,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         ))
         menu.addItem(stateItem(
             L10n.t("启用"),
-            on: model.agentRunning,
+            on: model.settings.agentEnabled,
             action: #selector(toggleEnabled)
         ))
         menu.addItem(stateItem(
@@ -199,9 +199,21 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         menu.addItem(menuItem(L10n.t("设置"), action: #selector(openPreferencesAction)))
         menu.addItem(menuItem(aboutTitle, action: #selector(openAbout)))
         menu.addItem(.separator())
-        menu.addItem(menuItem(L10n.t("重启"), action: #selector(restartApp)))
-        menu.addItem(menuItem(L10n.t("退出应用"), action: #selector(quitApp)))
-        menu.addItem(menuItem(L10n.t("完全退出"), action: #selector(quitEverything)))
+        menu.addItem(menuItem(
+            L10n.t("重启"),
+            action: #selector(restartApp),
+            toolTip: L10n.t("重启界面和后台 Agent")
+        ))
+        menu.addItem(menuItem(
+            L10n.t("退出应用"),
+            action: #selector(quitApp),
+            toolTip: L10n.t("只退出界面；后台 Agent 继续运行")
+        ))
+        menu.addItem(menuItem(
+            L10n.t("完全退出"),
+            action: #selector(quitEverything),
+            toolTip: L10n.t("退出界面并停止后台 Agent")
+        ))
 
         // Attaching the menu and clicking is the reliable way to open it at
         // the item's own position without leaking menu state afterwards.
@@ -210,9 +222,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         statusItem.menu = nil
     }
 
-    private func menuItem(_ title: String, action: Selector) -> NSMenuItem {
+    private func menuItem(_ title: String, action: Selector, toolTip: String? = nil) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
+        item.toolTip = toolTip
         return item
     }
 
@@ -267,6 +280,16 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func restartApp() {
+        // Restart the external agent together with the UI. An in-app agent is
+        // recreated by the replacement process, so there is nothing external
+        // to restart.
+        if model.daemonConnected {
+            _ = model.control.send(ControlMessage(kind: .restartAgent))
+        } else if model.usingDaemon, DaemonLauncher.isRunning() {
+            // The channel is reconnecting; stop the daemon and let the new UI
+            // bootstrap it again.
+            DaemonLauncher.requestShutdown()
+        }
         // Release the single-instance lock so the replacement process can take
         // over before this one finishes terminating.
         SingleInstanceGuard.release()

@@ -107,6 +107,14 @@ the socket open, answers `ssh-add -l`, and performs signing after approval.
 - **Right-click** opens the menu: **Unlock**, **Start**, **Launch at Login** (checkmarks
   show the active states), then **Settings**, **About 1.1 (2)**, **Restart**, **Quit App**,
   and **Quit Completely**.
+- **Restart** restarts the UI and, in Background mode, the background agent too. With no
+  external agent it restarts the UI only.
+- **Quit App** quits the UI and menu bar icon; the background agent keeps running. With no
+  external agent this is the same as **Quit Completely**.
+- **Quit Completely** quits the UI and the background agent together.
+- The red close button closes the window while the menu bar is set to stay resident. When
+  the menu bar is not resident, it also ends the UI process, but never stops the external
+  background agent. The Dock menu's **Quit** behaves like **Quit App**.
 - **Always in Menu Bar** keeps the UI process and icon alive.
 - **Hidden Until Needed** hides the icon after the display duration; the UI process stays available.
 - **Quit After Use** (Background mode only) hides the icon and ends the UI process after the duration when the background agent is connected. If the background agent is not available, the UI process stays alive so signing keeps working.

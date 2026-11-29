@@ -707,6 +707,21 @@ final class AppModel {
         !agentEnabled || (usingDaemon && daemonConnected)
     }
 
+    /// Closing the last window only ends the UI process when the menu bar is
+    /// not set to stay resident. It must still never stop the only running
+    /// agent, so an in-app agent keeps the process alive.
+    nonisolated static func shouldQuitAfterLastWindowClosed(
+        menuBarResident: Bool,
+        canQuitUI: Bool
+    ) -> Bool {
+        !menuBarResident && canQuitUI
+    }
+
+    /// AppKit delegate entry point for the red close button.
+    func canTerminateUI() -> Bool {
+        canQuitUI()
+    }
+
     // MARK: - Locking
 
     func lock() async {

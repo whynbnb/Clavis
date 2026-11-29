@@ -326,7 +326,12 @@ final class AgentDaemon {
             }
 
         case .restartAgent:
+            // stopAgent() clears the enable flag; preserve it so a restart of
+            // an enabled agent actually starts listening again.
+            let wasEnabled = agentEnabled
             stopAgent()
+            agentEnabled = wasEnabled
+            startAttempts = 0
             startAgent()
 
         case .setAgentEnabled:

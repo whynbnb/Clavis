@@ -90,7 +90,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
+        // Closing the window keeps the menu bar entry point while the menu
+        // bar is set to stay resident. Otherwise end the UI, but only if
+        // doing so leaves the external agent serving (or the agent is
+        // intentionally stopped). Decide after the close completes: AppKit
+        // may still report the closing window as visible inside this callback.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self else { return }
+            guard AppModel.shouldQuitAfterLastWindowClosed(
+                menuBarResident: MenuBarState.shared.mode == .always,
+                canQuitUI: self.model.canTerminateUI()
+            ) else { return }
+            NSApp.terminate(nil)
+        }
+        return false
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

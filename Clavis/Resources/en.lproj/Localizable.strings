@@ -177,6 +177,7 @@
 "只发送带操作按钮的系统通知；通知不可用时会回退到确认窗口。" = "Send only system notifications with action buttons; if notifications are unavailable, fall back to the approval panel.";
 "只想对某个站点生效？把 Host * 换成 Host github.com。路径包含空格，引号不能省略；修改后对新开的 ssh 会话生效。" = "Want it for one host only? Replace Host * with Host github.com. The path contains spaces, so keep the quotes; changes apply to new ssh sessions.";
 "只显示确认窗口，不发送系统通知。" = "Show only the approval panel; do not send system notifications.";
+"只退出界面；后台 Agent 继续运行" = "Quit the UI only; the background agent keeps running";
 "可用密钥" = "Available Keys";
 "同时显示确认窗口和系统通知；任一路径都可以批准，但都要完成本机认证。" = "Show both the approval panel and a system notification. Either path can approve, but both still require local authentication.";
 "名称" = "Name";
@@ -542,6 +543,7 @@
 "退出 Clavis" = "Quit Clavis";
 "退出 Clavis（同时停止 Agent）" = "Quit Clavis (Stops Agent)";
 "退出应用" = "Quit App";
+"退出界面并停止后台 Agent" = "Quit the UI and stop the background agent";
 "退出界面（后台继续）" = "Quit Interface (Keep Background Running)";
 "适合需要加密备份和跨 Mac 迁移的场景。" = "Best for encrypted backups and migration between Macs.";
 "选择 .clavisbackup 文件并输入备份口令。重复的密钥会跳过；Secure Enclave 记录会标记为需要重新登记。" = "Choose a .clavisbackup file and enter its passphrase. Duplicate keys are skipped; Secure Enclave records are marked for re-enrollment.";
@@ -564,6 +566,7 @@
 "重启 Clavis" = "Restart Clavis";
 "重启后台 Agent，已建立的连接会短暂中断" = "Restart the background agent; active connections briefly drop.";
 "重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "Takes effect after a restart; Remote-SSH reads ~/.ssh/config.";
+"重启界面和后台 Agent" = "Restart the UI and the background agent";
 "锁定" = "Lock";
 "锁定 Agent" = "Lock Agent";
 "隐藏，使用时才显示" = "Hidden Until Needed";

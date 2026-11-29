@@ -630,6 +630,9 @@ T = {
 '软件内运行没有「关闭软件后继续运行」：退出 Clavis 会停止签名，也不支持「用完自动退出」。': 'In-app mode cannot keep running after Clavis quits: quitting stops signing, and “Quit After Use” is unavailable.',
 '「用完自动退出」只在软件外运行时可用；软件内运行时退出 Clavis 会停止 Agent。': '“Quit After Use” is available only in Background mode; in In-App mode quitting Clavis stops the agent.',
 '后台 Agent 未连接：暂时保留 Clavis，连上后才会自动退出。': 'The background agent is not connected: Clavis stays open and quits after it connects.',
+'重启界面和后台 Agent': 'Restart the UI and the background agent',
+'只退出界面；后台 Agent 继续运行': 'Quit the UI only; the background agent keeps running',
+'退出界面并停止后台 Agent': 'Quit the UI and stop the background agent',
 
 }
 
