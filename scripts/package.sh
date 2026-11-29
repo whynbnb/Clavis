@@ -2,9 +2,10 @@
 #
 # Build a distributable Clavis.app and place it in ./dist.
 #
-# The app is built with the Release configuration, re-signed ad-hoc with
-# Hardened Runtime and the Clavis entitlements (see scripts/self-sign.sh), then
-# zipped for distribution.
+# The app is built with the Release configuration, re-signed with Hardened
+# Runtime and the Clavis entitlements (see scripts/self-sign.sh), then zipped
+# for distribution. A Developer ID / Apple Development identity is preferred;
+# ad-hoc signing is used only when no identity is available.
 #
 # Usage:
 #   scripts/package.sh                 # build, sign, and zip into ./dist
@@ -102,5 +103,3 @@ echo "    SHA-256: $(shasum -a 256 "$DIST_APP/Contents/MacOS/Clavis" | awk '{pri
 [[ -n "$ARCHIVE" ]] && echo "             $(shasum -a 256 "$ARCHIVE" | awk '{print $1}') (zip)"
 echo
 echo "Open:   open \"$DIST_APP\""
-echo "Note:   ad-hoc identity changes on every rebuild, so macOS may ask for"
-echo "        your login keychain password the first time the new build signs."

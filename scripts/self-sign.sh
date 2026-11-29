@@ -84,11 +84,29 @@ if [[ ! -f "$ENTITLEMENTS" ]]; then
     exit 1
 fi
 
-echo "==> Signing ad-hoc with Hardened Runtime"
+# A real signing identity gives SMAppService a stable launch requirement
+# (signing identifier + team). Ad-hoc signatures have no team, so on newer
+# macOS versions launchd can reject the background agent with a launch
+# constraint violation. Prefer Developer ID, then Apple Development, and fall
+# back to ad-hoc only when no identity is available.
+IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "$IDENTITY" && "${CLAVIS_ADHOC:-0}" != "1" ]]; then
+    IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+    if grep -q '"Developer ID Application:' <<<"$IDENTITIES"; then
+        IDENTITY="$(sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' <<<"$IDENTITIES" | head -1)"
+    elif grep -q '"Apple Development:' <<<"$IDENTITIES"; then
+        IDENTITY="$(sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' <<<"$IDENTITIES" | head -1)"
+    fi
+fi
+if [[ -z "$IDENTITY" ]]; then
+    IDENTITY="-"
+fi
+
+echo "==> Signing with ${IDENTITY} ($( [[ "$IDENTITY" == "-" ]] && echo ad-hoc || echo hardened runtime ))"
 codesign \
     --force \
     --deep \
-    --sign - \
+    --sign "$IDENTITY" \
     --options runtime \
     --timestamp=none \
     --entitlements "$ENTITLEMENTS" \
@@ -123,5 +141,10 @@ codesign -d --entitlements :- "$APP" 2>/dev/null || true
 echo
 echo "Signed: $APP"
 echo "Open:   open \"$APP\""
-echo "Note:   ad-hoc identity changes on every rebuild, so macOS may ask for"
-echo "        your login keychain password the first time the new build signs."
+if [[ "$IDENTITY" == "-" ]]; then
+    echo "Note:   ad-hoc identity changes on every rebuild, so macOS may ask for"
+    echo "        your login keychain password the first time the new build signs."
+else
+    echo "Note:   signing with a stable identity keeps login items working"
+    echo "        across rebuilds."
+fi

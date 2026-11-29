@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import Observation
+import Security
 import ServiceManagement
 import UniformTypeIdentifiers
 import UserNotifications
@@ -162,6 +163,7 @@ final class AppModel {
         await refresh()
         refreshLaunchAtLogin()
         refreshBackgroundAgentLoginStatus()
+        await reconcileAgentRegistration()
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_REGISTER_AGENT"] == "1" {
             setBackgroundAgentAtLogin(true)
@@ -887,6 +889,70 @@ final class AppModel {
         SMAppService.openSystemSettingsLoginItems()
     }
 
+    private static let loginItemSigningIdentityKey = "clavis.loginItemSigningIdentity"
+
+    /// Changing the app's signing identity invalidates the LaunchAgent's
+    /// stored launch constraint. macOS then kills the newly spawned agent with
+    /// “Launch Constraint Violation”. Re-register Clavis's own items when the
+    /// signing identity changes; no other login item is touched.
+    private func reconcileAgentRegistration() async {
+        let status = await LoginItemWorker.shared.status(.backgroundAgent)
+        guard status == .enabled, let current = Self.currentSigningIdentity() else { return }
+        let stored = UserDefaults.standard.string(forKey: Self.loginItemSigningIdentityKey)
+        guard stored != current else { return }
+        ClavisLog.ui.info("Re-registering login items for a new app signature")
+
+        // The agent's launch constraint is derived from the parent app's BTM
+        // record. If the app was updated/re-signed, that record still points at
+        // the old executable and the new agent is killed with a launch
+        // constraint violation. Refresh the app record first, then the agent.
+        let mainStatus = await LoginItemWorker.shared.status(.mainApp)
+        if mainStatus == .enabled {
+            _ = await LoginItemWorker.shared.set(.mainApp, enabled: false)
+            // Let Background Task Management commit the new app record; the
+            // agent's launch constraint is derived from it.
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            _ = await LoginItemWorker.shared.set(.mainApp, enabled: true)
+            try? await Task.sleep(nanoseconds: 300_000_000)
+        }
+
+        let unregister = await LoginItemWorker.shared.set(.backgroundAgent, enabled: false)
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        let register = await LoginItemWorker.shared.set(.backgroundAgent, enabled: true)
+        if register == nil {
+            UserDefaults.standard.set(current, forKey: Self.loginItemSigningIdentityKey)
+            ClavisLog.ui.info("Login items re-registered")
+        } else {
+            ClavisLog.ui.error(
+                "Login item re-registration failed (unregister: \(unregister == nil ? "ok" : "failed"))"
+            )
+        }
+    }
+
+    private static func currentSigningIdentity() -> String? {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return nil }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return nil }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(
+            staticCode,
+            SecCSFlags(rawValue: kSecCSSigningInformation),
+            &info
+        ) == errSecSuccess,
+            let dictionary = info as? [String: Any] else { return nil }
+        if let team = dictionary[kSecCodeInfoTeamIdentifier as String] as? String,
+           let identifier = dictionary[kSecCodeInfoIdentifier as String] as? String {
+            // Developer ID / Apple Development requirements stay stable across
+            // rebuilds of the same app, so no re-registration is needed.
+            return "\(team):\(identifier)"
+        }
+        // Ad-hoc signatures have no team; their launch constraint is keyed by
+        // the executable's CDHash.
+        guard let unique = dictionary[kSecCodeInfoUnique as String] as? Data else { return nil }
+        return "adhoc:" + unique.map { String(format: "%02x", $0) }.joined()
+    }
+
     /// Reading `SMAppService.mainApp.status` can block for tens of
     /// milliseconds because it round-trips to Background Task Management, so
     /// every status read happens on the login-item actor, never on the main
@@ -977,6 +1043,9 @@ final class AppModel {
             setLoginItemError(nil, for: target)
             markLoginItemOff(target)
             return
+        }
+        if target == .backgroundAgent, let current = Self.currentSigningIdentity() {
+            UserDefaults.standard.set(current, forKey: Self.loginItemSigningIdentityKey)
         }
         refreshLoginItemAfterChange(target, enabled: true)
     }
