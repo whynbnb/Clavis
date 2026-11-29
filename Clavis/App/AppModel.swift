@@ -937,7 +937,7 @@ final class AppModel {
     private func refreshLoginItemAfterChange(_ target: LoginItemTarget, enabled: Bool) {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let deadline = Date().addingTimeInterval(1.5)
+            let deadline = Date().addingTimeInterval(3.0)
             var status = self.loginItemStatus(target)
             while Date() < deadline, status != .enabled, status != .requiresApproval {
                 try? await Task.sleep(nanoseconds: 150_000_000)
