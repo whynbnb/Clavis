@@ -20,13 +20,16 @@ struct ClavisApp: App {
     @State private var model = AppModel.shared
 
     var body: some Scene {
-        WindowGroup("Clavis", id: "main") {
+        // A single window scene: reopening Clavis from the menu bar, Dock, or
+        // Finder must reveal the existing window instead of stacking new ones.
+        Window("Clavis", id: "main") {
             RootView()
                 .environment(model)
                 .environment(\.locale, model.settings.effectiveLanguage.locale)
                 .frame(minWidth: 920, minHeight: 620)
         }
         .defaultSize(width: 1080, height: 720)
+        .restorationBehavior(.disabled)
         .commands {
             AboutCommands()
             CommandGroup(after: .appSettings) {
@@ -44,6 +47,7 @@ struct ClavisApp: App {
                 .environment(\.locale, model.settings.effectiveLanguage.locale)
         }
         .defaultSize(width: 880, height: 720)
+        .restorationBehavior(.disabled)
 
         Window(Text(L10n.t("关于 Clavis")), id: "about") {
             AboutView()
@@ -52,6 +56,7 @@ struct ClavisApp: App {
         .defaultSize(width: 420, height: 540)
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+        .restorationBehavior(.disabled)
 
         Settings {
             SettingsView()
@@ -59,5 +64,6 @@ struct ClavisApp: App {
                 .environment(\.locale, model.settings.effectiveLanguage.locale)
                 .frame(width: 760, height: 640)
         }
+        .restorationBehavior(.disabled)
     }
 }

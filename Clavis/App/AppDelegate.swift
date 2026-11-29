@@ -37,9 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         MenuBarController.shared.install()
         Task { await model.start() }
         if launchedInBackground {
-            // SwiftUI creates the WindowGroup window after launch. Order it
-            // out (do not close it) so the menu/timeout paths can still bring
-            // it back and SwiftUI keeps the openWindow action alive.
+            // SwiftUI creates the main window after launch. Order it out (do
+            // not close it) so the menu/timeout paths can still bring it back
+            // and SwiftUI keeps the openWindow action alive.
             hideMainWindows()
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 400_000_000)
@@ -159,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 @MainActor
 final class AppWindowBridge {
     static let shared = AppWindowBridge()
-    /// Weak reference to the hosting window of the `main` WindowGroup. RootView
+    /// Weak reference to the hosting window of the `main` scene. RootView
     /// registers it so AppKit callbacks reveal the real main window even when
     /// Settings/Integrations are the only other normal windows open.
     weak var mainWindow: NSWindow?
