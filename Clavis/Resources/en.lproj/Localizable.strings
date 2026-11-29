@@ -540,6 +540,7 @@
 "通过通知拒绝" = "Denied via notification";
 "重启" = "Restart";
 "重启 Agent" = "Restart Agent";
+"重启后台 Agent，已建立的连接会短暂中断" = "Restart the background agent; active connections briefly drop.";
 "重启 Clavis" = "Restart Clavis";
 "重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "Takes effect after a restart; Remote-SSH reads ~/.ssh/config.";
 "锁定" = "Lock";

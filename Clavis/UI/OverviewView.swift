@@ -90,31 +90,19 @@ struct OverviewView: View {
                     }
                 }
                 Spacer(minLength: 10)
-                VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
+                    AgentLockToggle(controlSize: .regular)
+                    AgentRunningToggle(controlSize: .regular)
                     Button {
-                        Task {
-                            if model.locked { await model.unlock() } else { await model.lock() }
-                        }
+                        model.restartAgent()
                     } label: {
-                        Label(model.locked ? L10n.t("解锁") : L10n.t("立即锁定"),
-                              systemImage: model.locked ? "lock.open.fill" : "lock.fill")
+                        Label(L10n.t("重启 Agent"), systemImage: "arrow.clockwise")
                             .frame(minWidth: 92)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(!model.agentRunning || model.isBusy)
-
-                    Button {
-                        if model.agentRunning {
-                            model.restartAgent()
-                        } else {
-                            model.setAgentEnabled(true)
-                        }
-                    } label: {
-                        Text(model.agentRunning ? L10n.t("重启 Agent") : L10n.t("启动 Agent"))
-                            .frame(minWidth: 92)
-                    }
-                    .controlSize(.large)
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                    .disabled(!model.agentRunning)
+                    .help(L10n.t("重启后台 Agent，已建立的连接会短暂中断"))
                 }
             }
             .padding(24)

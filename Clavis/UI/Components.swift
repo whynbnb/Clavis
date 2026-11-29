@@ -67,6 +67,73 @@ struct CopyButton: View {
     }
 }
 
+/// Two-state switch whose labels name the off and on positions. Shared by the
+/// menu bar panel and the overview hero so both surfaces report the same
+/// agent state and behave identically.
+struct AgentStateToggle: View {
+    let offLabel: String
+    let onLabel: String
+    @Binding var isOn: Bool
+    var controlSize: ControlSize = .small
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(offLabel)
+                .font(controlSize == .regular ? .callout : .caption)
+                .foregroundStyle(isOn ? .secondary : .primary)
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(controlSize)
+            Text(onLabel)
+                .font(controlSize == .regular ? .callout : .caption)
+                .foregroundStyle(isOn ? .primary : .secondary)
+        }
+        .fixedSize()
+    }
+}
+
+/// Lock/unlock switch backed by the agent's real lock state.
+struct AgentLockToggle: View {
+    @Environment(AppModel.self) private var model
+    var controlSize: ControlSize = .small
+
+    var body: some View {
+        AgentStateToggle(
+            offLabel: L10n.t("锁定"),
+            onLabel: L10n.t("解锁"),
+            isOn: Binding(
+                get: { !model.locked },
+                set: { unlocked in
+                    Task {
+                        if unlocked { await model.unlock() } else { await model.lock() }
+                    }
+                }
+            ),
+            controlSize: controlSize
+        )
+        .disabled(!model.agentRunning || model.isBusy)
+    }
+}
+
+/// Stop/enable switch for the SSH agent runtime.
+struct AgentRunningToggle: View {
+    @Environment(AppModel.self) private var model
+    var controlSize: ControlSize = .small
+
+    var body: some View {
+        AgentStateToggle(
+            offLabel: L10n.t("停用"),
+            onLabel: L10n.t("启用"),
+            isOn: Binding(
+                get: { model.agentRunning },
+                set: { model.setAgentEnabled($0) }
+            ),
+            controlSize: controlSize
+        )
+    }
+}
+
 struct FingerprintText: View {
     let fingerprint: String
 

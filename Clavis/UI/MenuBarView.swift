@@ -20,18 +20,8 @@ struct MenuBarView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 18) {
-                    switchRow(
-                        leading: L10n.t("锁定"),
-                        trailing: L10n.t("解锁"),
-                        isOn: unlockedBinding
-                    )
-                    .disabled(!model.agentRunning || model.isBusy)
-
-                    switchRow(
-                        leading: L10n.t("停用"),
-                        trailing: L10n.t("启用"),
-                        isOn: runningBinding
-                    )
+                    AgentLockToggle()
+                    AgentRunningToggle()
                 }
             }
         }
@@ -95,42 +85,6 @@ struct MenuBarView: View {
                     .foregroundStyle(.secondary)
             }
         }
-    }
-
-    private func switchRow(leading: String,
-                           trailing: String,
-                           isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 5) {
-            Text(leading)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Toggle("", isOn: isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-            Text(trailing)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .fixedSize()
-    }
-
-    private var unlockedBinding: Binding<Bool> {
-        Binding(
-            get: { !model.locked },
-            set: { unlocked in
-                Task {
-                    if unlocked { await model.unlock() } else { await model.lock() }
-                }
-            }
-        )
-    }
-
-    private var runningBinding: Binding<Bool> {
-        Binding(
-            get: { model.agentRunning },
-            set: { model.setAgentEnabled($0) }
-        )
     }
 
     private func openMain() {

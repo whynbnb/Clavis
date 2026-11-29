@@ -540,6 +540,7 @@
 "通过通知拒绝" = "通过通知拒绝";
 "重启" = "重启";
 "重启 Agent" = "重启 Agent";
+"重启后台 Agent，已建立的连接会短暂中断" = "重启后台 Agent，已建立的连接会短暂中断";
 "重启 Clavis" = "重启 Clavis";
 "重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "重启后生效；Remote-SSH 会读取 ~/.ssh/config。";
 "锁定" = "锁定";
