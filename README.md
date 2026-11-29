@@ -16,6 +16,12 @@ Clavis is a local-first SSH agent for macOS. Private keys stay in the Secure Enc
 
 > Vibe-coded with DeepSeek V4.1 Flash 1017 / OpenCode
 
+## Screenshots
+
+| Overview | Menu bar |
+| --- | --- |
+| ![Clavis overview](docs/assets/screenshot-overview.png) | ![Clavis menu bar panel](docs/assets/screenshot-menubar.png) |
+
 ## Highlights
 
 - **Keys where they belong** — Secure Enclave, Keychain (Ed25519 / P-256), or YubiKey PIV; one isolated record per key.
