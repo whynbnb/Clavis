@@ -37,6 +37,30 @@ final class MenuBarAndControlTests: XCTestCase {
         XCTAssertFalse(snapshot.lockOnSleep)
     }
 
+    @MainActor
+    func testBackgroundLaunchSkipsApprovalPanelsWhenHidingWindows() {
+        XCTAssertTrue(AppDelegate.shouldHideInBackground(
+            level: .normal,
+            isPanel: false,
+            hasAttachedSheet: false
+        ))
+        XCTAssertFalse(AppDelegate.shouldHideInBackground(
+            level: .modalPanel,
+            isPanel: false,
+            hasAttachedSheet: false
+        ))
+        XCTAssertFalse(AppDelegate.shouldHideInBackground(
+            level: .normal,
+            isPanel: true,
+            hasAttachedSheet: false
+        ))
+        XCTAssertFalse(AppDelegate.shouldHideInBackground(
+            level: .normal,
+            isPanel: false,
+            hasAttachedSheet: true
+        ))
+    }
+
     func testMenuBarModeChangeRearmsAutoHide() {
         XCTAssertTrue(MenuBarState.shouldScheduleIdle(
             modeChanged: true,

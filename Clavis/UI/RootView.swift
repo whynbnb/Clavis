@@ -19,6 +19,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationSplitViewStyle(.balanced)
+        .background(MainWindowReader())
         .toolbar { toolbar }
         .onChange(of: model.settings.snapshot) { _, _ in
             model.applySettings()

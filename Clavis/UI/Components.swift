@@ -166,3 +166,28 @@ struct WindowTitleSetter: NSViewRepresentable {
         }
     }
 }
+
+/// Registers the hosting NSWindow with `AppWindowBridge`. AppKit callbacks use
+/// it to reveal the actual main window rather than the first normal window,
+/// which may be Settings or Integrations.
+struct MainWindowReader: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        ReaderView()
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? ReaderView)?.register()
+    }
+
+    private final class ReaderView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            register()
+        }
+
+        func register() {
+            guard let window else { return }
+            AppWindowBridge.shared.mainWindow = window
+        }
+    }
+}

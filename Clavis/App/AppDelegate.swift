@@ -16,8 +16,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         signal(SIGPIPE, SIG_IGN)
+        // Resolve the lazily computed flag *before* clearing the marker it
+        // reads from. Otherwise the preferences-based fallback always sees 0
+        // and only the `--background` argument can suppress the window.
+        let background = launchedInBackground
         UserDefaults.standard.removeObject(forKey: "clavis.backgroundLaunchRequestedAt")
-        if launchedInBackground {
+        if background {
             NSApp.setActivationPolicy(.accessory)
         }
     }
@@ -62,9 +66,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func hideMainWindows() {
-        for window in NSApp.windows where window.canBecomeMain && !(window is NSPanel) {
+        for window in NSApp.windows
+        where Self.shouldHideInBackground(
+            level: window.level,
+            isPanel: window is NSPanel,
+            hasAttachedSheet: window.attachedSheet != nil
+        ) {
             window.orderOut(nil)
         }
+    }
+
+    /// Only ordinary document/main windows belong to the app shell. Approval
+    /// panels use `.modalPanel` and must survive a background launch that hides
+    /// the main window, as must windows hosting a sheet. Kept as a pure
+    /// function so the policy is unit-testable without creating windows.
+    @MainActor
+    static func shouldHideInBackground(
+        level: NSWindow.Level,
+        isPanel: Bool,
+        hasAttachedSheet: Bool
+    ) -> Bool {
+        level == .normal && !isPanel && !hasAttachedSheet
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -85,12 +107,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func showMainWindow() {
         NSApp.setActivationPolicy(.regular)
-        if let window = NSApp.windows.first(where: {
-            $0.canBecomeMain && !($0 is NSPanel)
+        if let window = AppWindowBridge.shared.mainWindow {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else if AppWindowBridge.shared.openMain != nil {
+            // The tracked window was closed and released; ask SwiftUI to
+            // recreate the real main scene instead of promoting Settings.
+            AppWindowBridge.shared.openMain?()
+        } else if let window = NSApp.windows.first(where: {
+            $0.level == .normal && $0.canBecomeMain && !($0 is NSPanel)
         }) {
             window.makeKeyAndOrderFront(nil)
-        } else {
-            AppWindowBridge.shared.openMain?()
         }
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -132,6 +159,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 @MainActor
 final class AppWindowBridge {
     static let shared = AppWindowBridge()
+    /// Weak reference to the hosting window of the `main` WindowGroup. RootView
+    /// registers it so AppKit callbacks reveal the real main window even when
+    /// Settings/Integrations are the only other normal windows open.
+    weak var mainWindow: NSWindow?
     var openMain: (() -> Void)?
     var openSettings: (() -> Void)?
     var openAbout: (() -> Void)?
