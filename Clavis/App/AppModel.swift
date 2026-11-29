@@ -163,7 +163,12 @@ final class AppModel {
         await refresh()
         refreshLaunchAtLogin()
         refreshBackgroundAgentLoginStatus()
-        await reconcileAgentRegistration()
+        // The XCTest host launches the real app; never let tests rewrite the
+        // user's keychain ACLs or login items.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            reconcileKeychainAccess()
+            await reconcileAgentRegistration()
+        }
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_REGISTER_AGENT"] == "1" {
             setBackgroundAgentAtLogin(true)
@@ -890,6 +895,23 @@ final class AppModel {
     }
 
     private static let loginItemSigningIdentityKey = "clavis.loginItemSigningIdentity"
+    private static let keychainACLIdentityKey = "clavis.keychainACLSigningIdentity"
+
+    /// File-keychain items are bound to the signature that created them. After
+    /// an update they would prompt for the login-keychain password on every
+    /// read. Attach an ACL that trusts the current signature once, so both the
+    /// UI and the background agent can read keys without prompts.
+    private func reconcileKeychainAccess() {
+        guard let current = Self.currentSigningIdentity() else { return }
+        let stored = UserDefaults.standard.string(forKey: Self.keychainACLIdentityKey)
+        guard stored != current else { return }
+        if KeychainService.repairSoftwareKeyAccess() {
+            UserDefaults.standard.set(current, forKey: Self.keychainACLIdentityKey)
+            ClavisLog.ui.info("Keychain ACL updated for the current signature")
+        } else {
+            ClavisLog.ui.error("Keychain ACL update failed")
+        }
+    }
 
     /// Changing the app's signing identity invalidates the LaunchAgent's
     /// stored launch constraint. macOS then kills the newly spawned agent with

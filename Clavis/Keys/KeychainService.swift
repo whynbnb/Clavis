@@ -63,6 +63,21 @@ enum KeychainService {
     /// in-app LocalAuthentication gate remains the primary boundary.
     private static var supportsAccessControl: Bool { usesDataProtectionKeychain }
 
+    /// The file keychain protects items with an ACL. Without an explicit ACL,
+    /// the item is bound to the exact app signature that created it, so every
+    /// update or re-sign produces a “Clavis wants to use…” password prompt.
+    /// Trust the current executable's stable designated requirement instead.
+    private static func stableFileKeychainAccess() -> SecAccess? {
+        guard !usesDataProtectionKeychain else { return nil }
+        var trusted: SecTrustedApplication?
+        guard SecTrustedApplicationCreateFromPath(nil, &trusted) == errSecSuccess,
+              let trusted else { return nil }
+        var access: SecAccess?
+        let trustedList = [trusted] as CFArray
+        guard SecAccessCreate(service as CFString, trustedList, &access) == errSecSuccess else { return nil }
+        return access
+    }
+
     private static func accessControl(for protection: KeyProtection, privateKey: Bool) throws -> SecAccessControl? {
         guard protection != .none else { return nil }
         var flags: SecAccessControlCreateFlags = []
@@ -108,10 +123,13 @@ enum KeychainService {
             attributes[kSecAttrAccessControl] = control
         } else {
             attributes[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            if let access = stableFileKeychainAccess() {
+                attributes[kSecAttrAccess] = access
+            }
         }
 
         var status = SecItemAdd(attributes as CFDictionary, nil)
-        if isMissingEntitlement(status), control != nil {
+        if status != errSecSuccess, control != nil, isMissingEntitlement(status) {
             // Some systems reject access control objects even in the data
             // protection keychain. Keep the item usable and rely on the
             // in-app LocalAuthentication gate as the primary boundary.
@@ -119,9 +137,44 @@ enum KeychainService {
             attributes[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             status = SecItemAdd(attributes as CFDictionary, nil)
         }
+        if status != errSecSuccess, attributes[kSecAttrAccess] != nil {
+            // Old systems may reject kSecAttrAccess; never fail to store the
+            // key just because the ACL could not be attached.
+            attributes.removeValue(forKey: kSecAttrAccess)
+            status = SecItemAdd(attributes as CFDictionary, nil)
+        }
         guard status == errSecSuccess else {
             throw KeychainError.status(status, L10n.t("写入软件密钥"))
         }
+    }
+
+    /// Updates existing software-key ACLs to trust the current app signature.
+    /// This may ask for the login keychain password once per old item; after
+    /// that the UI and background agent can read the key without prompts.
+    static func repairSoftwareKeyAccess() -> Bool {
+        guard !usesDataProtectionKeychain else { return true }
+        guard let access = stableFileKeychainAccess() else { return false }
+        let query: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecReturnRef: true,
+            kSecMatchLimit: kSecMatchLimitAll
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess else { return status == errSecItemNotFound }
+        let items: [SecKeychainItem]
+        if let list = result as? [SecKeychainItem] {
+            items = list
+        } else if let item = result, CFGetTypeID(item) == SecKeychainItemGetTypeID() {
+            items = [item as! SecKeychainItem]
+        } else {
+            return false
+        }
+        for item in items where SecKeychainItemSetAccess(item, access) != errSecSuccess {
+            return false
+        }
+        return true
     }
 
     static func readSoftwareKey(id: UUID, context: LAContext?) throws -> Data {
