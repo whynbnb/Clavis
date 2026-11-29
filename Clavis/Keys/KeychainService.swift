@@ -153,7 +153,6 @@ enum KeychainService {
     /// that the UI and background agent can read the key without prompts.
     static func repairSoftwareKeyAccess() -> Bool {
         guard !usesDataProtectionKeychain else { return true }
-        guard let access = stableFileKeychainAccess() else { return false }
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
@@ -171,10 +170,18 @@ enum KeychainService {
         } else {
             return false
         }
-        for item in items where SecKeychainItemSetAccess(item, access) != errSecSuccess {
-            return false
+        var allRepaired = true
+        for item in items {
+            // A fresh access object per item; the legacy API consumes it.
+            guard let access = stableFileKeychainAccess() else {
+                allRepaired = false
+                continue
+            }
+            if SecKeychainItemSetAccess(item, access) != errSecSuccess {
+                allRepaired = false
+            }
         }
-        return true
+        return allRepaired
     }
 
     static func readSoftwareKey(id: UUID, context: LAContext?) throws -> Data {

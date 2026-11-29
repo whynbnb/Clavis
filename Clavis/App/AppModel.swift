@@ -895,19 +895,14 @@ final class AppModel {
     }
 
     private static let loginItemSigningIdentityKey = "clavis.loginItemSigningIdentity"
-    private static let keychainACLIdentityKey = "clavis.keychainACLSigningIdentity"
-
-    /// File-keychain items are bound to the signature that created them. After
-    /// an update they would prompt for the login-keychain password on every
-    /// read. Attach an ACL that trusts the current signature once, so both the
-    /// UI and the background agent can read keys without prompts.
+    /// File-keychain items are bound to the signature that created them, and
+    /// older items may not include the current app in their ACL. Re-assert the
+    /// ACL on every launch; for an already-correct item this is a no-op, while
+    /// a stale item asks for the login-keychain password once and is then fixed
+    /// for both the UI and the background agent.
     private func reconcileKeychainAccess() {
-        guard let current = Self.currentSigningIdentity() else { return }
-        let stored = UserDefaults.standard.string(forKey: Self.keychainACLIdentityKey)
-        guard stored != current else { return }
         if KeychainService.repairSoftwareKeyAccess() {
-            UserDefaults.standard.set(current, forKey: Self.keychainACLIdentityKey)
-            ClavisLog.ui.info("Keychain ACL updated for the current signature")
+            ClavisLog.ui.info("Keychain ACL verified")
         } else {
             ClavisLog.ui.error("Keychain ACL update failed")
         }
