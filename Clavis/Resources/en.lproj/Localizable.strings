@@ -240,6 +240,8 @@
 "密钥不在钥匙串中，可能已被删除。" = "The key is not in the Keychain and may have been deleted.";
 "密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。" = "The key will be permanently deleted from the Keychain. This cannot be undone. Make sure you have a backup.";
 "密钥位置" = "Key Location";
+"密钥列表保存失败：%@" = "Could not save the key list: %@";
+"密钥列表文件无法读取，已停止写入以免覆盖原有内容。" = "The key list file could not be read. Writes are paused so its contents are not overwritten.";
 "密钥名称" = "Key name";
 "密钥带有口令加密。请先在终端运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除口令，再导入并删除临时文件。" = "The key is passphrase-protected. Run ssh-keygen -p -f <private key> -N \"\" in a terminal to remove the passphrase temporarily, then import and delete the temporary file.";
 "密钥数据无效。" = "Invalid key data.";
@@ -318,6 +320,8 @@
 "操作未生效，请稍后重试。" = "The action did not take effect. Try again in a moment.";
 "支持未加密的 Ed25519 与 ECDSA P-256。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。RSA 暂不支持。" = "Supports unencrypted Ed25519 and ECDSA P-256 keys. If the key has a passphrase, run ssh-keygen -p -f <private key> -N \"\" to remove it temporarily, then import and delete the temporary file. RSA is not supported yet.";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
+"无法保存密钥" = "Unable to Save Key";
+"无法保存密钥设置" = "Unable to Save Key Settings";
 "无法删除密钥" = "Unable to Delete Key";
 "无法启动 Agent" = "Unable to Start Agent";
 "无法启动 Clavis 界面，签名请求已拒绝" = "Could not launch the Clavis interface; the signature request was denied";

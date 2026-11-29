@@ -1,10 +1,27 @@
 import Foundation
 import CryptoKit
 import LocalAuthentication
+import Darwin
 
 struct KeyFile: Codable {
     var version: Int
     var keys: [KeyRecord]
+}
+
+enum KeyStoreError: LocalizedError {
+    /// The file exists but cannot be read or decoded. Writing would destroy
+    /// data that a future version (or a manual repair) might recover.
+    case storageUnreadable
+    case saveFailed(Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .storageUnreadable:
+            return L10n.t("密钥列表文件无法读取，已停止写入以免覆盖原有内容。")
+        case .saveFailed(let error):
+            return L10n.t("密钥列表保存失败：%@", error.localizedDescription)
+        }
+    }
 }
 
 actor KeyStore {
@@ -14,7 +31,7 @@ actor KeyStore {
 
     init(storageURL: URL = AppPaths.keysFile) {
         self.storageURL = storageURL
-        records = Self.loadRecords(from: storageURL)
+        records = Self.loadRecords(from: storageURL) ?? []
         lastLoadedModificationDate = Self.modificationDate(of: storageURL)
     }
 
@@ -25,14 +42,21 @@ actor KeyStore {
     func reloadIfChanged() {
         guard let date = Self.modificationDate(of: storageURL),
               date != lastLoadedModificationDate else { return }
-        records = Self.loadRecords(from: storageURL)
+        applyLoadedRecords()
         lastLoadedModificationDate = date
     }
 
     /// Explicit reload after the UI reports a mutation.
     func reloadNow() {
-        records = Self.loadRecords(from: storageURL)
+        applyLoadedRecords()
         lastLoadedModificationDate = Self.modificationDate(of: storageURL)
+    }
+
+    private func applyLoadedRecords() {
+        // A damaged file must not be treated as “no keys”; keep the last good
+        // in-memory snapshot so the UI does not silently drop everything.
+        guard let loaded = Self.loadRecords(from: storageURL) else { return }
+        records = loaded
     }
 
     func all() -> [KeyRecord] {
@@ -64,24 +88,29 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
-        reloadIfChanged()
         let id = UUID()
-        let x963 = try KeychainService.createSecureEnclaveKey(id: id, protection: protection)
-        let blob = SSHKeyFormat.ecdsaP256(x963: x963)
-        let record = KeyRecord(
-            id: id,
-            name: name,
-            comment: comment,
-            kind: .secureEnclaveP256,
-            publicKeyBlob: blob,
-            protection: protection,
-            accessPolicy: accessPolicy,
-            approvalMode: approvalMode,
-            policyEditable: policyEditable
-        )
-        records.append(record)
-        save()
-        return record
+        do {
+            return try mutate {
+                let x963 = try KeychainService.createSecureEnclaveKey(id: id, protection: protection)
+                let blob = SSHKeyFormat.ecdsaP256(x963: x963)
+                let record = KeyRecord(
+                    id: id,
+                    name: name,
+                    comment: comment,
+                    kind: .secureEnclaveP256,
+                    publicKeyBlob: blob,
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: policyEditable
+                )
+                records.append(record)
+                return (record, true)
+            }
+        } catch {
+            try? KeychainService.deleteSecureEnclaveKey(id: id)
+            throw error
+        }
     }
 
     @discardableResult
@@ -93,26 +122,31 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
-        reloadIfChanged()
         let id = UUID()
-        let privateKey = Curve25519.Signing.PrivateKey()
-        let seed = privateKey.rawRepresentation
-        try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
-        let blob = SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation)
-        let record = KeyRecord(
-            id: id,
-            name: name,
-            comment: comment,
-            kind: .softwareEd25519,
-            publicKeyBlob: blob,
-            protection: protection,
-            accessPolicy: accessPolicy,
-            approvalMode: approvalMode,
-            policyEditable: policyEditable
-        )
-        records.append(record)
-        save()
-        return record
+        do {
+            return try mutate {
+                let privateKey = Curve25519.Signing.PrivateKey()
+                let seed = privateKey.rawRepresentation
+                try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
+                let blob = SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation)
+                let record = KeyRecord(
+                    id: id,
+                    name: name,
+                    comment: comment,
+                    kind: .softwareEd25519,
+                    publicKeyBlob: blob,
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: policyEditable
+                )
+                records.append(record)
+                return (record, true)
+            }
+        } catch {
+            try? KeychainService.deleteSoftwareKey(id: id)
+            throw error
+        }
     }
 
     @discardableResult
@@ -124,26 +158,31 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
-        reloadIfChanged()
         let id = UUID()
-        let privateKey = P256.Signing.PrivateKey()
-        let seed = privateKey.rawRepresentation
-        try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
-        let blob = SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation)
-        let record = KeyRecord(
-            id: id,
-            name: name,
-            comment: comment,
-            kind: .softwareP256,
-            publicKeyBlob: blob,
-            protection: protection,
-            accessPolicy: accessPolicy,
-            approvalMode: approvalMode,
-            policyEditable: policyEditable
-        )
-        records.append(record)
-        save()
-        return record
+        do {
+            return try mutate {
+                let privateKey = P256.Signing.PrivateKey()
+                let seed = privateKey.rawRepresentation
+                try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
+                let blob = SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation)
+                let record = KeyRecord(
+                    id: id,
+                    name: name,
+                    comment: comment,
+                    kind: .softwareP256,
+                    publicKeyBlob: blob,
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: policyEditable
+                )
+                records.append(record)
+                return (record, true)
+            }
+        } catch {
+            try? KeychainService.deleteSoftwareKey(id: id)
+            throw error
+        }
     }
 
     @discardableResult
@@ -155,26 +194,31 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
-        reloadIfChanged()
-        if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
-            throw KeychainError.invalidImportedKey(L10n.t("这个密钥已经存在。"))
-        }
         let id = UUID()
-        try KeychainService.storeSoftwareKey(id: id, seed: imported.secret.data, protection: protection)
-        let record = KeyRecord(
-            id: id,
-            name: (name?.isEmpty == false ? name : nil) ?? imported.suggestedName,
-            comment: imported.comment,
-            kind: imported.kind,
-            publicKeyBlob: imported.publicKeyBlob,
-            protection: protection,
-            accessPolicy: accessPolicy,
-            approvalMode: approvalMode,
-            policyEditable: policyEditable
-        )
-        records.append(record)
-        save()
-        return record
+        do {
+            return try mutate {
+                if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
+                    throw KeychainError.invalidImportedKey(L10n.t("这个密钥已经存在。"))
+                }
+                try KeychainService.storeSoftwareKey(id: id, seed: imported.secret.data, protection: protection)
+                let record = KeyRecord(
+                    id: id,
+                    name: (name?.isEmpty == false ? name : nil) ?? imported.suggestedName,
+                    comment: imported.comment,
+                    kind: imported.kind,
+                    publicKeyBlob: imported.publicKeyBlob,
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: policyEditable
+                )
+                records.append(record)
+                return (record, true)
+            }
+        } catch {
+            try? KeychainService.deleteSoftwareKey(id: id)
+            throw error
+        }
     }
 
     @discardableResult
@@ -187,27 +231,27 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
-        reloadIfChanged()
-        guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
-            throw KeychainError.invalidImportedKey(L10n.t("YubiKey PIV 公钥不是 P-256。"))
+        try mutate {
+            guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
+                throw KeychainError.invalidImportedKey(L10n.t("YubiKey PIV 公钥不是 P-256。"))
+            }
+            if records.contains(where: { $0.publicKeyBlob == publicKeyBlob }) {
+                throw KeychainError.invalidImportedKey(L10n.t("这个 YubiKey 密钥已经添加。"))
+            }
+            let record = KeyRecord(
+                name: name,
+                comment: comment,
+                kind: .yubikeyPIV,
+                publicKeyBlob: publicKeyBlob,
+                protection: .userPresence,
+                accessPolicy: accessPolicy,
+                approvalMode: approvalMode,
+                policyEditable: policyEditable,
+                pivSlot: slot
+            )
+            records.append(record)
+            return (record, true)
         }
-        if records.contains(where: { $0.publicKeyBlob == publicKeyBlob }) {
-            throw KeychainError.invalidImportedKey(L10n.t("这个 YubiKey 密钥已经添加。"))
-        }
-        let record = KeyRecord(
-            name: name,
-            comment: comment,
-            kind: .yubikeyPIV,
-            publicKeyBlob: publicKeyBlob,
-            protection: .userPresence,
-            accessPolicy: accessPolicy,
-            approvalMode: approvalMode,
-            policyEditable: policyEditable,
-            pivSlot: slot
-        )
-        records.append(record)
-        save()
-        return record
     }
 
     /// General metadata updates must not change the access policy. Use
@@ -220,86 +264,96 @@ actor KeyStore {
         return sanitized
     }
 
-    func update(_ record: KeyRecord) {
-        reloadIfChanged()
-        guard let index = records.firstIndex(where: { $0.id == record.id }) else { return }
-        records[index] = Self.sanitizedForUpdate(record, existing: records[index])
-        save()
+    func update(_ record: KeyRecord) throws {
+        try mutate {
+            guard let index = records.firstIndex(where: { $0.id == record.id }) else {
+                return ((), false)
+            }
+            records[index] = Self.sanitizedForUpdate(record, existing: records[index])
+            return ((), true)
+        }
     }
 
     @discardableResult
-    func updatePolicy(id: UUID, policy: KeyAccessPolicy) -> Bool {
-        reloadIfChanged()
-        guard let index = records.firstIndex(where: { $0.id == id }),
-              records[index].isPolicyEditable else { return false }
-        records[index].accessPolicy = policy
-        save()
-        return true
+    func updatePolicy(id: UUID, policy: KeyAccessPolicy) throws -> Bool {
+        try mutate {
+            guard let index = records.firstIndex(where: { $0.id == id }),
+                  records[index].isPolicyEditable else { return (false, false) }
+            records[index].accessPolicy = policy
+            return (true, true)
+        }
     }
 
     @discardableResult
-    func updateSettings(id: UUID, policy: KeyAccessPolicy, approvalMode: NotificationMode) -> Bool {
-        reloadIfChanged()
-        guard let index = records.firstIndex(where: { $0.id == id }),
-              records[index].isPolicyEditable else { return false }
-        records[index].accessPolicy = policy
-        records[index].approvalMode = approvalMode
-        save()
-        return true
+    func updateSettings(id: UUID, policy: KeyAccessPolicy, approvalMode: NotificationMode) throws -> Bool {
+        try mutate {
+            guard let index = records.firstIndex(where: { $0.id == id }),
+                  records[index].isPolicyEditable else { return (false, false) }
+            records[index].accessPolicy = policy
+            records[index].approvalMode = approvalMode
+            return (true, true)
+        }
     }
 
-    func markUsed(id: UUID) {
-        reloadIfChanged()
-        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
-        records[index].lastUsedAt = Date()
-        save()
+    func markUsed(id: UUID) throws {
+        try mutate {
+            guard let index = records.firstIndex(where: { $0.id == id }) else {
+                return ((), false)
+            }
+            records[index].lastUsedAt = Date()
+            return ((), true)
+        }
     }
 
     func delete(id: UUID) throws {
-        reloadIfChanged()
-        guard let record = records.first(where: { $0.id == id }) else { return }
-        switch record.kind {
-        case .secureEnclaveP256:
-            try KeychainService.deleteSecureEnclaveKey(id: id)
-        case .softwareEd25519, .softwareP256:
-            try KeychainService.deleteSoftwareKey(id: id)
-        case .yubikeyPIV:
-            break
+        try mutate {
+            guard let record = records.first(where: { $0.id == id }) else {
+                return ((), false)
+            }
+            switch record.kind {
+            case .secureEnclaveP256:
+                try KeychainService.deleteSecureEnclaveKey(id: id)
+            case .softwareEd25519, .softwareP256:
+                try KeychainService.deleteSoftwareKey(id: id)
+            case .yubikeyPIV:
+                break
+            }
+            records.removeAll { $0.id == id }
+            return ((), true)
         }
-        records.removeAll { $0.id == id }
-        save()
     }
 
     /// Reconciles metadata with the actual Keychain state, e.g. after restoring
     /// a backup on a different Mac. Never returns a key as usable if the
     /// private material is absent.
-    func refreshAvailability() {
-        reloadIfChanged()
-        var changed = false
-        for index in records.indices {
-            let record = records[index]
-            switch record.kind {
-            case .secureEnclaveP256:
-                let blob = try? KeychainService.secureEnclavePublicKeyBlob(id: record.id)
-                let usable = blob.flatMap { $0 } == record.publicKeyBlob
-                if record.needsReenrollment == usable {
-                    records[index].needsReenrollment = !usable
-                    changed = true
-                }
-            case .softwareEd25519, .softwareP256:
-                let present = KeychainService.softwareKeyExists(id: record.id)
-                if record.needsReenrollment == present {
-                    records[index].needsReenrollment = !present
-                    changed = true
-                }
-            case .yubikeyPIV:
-                if record.needsReenrollment {
-                    records[index].needsReenrollment = false
-                    changed = true
+    func refreshAvailability() throws {
+        try mutate {
+            var changed = false
+            for index in records.indices {
+                let record = records[index]
+                switch record.kind {
+                case .secureEnclaveP256:
+                    let blob = try? KeychainService.secureEnclavePublicKeyBlob(id: record.id)
+                    let usable = blob.flatMap { $0 } == record.publicKeyBlob
+                    if record.needsReenrollment == usable {
+                        records[index].needsReenrollment = !usable
+                        changed = true
+                    }
+                case .softwareEd25519, .softwareP256:
+                    let present = KeychainService.softwareKeyExists(id: record.id)
+                    if record.needsReenrollment == present {
+                        records[index].needsReenrollment = !present
+                        changed = true
+                    }
+                case .yubikeyPIV:
+                    if record.needsReenrollment {
+                        records[index].needsReenrollment = false
+                        changed = true
+                    }
                 }
             }
+            return ((), changed)
         }
-        if changed { save() }
     }
 
     enum RestoreResult {
@@ -308,91 +362,149 @@ actor KeyStore {
     }
 
     func addRestoredKey(_ key: BackupKey) throws -> RestoreResult {
-        reloadIfChanged()
-        if records.contains(where: { $0.publicKeyBlob == key.publicKeyBlob }) {
-            return .skipped
-        }
-        var id = key.id
-        if records.contains(where: { $0.id == id }) {
-            id = UUID()
-        }
-
-        var needsReenrollment = false
-        switch key.kind {
-        case .softwareEd25519, .softwareP256:
-            guard let seed = key.seed, seed.count == 32 else {
-                throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
+        try mutate {
+            if records.contains(where: { $0.publicKeyBlob == key.publicKeyBlob }) {
+                return (.skipped, false)
             }
+            var id = key.id
+            if records.contains(where: { $0.id == id }) {
+                id = UUID()
+            }
+
+            var needsReenrollment = false
             switch key.kind {
-            case .softwareEd25519:
-                let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
-                guard SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation) == key.publicKeyBlob else {
-                    throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
+            case .softwareEd25519, .softwareP256:
+                guard let seed = key.seed, seed.count == 32 else {
+                    throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
                 }
-            case .softwareP256:
-                let privateKey = try P256.Signing.PrivateKey(rawRepresentation: seed)
-                guard SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation) == key.publicKeyBlob else {
-                    throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
+                switch key.kind {
+                case .softwareEd25519:
+                    let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
+                    guard SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation) == key.publicKeyBlob else {
+                        throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
+                    }
+                case .softwareP256:
+                    let privateKey = try P256.Signing.PrivateKey(rawRepresentation: seed)
+                    guard SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation) == key.publicKeyBlob else {
+                        throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
+                    }
+                default:
+                    break
                 }
-            default:
-                break
+                try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: key.protection)
+            case .secureEnclaveP256:
+                let present = (try? KeychainService.secureEnclavePublicKeyBlob(id: id)) ?? nil
+                needsReenrollment = present != key.publicKeyBlob
+            case .yubikeyPIV:
+                needsReenrollment = false
             }
-            try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: key.protection)
-        case .secureEnclaveP256:
-            let present = (try? KeychainService.secureEnclavePublicKeyBlob(id: id)) ?? nil
-            needsReenrollment = present != key.publicKeyBlob
-        case .yubikeyPIV:
-            needsReenrollment = false
-        }
 
-        let record = KeyRecord(
-            id: id,
-            name: key.name,
-            comment: key.comment,
-            kind: key.kind,
-            publicKeyBlob: key.publicKeyBlob,
-            createdAt: key.createdAt,
-            protection: key.protection,
-            accessPolicy: key.accessPolicy,
-            approvalMode: key.approvalMode,
-            policyEditable: key.policyEditable,
-            isListedInAgent: key.isListedInAgent,
-            pivSlot: key.pivSlot,
-            needsReenrollment: needsReenrollment
-        )
-        records.append(record)
-        save()
-        return .imported(needsReenrollment: needsReenrollment)
+            let record = KeyRecord(
+                id: id,
+                name: key.name,
+                comment: key.comment,
+                kind: key.kind,
+                publicKeyBlob: key.publicKeyBlob,
+                createdAt: key.createdAt,
+                protection: key.protection,
+                accessPolicy: key.accessPolicy,
+                approvalMode: key.approvalMode,
+                policyEditable: key.policyEditable,
+                isListedInAgent: key.isListedInAgent,
+                pivSlot: key.pivSlot,
+                needsReenrollment: needsReenrollment
+            )
+            records.append(record)
+            return (.imported(needsReenrollment: needsReenrollment), true)
+        }
     }
 
-    func importRecords(_ imported: [KeyRecord]) {
-        reloadIfChanged()
-        for var record in imported {
-            if records.contains(where: { $0.publicKeyBlob == record.publicKeyBlob }) { continue }
-            if records.contains(where: { $0.id == record.id }) {
-                record.id = UUID()
+    func importRecords(_ imported: [KeyRecord]) throws {
+        try mutate {
+            var changed = false
+            for var record in imported {
+                if records.contains(where: { $0.publicKeyBlob == record.publicKeyBlob }) { continue }
+                if records.contains(where: { $0.id == record.id }) {
+                    record.id = UUID()
+                }
+                records.append(record)
+                changed = true
             }
-            records.append(record)
+            return ((), changed)
         }
-        save()
     }
 
     // MARK: - Persistence
+
+    /// Read-modify-write guarded by a cross-process `flock`. The UI and the
+    /// daemon both store a `KeyStore`; without the lock one process could
+    /// overwrite the other's freshly added keys with a stale snapshot.
+    private func mutate<T>(_ body: () throws -> (T, Bool)) throws -> T {
+        try withStorageLock {
+            try reloadFromDiskForMutation()
+            let (value, changed) = try body()
+            if changed {
+                try save()
+            }
+            return value
+        }
+    }
+
+    private func reloadFromDiskForMutation() throws {
+        guard FileManager.default.fileExists(atPath: storageURL.path) else {
+            records = []
+            return
+        }
+        guard let loaded = Self.loadRecords(from: storageURL) else {
+            throw KeyStoreError.storageUnreadable
+        }
+        records = loaded
+    }
+
+    private func withStorageLock<T>(_ body: () throws -> T) rethrows -> T {
+        let lockURL = storageURL
+            .deletingLastPathComponent()
+            .appendingPathComponent(storageURL.lastPathComponent + ".lock")
+        try? FileManager.default.createDirectory(
+            at: lockURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+
+        let fd = open(lockURL.path, O_CREAT | O_RDWR, 0o600)
+        guard fd >= 0 else {
+            ClavisLog.keys.error("Could not open keys.json lock file; continuing unlocked")
+            return try body()
+        }
+        defer {
+            flock(fd, LOCK_UN)
+            close(fd)
+        }
+        while flock(fd, LOCK_EX) != 0 {
+            if errno != EINTR { break }
+        }
+        return try body()
+    }
 
     private static func modificationDate(of url: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    private static func loadRecords(from url: URL) -> [KeyRecord] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
+    /// Returns `nil` when the file exists but cannot be read or decoded.
+    /// Callers must not treat that as an empty store and overwrite it.
+    private static func loadRecords(from url: URL) -> [KeyRecord]? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        guard let data = try? Data(contentsOf: url) else {
+            ClavisLog.keys.error("keys.json could not be read")
+            return nil
+        }
         guard let file = try? JSONDecoder.clavis.decode(KeyFile.self, from: data) else {
             ClavisLog.keys.error("keys.json could not be decoded")
-            return []
+            return nil
         }
         return file.keys
     }
 
-    private func save() {
+    private func save() throws {
         let file = KeyFile(version: 1, keys: records)
         do {
             let data = try JSONEncoder.clavis.encode(file)
@@ -401,6 +513,7 @@ actor KeyStore {
             lastLoadedModificationDate = Self.modificationDate(of: storageURL)
         } catch {
             ClavisLog.keys.error("Failed to save keys metadata: \(error.localizedDescription, privacy: .public)")
+            throw KeyStoreError.saveFailed(error)
         }
     }
 }

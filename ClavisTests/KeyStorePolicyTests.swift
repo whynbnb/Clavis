@@ -21,7 +21,7 @@ final class KeyStorePolicyTests: XCTestCase {
         try JSONEncoder.clavis.encode(file).write(to: url)
 
         let store = KeyStore(storageURL: url)
-        let changed = await store.updatePolicy(id: record.id, policy: .allowUntilQuit)
+        let changed = try await store.updatePolicy(id: record.id, policy: .allowUntilQuit)
         XCTAssertTrue(changed)
 
         let reloaded = KeyStore(storageURL: url)
@@ -48,7 +48,7 @@ final class KeyStorePolicyTests: XCTestCase {
         try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: url)
 
         let store = KeyStore(storageURL: url)
-        let changed = await store.updatePolicy(id: record.id, policy: .allowSilent)
+        let changed = try await store.updatePolicy(id: record.id, policy: .allowSilent)
         XCTAssertFalse(changed)
 
         let reloaded = KeyStore(storageURL: url)
@@ -75,7 +75,7 @@ final class KeyStorePolicyTests: XCTestCase {
         try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: url)
 
         let store = KeyStore(storageURL: url)
-        let changed = await store.updateSettings(
+        let changed = try await store.updateSettings(
             id: record.id,
             policy: .allowUntilQuit,
             approvalMode: .notificationOnly
@@ -107,7 +107,7 @@ final class KeyStorePolicyTests: XCTestCase {
         try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: url)
 
         let store = KeyStore(storageURL: url)
-        let changed = await store.updateSettings(
+        let changed = try await store.updateSettings(
             id: record.id,
             policy: .allowSilent,
             approvalMode: .notificationOnly
@@ -118,6 +118,96 @@ final class KeyStorePolicyTests: XCTestCase {
         let saved = await reloaded.record(id: record.id)
         XCTAssertEqual(saved?.accessPolicy, .ask)
         XCTAssertEqual(saved?.resolvedApprovalMode, .panelAndNotification)
+    }
+
+    func testConcurrentStoresDoNotOverwriteEachOther() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("keys.json")
+        let first = KeyRecord(
+            name: "First",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data([11]),
+            protection: .none,
+            accessPolicy: .ask,
+            policyEditable: true
+        )
+        let second = KeyRecord(
+            name: "Second",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data([12]),
+            protection: .none,
+            accessPolicy: .ask,
+            policyEditable: true
+        )
+        try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [first, second])).write(to: url)
+
+        // Simulates the UI and the daemon holding stale snapshots.
+        let uiStore = KeyStore(storageURL: url)
+        let daemonStore = KeyStore(storageURL: url)
+
+        _ = try await uiStore.updatePolicy(id: first.id, policy: .allowUntilQuit)
+        _ = try await daemonStore.updatePolicy(id: second.id, policy: .allowSilent)
+
+        let reloaded = KeyStore(storageURL: url)
+        let savedFirst = await reloaded.record(id: first.id)
+        let savedSecond = await reloaded.record(id: second.id)
+        XCTAssertEqual(savedFirst?.accessPolicy, .allowUntilQuit)
+        XCTAssertEqual(savedSecond?.accessPolicy, .allowSilent)
+    }
+
+    func testCorruptedFileIsNeverOverwritten() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("keys.json")
+        let damaged = Data("{ this is not json".utf8)
+        try damaged.write(to: url)
+
+        let store = KeyStore(storageURL: url)
+        do {
+            _ = try await store.updatePolicy(id: UUID(), policy: .allowSilent)
+            XCTFail("A damaged keys.json must reject writes")
+        } catch let error as KeyStoreError {
+            guard case .storageUnreadable = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+
+        XCTAssertEqual(try Data(contentsOf: url), damaged)
+    }
+
+    func testSaveFailureIsReported() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        // A regular file where a directory is needed makes the atomic write fail.
+        let blocker = directory.appendingPathComponent("blocked")
+        try Data([0]).write(to: blocker)
+        let url = blocker.appendingPathComponent("keys.json")
+
+        let store = KeyStore(storageURL: url)
+        let record = KeyRecord(
+            name: "Imported",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data([13]),
+            protection: .none
+        )
+        do {
+            try await store.importRecords([record])
+            XCTFail("Saving into a non-directory must fail")
+        } catch let error as KeyStoreError {
+            guard case .saveFailed = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
     }
 
     func testOldRecordWithoutPolicyEditableDefaultsToReadOnly() throws {

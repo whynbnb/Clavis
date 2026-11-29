@@ -150,7 +150,7 @@ actor AgentService {
                 clientKey: client.stableKey,
                 pin: decision.pin
             )
-            await keyStore.markUsed(id: record.id)
+            try? await keyStore.markUsed(id: record.id)
             await audit.append(
                 AuditEvent(
                     kind: .signApproved,

@@ -224,7 +224,7 @@ final class AppModel {
     }
 
     func refresh() async {
-        await keyStore.refreshAvailability()
+        try? await keyStore.refreshAvailability()
         keys = await keyStore.all()
         activities = await audit.snapshot()
         if !usingDaemon {
@@ -675,7 +675,11 @@ final class AppModel {
     }
 
     func updateKey(_ record: KeyRecord) async {
-        await keyStore.update(record)
+        do {
+            try await keyStore.update(record)
+        } catch {
+            report(L10n.t("无法保存密钥"), error.localizedDescription)
+        }
         await refresh()
         notifyKeysChanged()
     }
@@ -688,11 +692,16 @@ final class AppModel {
         guard record.kind != .yubikeyPIV,
               record.isPolicyEditable,
               record.accessPolicy != policy || record.resolvedApprovalMode != approvalMode else { return }
-        guard await keyStore.updateSettings(
-            id: record.id,
-            policy: policy,
-            approvalMode: approvalMode
-        ) else { return }
+        do {
+            guard try await keyStore.updateSettings(
+                id: record.id,
+                policy: policy,
+                approvalMode: approvalMode
+            ) else { return }
+        } catch {
+            report(L10n.t("无法保存密钥设置"), error.localizedDescription)
+            return
+        }
         await audit.append(
             AuditEvent(
                 kind: .keyPolicyChanged,
