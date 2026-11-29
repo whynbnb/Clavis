@@ -64,6 +64,7 @@
 		F1B2AF540CED64C7F5639EBE /* AgentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D73C54F8D4D75DF64959DFD8 /* AgentService.swift */; };
 		F30A63736C8EA9188596256C /* AuditLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8430FEEACE2B3DD8D7121120 /* AuditLog.swift */; };
 		F49BD3F8B9E906D8D70A382F /* KeyStorePolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1114C9E0855A7D37E589FC27 /* KeyStorePolicyTests.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* PIVParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E2F3A4B5C60718293A4B5C /* PIVParsingTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -85,6 +86,7 @@
 		084DB6DB347C464831DB5776 /* ApprovalPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalPanelController.swift; sourceTree = "<group>"; };
 		0D86D607031ED148E6FAF73D /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
 		1114C9E0855A7D37E589FC27 /* KeyStorePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyStorePolicyTests.swift; sourceTree = "<group>"; };
+		D1E2F3A4B5C60718293A4B5C /* PIVParsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PIVParsingTests.swift; sourceTree = "<group>"; };
 		114B8A42F86101960B391588 /* IntegrationSnippetsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationSnippetsTests.swift; sourceTree = "<group>"; };
 		11F22AD52CE76F0C4C30B31C /* AgentProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentProtocolTests.swift; sourceTree = "<group>"; };
 		128B63307B68E2E88D7B2E7C /* SSHWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHWire.swift; sourceTree = "<group>"; };
@@ -261,6 +263,7 @@
 				1114C9E0855A7D37E589FC27 /* KeyStorePolicyTests.swift */,
 				3975D2C40CD44CF04341683B /* LocalizationTests.swift */,
 				263710CE15569C4EA1670E70 /* MenuBarAndControlTests.swift */,
+				D1E2F3A4B5C60718293A4B5C /* PIVParsingTests.swift */,
 				4601E132C8111398E4F460DF /* OpenSSHKeyParserTests.swift */,
 				FFF7475C1630601764E518AF /* SSHFormatTests.swift */,
 			);
@@ -473,6 +476,7 @@
 				8EA10417F5A9DE77060FD7B2 /* KeychainServiceTests.swift in Sources */,
 				561F3867A05A1C67343EF703 /* LocalizationTests.swift in Sources */,
 				745C5A6CB3D178328D705E03 /* MenuBarAndControlTests.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* PIVParsingTests.swift in Sources */,
 				F00A853DE64CB1C8403346D6 /* OpenSSHKeyParserTests.swift in Sources */,
 				998BC5CDAE89ED8576D76FC0 /* SSHFormatTests.swift in Sources */,
 			);

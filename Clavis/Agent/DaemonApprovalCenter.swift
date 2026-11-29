@@ -13,6 +13,7 @@ final class DaemonApprovalCenter {
         let allow: Bool
         let remember: Bool
         let pin: Data?
+        var detail: String? = nil
     }
 
     private final class Pending {
@@ -169,7 +170,7 @@ final class DaemonApprovalCenter {
                     action: .deny,
                     pin: nil,
                     source: approvalSource(for: request),
-                    detail: L10n.t("用户拒绝")
+                    detail: decision.detail ?? L10n.t("用户拒绝")
                 )
             }
 
@@ -272,24 +273,51 @@ final class DaemonApprovalCenter {
     }
 
     private func waitForDecision(_ request: SignRequest, notifyUI: Bool) async -> RemoteDecision {
-        await withCheckedContinuation { continuation in
-            let timeout = max(settings.approvalTimeout, 5)
-            let timeoutTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                guard !Task.isCancelled, let self, self.pending[request.id] != nil else { return }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    // The SSH client already went away; resolve immediately so
+                    // no panel is presented for an abandoned request.
+                    continuation.resume(returning: RemoteDecision(
+                        allow: false,
+                        remember: false,
+                        pin: nil,
+                        detail: L10n.t("请求方已断开")
+                    ))
+                    return
+                }
+                let timeout = max(settings.approvalTimeout, 5)
+                let timeoutTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                    guard !Task.isCancelled, let self, self.pending[request.id] != nil else { return }
+                    self.finish(
+                        requestID: request.id,
+                        decision: RemoteDecision(allow: false, remember: false, pin: nil),
+                        endDetail: L10n.t("等待用户确认超时")
+                    )
+                }
+                pending[request.id] = Pending(
+                    request: request,
+                    continuation: continuation,
+                    timeoutTask: timeoutTask
+                )
+                if notifyUI {
+                    send(ControlMessage(kind: .signRequest, request: request))
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, self.pending[request.id] != nil else { return }
                 self.finish(
                     requestID: request.id,
-                    decision: RemoteDecision(allow: false, remember: false, pin: nil),
-                    endDetail: L10n.t("等待用户确认超时")
+                    decision: RemoteDecision(
+                        allow: false,
+                        remember: false,
+                        pin: nil,
+                        detail: L10n.t("请求方已断开")
+                    ),
+                    endDetail: L10n.t("请求方已断开")
                 )
-            }
-            pending[request.id] = Pending(
-                request: request,
-                continuation: continuation,
-                timeoutTask: timeoutTask
-            )
-            if notifyUI {
-                send(ControlMessage(kind: .signRequest, request: request))
             }
         }
     }

@@ -243,8 +243,10 @@ enum KeychainService {
             if status == errSecItemNotFound { throw KeychainError.missingItem }
             throw KeychainError.status(status, L10n.t("读取 Secure Enclave 密钥"))
         }
-        guard let key = result as! SecKey? else { throw KeychainError.missingItem }
-        return key
+        guard let result, CFGetTypeID(result) == SecKeyGetTypeID() else {
+            throw KeychainError.missingItem
+        }
+        return result as! SecKey
     }
 
     static func deleteSecureEnclaveKey(id: UUID) throws {
@@ -271,7 +273,10 @@ enum KeychainService {
         ])
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let key = result as! SecKey? else { return nil }
+        guard status == errSecSuccess,
+              let result,
+              CFGetTypeID(result) == SecKeyGetTypeID() else { return nil }
+        let key = result as! SecKey
         guard let publicKey = SecKeyCopyPublicKey(key) else { return nil }
         var error: Unmanaged<CFError>?
         guard let x963 = SecKeyCopyExternalRepresentation(publicKey, &error) as Data? else { return nil }

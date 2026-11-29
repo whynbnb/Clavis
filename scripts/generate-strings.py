@@ -454,6 +454,7 @@ T = {
 "Touch ID 已锁定，请使用登录密码解锁": "Touch ID is locked; unlock it with your login password",
 "仅支持 nistp256 曲线。": "Only the nistp256 curve is supported.",
 "会话授权有效": "Session grant is valid",
+"请求方已断开": "The requesting client disconnected",
 "待确认的签名请求过多，请稍后重试": "Too many signature requests are waiting for approval. Try again shortly.",
 "公钥与记录不匹配，已拒绝签名。": "The public key does not match the record; signing was refused.",
 "写入软件密钥": "Write software key",

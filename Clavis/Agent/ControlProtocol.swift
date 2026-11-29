@@ -384,9 +384,16 @@ final class ControlServer: @unchecked Sendable {
                 close(clientFD)
                 continue
             }
+            // Re-check capacity/listener per socket. One accept wake-up can
+            // drain a whole backlog, and `stop()` may have run concurrently.
             stateLock.lock()
+            let stillListening = listenerFD == fd
             let atCapacity = clients.count >= Self.maxClients
             stateLock.unlock()
+            if !stillListening {
+                close(clientFD)
+                return
+            }
             if atCapacity {
                 close(clientFD)
                 continue
@@ -401,6 +408,11 @@ final class ControlServer: @unchecked Sendable {
                 }
             )
             stateLock.lock()
+            guard listenerFD == fd else {
+                stateLock.unlock()
+                channel.close()
+                return
+            }
             clients[clientFD] = channel
             let connected = !clients.isEmpty
             stateLock.unlock()

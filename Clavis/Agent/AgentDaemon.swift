@@ -80,9 +80,9 @@ final class AgentDaemon {
     private let signer = SigningService.shared
     private let settingsStore = SettingsStore()
 
-    private var approval: DaemonApprovalCenter!
-    private var agentService: AgentService!
-    private var control: ControlServer!
+    private var approval: DaemonApprovalCenter?
+    private var agentService: AgentService?
+    private var control: ControlServer?
     private var server: AgentServer?
 
     private var locked = false
@@ -115,13 +115,13 @@ final class AgentDaemon {
                 await MainActor.run {
                     guard let self else { return }
                     self.locked = true
-                    self.approval.cancelAll(detail: L10n.t("Agent 已锁定"))
+                    self.approval?.cancelAll(detail: L10n.t("Agent 已锁定"))
                     self.sendStatus()
                 }
             }
         )
 
-        control = ControlServer(
+        let control = ControlServer(
             onMessage: { [weak self] message in
                 Task { @MainActor in self?.handle(message) }
             },
@@ -136,12 +136,13 @@ final class AgentDaemon {
             }
         )
         try control.start()
+        self.control = control
 
-        approval.send = { [weak self] message in
-            Task { @MainActor in self?.control.send(message) }
+        approval?.send = { [weak self] message in
+            Task { @MainActor in self?.control?.send(message) }
         }
-        approval.hasUIClient = { [weak self] in
-            self?.control.hasClient ?? false
+        approval?.hasUIClient = { [weak self] in
+            self?.control?.hasClient ?? false
         }
 
         installLockObservers()
@@ -155,10 +156,10 @@ final class AgentDaemon {
     func shutdown() {
         guard !shuttingDown else { return }
         shuttingDown = true
-        approval.cancelAll(detail: L10n.t("后台 Agent 已停止"))
+        approval?.cancelAll(detail: L10n.t("后台 Agent 已停止"))
         server?.stop()
         server = nil
-        control.stop()
+        control?.stop()
         DaemonLock.release()
         ClavisLog.agent.info("Background agent daemon stopped")
         exit(0)
@@ -218,7 +219,7 @@ final class AgentDaemon {
     private func lockAgent(reason: String) {
         guard !locked, !shuttingDown else { return }
         Task {
-            await agentService.setLocked(true, detail: reason)
+            await agentService?.setLocked(true, detail: reason)
             await MainActor.run {
                 self.locked = true
                 self.sendStatus()
@@ -227,9 +228,8 @@ final class AgentDaemon {
     }
 
     private func startAgent() {
-        guard server == nil, agentEnabled, !shuttingDown else { return }
+        guard server == nil, agentEnabled, !shuttingDown, let service = agentService else { return }
         do {
-            let service = agentService!
             let server = AgentServer { [weak self] request, client in
                 let response = await service.handle(request, client: client)
                 await MainActor.run {
@@ -290,13 +290,13 @@ final class AgentDaemon {
         switch message.kind {
         case .hello:
             sendStatus()
-            approval.resendPending()
+            approval?.resendPending()
             send(ControlMessage(kind: .settings, snapshot: settingsSnapshot))
 
         case .settings:
             if let snapshot = message.snapshot {
                 settingsSnapshot = snapshot
-                approval.updateSettings(snapshot)
+                approval?.updateSettings(snapshot)
             }
 
         case .reloadKeys:
@@ -310,7 +310,7 @@ final class AgentDaemon {
 
         case .unlock:
             Task {
-                await agentService.setLocked(false, detail: L10n.t("用户在界面认证后解锁"))
+                await agentService?.setLocked(false, detail: L10n.t("用户在界面认证后解锁"))
                 await MainActor.run {
                     self.locked = false
                     self.sendStatus()
@@ -333,7 +333,7 @@ final class AgentDaemon {
 
         case .approvalDecision:
             guard let requestID = message.requestID, let allow = message.allow else { return }
-            approval.receiveDecision(
+            approval?.receiveDecision(
                 requestID: requestID,
                 allow: allow,
                 remember: message.remember ?? false,
@@ -353,12 +353,12 @@ final class AgentDaemon {
         if connected {
             sendStatus()
             send(ControlMessage(kind: .settings, snapshot: settingsSnapshot))
-            approval.resendPending()
+            approval?.resendPending()
         }
     }
 
     private func sendStatus() {
-        control.send(
+        control?.send(
             ControlMessage(
                 kind: .status,
                 agentRunning: server != nil,
@@ -368,12 +368,12 @@ final class AgentDaemon {
     }
 
     private func send(_ message: ControlMessage) {
-        control.send(message)
+        control?.send(message)
     }
 
     private func notifyDataChanged() {
-        control.send(ControlMessage(kind: .keysChanged))
-        control.send(ControlMessage(kind: .auditChanged))
+        control?.send(ControlMessage(kind: .keysChanged))
+        control?.send(ControlMessage(kind: .auditChanged))
     }
 }
 

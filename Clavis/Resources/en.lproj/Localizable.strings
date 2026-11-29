@@ -481,6 +481,7 @@
 "语言与外观" = "Language & Appearance";
 "请把备份文件和口令分开保存。" = "Keep the backup file and passphrase separate.";
 "请求已结束" = "Request ended";
+"请求方已断开" = "The requesting client disconnected";
 "请求权限" = "Request Permission";
 "请求的密钥不在 agent 中" = "Requested key is not in the agent";
 "请求通知权限" = "Request Notification Permission";

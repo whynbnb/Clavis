@@ -210,9 +210,29 @@ final class ApprovalCenter {
             )
         }
 
-        return await withCheckedContinuation { continuation in
-            present(request, localCompletion: { continuation.resume(returning: $0) })
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: Self.abandonedDecision)
+                    return
+                }
+                present(request, localCompletion: { continuation.resume(returning: $0) })
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.resolve(requestID: request.id, decision: Self.abandonedDecision)
+            }
         }
+    }
+
+    /// Used when the SSH client disconnects while its request is waiting.
+    private static var abandonedDecision: ApprovalDecision {
+        ApprovalDecision(
+            action: .deny,
+            pin: nil,
+            source: .automatic,
+            detail: L10n.t("请求方已断开")
+        )
     }
 
     // MARK: - Remote requests (background agent)

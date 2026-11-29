@@ -1,5 +1,6 @@
 import Foundation
 import OSLog
+import Darwin
 
 enum AuditKind: String, Codable, Sendable {
     case signApproved
@@ -113,7 +114,9 @@ actor AuditLog {
 
     func clear() {
         events.removeAll()
-        try? FileManager.default.removeItem(at: AppPaths.auditFile)
+        Self.withFileLock {
+            try? FileManager.default.removeItem(at: AppPaths.auditFile)
+        }
         lastLoadedModificationDate = nil
     }
 
@@ -131,42 +134,47 @@ actor AuditLog {
     }
 
     private func appendToDisk(_ event: AuditEvent) {
-        guard let data = try? JSONEncoder.clavis.encode(event),
-              var line = String(data: data, encoding: .utf8) else { return }
-        line = line.replacingOccurrences(of: "\n", with: " ")
-        guard let lineData = (line + "\n").data(using: .utf8) else { return }
-
-        let url = AppPaths.auditFile
-        if !FileManager.default.fileExists(atPath: url.path) {
-            FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
-        }
-        if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber,
-           size.intValue > maximumFileSize {
-            rotate()
-        }
-        // O_APPEND keeps lines from the UI and the background agent from
-        // overwriting each other.
-        let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o600)
-        guard fd >= 0 else { return }
-        lineData.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            var written = 0
-            while written < raw.count {
-                let result = write(fd, base.advanced(by: written), raw.count - written)
-                if result > 0 {
-                    written += result
-                } else if result < 0 && errno == EINTR {
-                    continue
-                } else {
-                    break
+        // Rotating or appending while the other process appends must not
+        // replace a file an O_APPEND write is still targeting.
+        Self.withFileLock {
+            let url = AppPaths.auditFile
+            if !FileManager.default.fileExists(atPath: url.path) {
+                FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
+            }
+            if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber,
+               size.intValue > maximumFileSize {
+                rotateLocked()
+            }
+            guard let data = try? JSONEncoder.clavis.encode(event),
+                  var line = String(data: data, encoding: .utf8) else { return }
+            line = line.replacingOccurrences(of: "\n", with: " ")
+            guard let lineData = (line + "\n").data(using: .utf8) else { return }
+            // O_APPEND keeps lines from the UI and the background agent from
+            // overwriting each other.
+            let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o600)
+            guard fd >= 0 else { return }
+            lineData.withUnsafeBytes { raw in
+                guard let base = raw.baseAddress else { return }
+                var written = 0
+                while written < raw.count {
+                    let result = write(fd, base.advanced(by: written), raw.count - written)
+                    if result > 0 {
+                        written += result
+                    } else if result < 0 && errno == EINTR {
+                        continue
+                    } else {
+                        break
+                    }
                 }
             }
+            close(fd)
         }
-        close(fd)
     }
 
-    private func rotate() {
-        let recent = Array(events.suffix(1_000))
+    private func rotateLocked() {
+        // Read the shared file again: the other process may have appended
+        // events this instance has not seen yet.
+        let recent = Array(Self.loadRecent().suffix(1_000))
         let lines = recent.compactMap { event -> String? in
             guard let data = try? JSONEncoder.clavis.encode(event),
                   var line = String(data: data, encoding: .utf8) else { return nil }
@@ -175,6 +183,33 @@ actor AuditLog {
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: AppPaths.auditFile, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: AppPaths.auditFile.path)
+        if !recent.isEmpty {
+            events = recent
+        }
+        lastLoadedModificationDate = Self.modificationDate()
+    }
+
+    /// Cross-process `flock` for the audit file. The UI and the background
+    /// agent both append; without it a rotation in one process can drop the
+    /// other process's events.
+    private static func withFileLock<T>(_ body: () throws -> T) rethrows -> T {
+        let url = AppPaths.auditFile
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let lockURL = url.deletingLastPathComponent()
+            .appendingPathComponent(url.lastPathComponent + ".lock")
+        let fd = open(lockURL.path, O_CREAT | O_RDWR, 0o600)
+        guard fd >= 0 else { return try body() }
+        defer {
+            flock(fd, LOCK_UN)
+            close(fd)
+        }
+        while flock(fd, LOCK_EX) != 0 {
+            if errno != EINTR { break }
+        }
+        return try body()
     }
 
     private static func loadRecent() -> [AuditEvent] {

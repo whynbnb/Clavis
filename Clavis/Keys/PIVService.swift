@@ -88,7 +88,7 @@ actor PIVService {
                 apdu.append(0x00)
                 let response = try await transmit(apdu, on: card)
                 let nodes = TLV.parse(response)
-                guard let signature = nodes.find(tag: 0x82)?.value ?? Optional(response) else {
+                guard let signature = nodes.find(tag: 0x82)?.value else {
                     throw PIVError.noSignature
                 }
                 if signature.count >= 64 { return signature }

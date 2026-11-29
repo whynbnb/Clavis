@@ -238,6 +238,9 @@ private final class AgentConnection: @unchecked Sendable {
     private var processing = false
     private var closed = false
     private var lastActivity = Date()
+    /// The handler currently waiting for approval/signing. Cancelling it lets
+    /// the approval centers drop the panel as soon as the SSH client leaves.
+    private var handlerTask: Task<Void, Never>?
 
     init(
         fileDescriptor: Int32,
@@ -289,6 +292,8 @@ private final class AgentConnection: @unchecked Sendable {
         timer = nil
         pending.removeAll()
         buffer.removeAll(keepingCapacity: false)
+        handlerTask?.cancel()
+        handlerTask = nil
         onClose(fd)
     }
 
@@ -346,7 +351,7 @@ private final class AgentConnection: @unchecked Sendable {
         }
         let payload = pending.removeFirst()
 
-        Task { [weak self] in
+        handlerTask = Task { [weak self] in
             guard let self else { return }
             let response: Data
             do {
@@ -357,6 +362,7 @@ private final class AgentConnection: @unchecked Sendable {
                 response = AgentProtocol.failure
             }
             self.queue.async {
+                self.handlerTask = nil
                 guard !self.closed else { return }
                 self.lastActivity = Date()
                 if self.writeAll(AgentConnection.frame(response)) {
