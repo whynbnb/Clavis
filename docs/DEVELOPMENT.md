@@ -165,6 +165,7 @@ Compiled only under `#if DEBUG`; not present in release builds:
 | `CLAVIS_DEV_PAGE` | Open a sidebar page on launch: `overview` / `keys` / `activity` |
 | `CLAVIS_DEV_SETTINGS_TAB` | Open Settings on a tab: `general` / `agent` / `approval` / `security` / `backup` |
 | `CLAVIS_DEV_RESET_PREFS=1` | Reset language and theme to Follow System on launch; keys are untouched |
+| `CLAVIS_DEV_CLEAR_AUDIT=1` | Clear the activity log on launch; keys are untouched |
 | `CLAVIS_DEV_REGISTER_AGENT=1` | Register the background-agent login item (debug) |
 | `CLAVIS_DEV_UNREGISTER_AGENT=1` | Unregister the background-agent login item (debug) |
 | `CLAVIS_DEV_SHOW_MENUBAR_PANEL=1` | Open the menu bar panel after launch |

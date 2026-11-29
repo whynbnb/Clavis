@@ -162,6 +162,7 @@ swift Tools/GenerateAppIcon.swift
 | `CLAVIS_DEV_PAGE` | 启动时打开指定页面：`overview` / `keys` / `activity` |
 | `CLAVIS_DEV_SETTINGS_TAB` | 启动时打开设置的指定标签页：`general` / `agent` / `approval` / `security` / `backup` |
 | `CLAVIS_DEV_RESET_PREFS=1` | 启动时把语言和主题恢复为「跟随系统」，不影响密钥 |
+| `CLAVIS_DEV_CLEAR_AUDIT=1` | 启动时清空活动日志，不影响密钥 |
 | `CLAVIS_DEV_REGISTER_AGENT=1` | 注册后台 Agent 登录项（调试） |
 | `CLAVIS_DEV_UNREGISTER_AGENT=1` | 注销后台 Agent 登录项（调试） |
 | `CLAVIS_DEV_SHOW_MENUBAR_PANEL=1` | 启动后自动打开菜单栏面板 |

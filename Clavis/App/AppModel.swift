@@ -66,6 +66,9 @@ final class AppModel {
             UserDefaults.standard.removeObject(forKey: AppTheme.defaultsKey)
             UserDefaults.standard.removeObject(forKey: "clavis.backgroundLaunchRequestedAt")
         }
+        if ProcessInfo.processInfo.environment["CLAVIS_DEV_CLEAR_AUDIT"] == "1" {
+            try? FileManager.default.removeItem(at: AppPaths.auditFile)
+        }
         guard ProcessInfo.processInfo.environment["CLAVIS_DEV_RESET"] == "1" else { return }
         if let data = try? Data(contentsOf: AppPaths.keysFile),
            let file = try? JSONDecoder.clavis.decode(KeyFile.self, from: data) {
