@@ -29,12 +29,16 @@ final class AppModel {
     var notificationStatus: UNAuthorizationStatus = .notDetermined
     var launchAtLogin = false
     var launchAtLoginStatus: SMAppService.Status = .notRegistered
+    /// Inline failure shown under the matching switch. Login-item problems are
+    /// deliberately not alerts: the user only needs to see that the switch did
+    /// not take effect, right where they flipped it.
+    var launchAtLoginError: String?
     var backgroundAgentAtLogin = false
     var backgroundAgentLoginStatus: SMAppService.Status = .notRegistered
+    var backgroundAgentLoginError: String?
     var isBusy = false
     var alertTitle = "Clavis"
     var alertMessage: String?
-    var alertOffersLoginItems = false
     /// Which section the integrations window should reveal next.
     var integrationSection: IntegrationSection = .terminal
 
@@ -159,16 +163,16 @@ final class AppModel {
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_REGISTER_AGENT"] == "1" {
             setBackgroundAgentAtLogin(true)
-            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus))")
+            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus)) error: \(backgroundAgentLoginError ?? "nil")")
         }
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_UNREGISTER_AGENT"] == "1" {
             try? await SMAppService.agent(plistName: Self.backgroundAgentPlist).unregister()
             refreshBackgroundAgentLoginStatus()
-            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus))")
+            devLog("background agent login status: \(String(describing: backgroundAgentLoginStatus)) error: \(backgroundAgentLoginError ?? "nil")")
         }
         if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_LAUNCH_AT_LOGIN"] {
             setLaunchAtLogin(raw == "1")
-            devLog("launch at login status: \(String(describing: launchAtLoginStatus))")
+            devLog("launch at login status: \(String(describing: launchAtLoginStatus)) error: \(launchAtLoginError ?? "nil")")
         }
         #endif
         installObservers()
@@ -849,6 +853,9 @@ final class AppModel {
         let status = SMAppService.mainApp.status
         launchAtLoginStatus = status
         launchAtLogin = status == .enabled
+        if status == .enabled || status == .requiresApproval {
+            launchAtLoginError = nil
+        }
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -859,6 +866,9 @@ final class AppModel {
         let status = SMAppService.agent(plistName: Self.backgroundAgentPlist).status
         backgroundAgentLoginStatus = status
         backgroundAgentAtLogin = status == .enabled
+        if status == .enabled || status == .requiresApproval {
+            backgroundAgentLoginError = nil
+        }
     }
 
     func setBackgroundAgentAtLogin(_ enabled: Bool) {
@@ -907,6 +917,7 @@ final class AppModel {
     /// never run destructive resets.
     private func applyLoginItem(_ target: LoginItemTarget, enabled: Bool) {
         loginItemDesired[target] = enabled
+        setLoginItemError(nil, for: target)
         let service = loginItem(target)
         do {
             if enabled {
@@ -922,11 +933,14 @@ final class AppModel {
             refreshLoginItem(target)
             let status = loginItemStatus(target)
             if status == .enabled { return }
-            if status == .requiresApproval {
-                presentLoginItemApproval(target)
-                return
-            }
-            presentLoginItemFailure(target, error: error)
+            if status == .requiresApproval { return }
+            setLoginItemError(
+                L10n.t(
+                    "登录项设置失败（%@），请在系统设置的「登录项与扩展」中允许 Clavis。",
+                    "\(nsError.domain) \(nsError.code)"
+                ),
+                for: target
+            )
             return
         }
         refreshLoginItemAfterChange(target, enabled: enabled)
@@ -945,13 +959,16 @@ final class AppModel {
             }
             guard self.loginItemDesired[target] == enabled else { return }
             self.refreshLoginItem(target)
-            if status == .requiresApproval {
-                self.presentLoginItemApproval(target)
-            } else if enabled, status != .enabled {
+            if status == .requiresApproval || !enabled || status == .enabled {
+                self.setLoginItemError(nil, for: target)
+            } else {
                 // macOS accepted register() but never applied it. This is the
-                // BTM/launchd desync some releases exhibit; surface it instead
-                // of silently flipping the switch back.
-                self.presentLoginItemDesync(target)
+                // BTM/launchd desync some releases exhibit; show it under the
+                // switch instead of silently flipping the toggle back.
+                self.setLoginItemError(
+                    L10n.t("登录项尚未生效，请在系统设置的「登录项与扩展」中检查 Clavis。"),
+                    for: target
+                )
             }
         }
     }
@@ -961,52 +978,13 @@ final class AppModel {
         refreshBackgroundAgentLoginStatus()
     }
 
-    private func presentLoginItemApproval(_ target: LoginItemTarget) {
-        let item = switch target {
-        case .mainApp: L10n.t("登录时启动 Clavis")
-        case .backgroundAgent: L10n.t("登录时启动后台 Agent")
-        }
-        presentLoginItemAlert(
-            title: L10n.t("需要在系统设置中允许登录项"),
-            message: L10n.t("「%@」已登记，正在等待你在系统设置的「登录项」中允许。", item)
-        )
-    }
-
-    private func presentLoginItemFailure(_ target: LoginItemTarget, error: Error) {
-        let title = switch target {
-        case .mainApp: L10n.t("登录项设置失败")
-        case .backgroundAgent: L10n.t("后台 Agent 登录项设置失败")
-        }
-        let hint = L10n.t("macOS 拒绝了这个登录项。请在系统设置的「登录项与扩展」中允许 Clavis（「登录项」或「允许在后台」）；如果列表中没有 Clavis，请确认 App 位于「应用程序」文件夹并重新打开。Clavis 不会修改或清除其他 App 的登录项。")
-        let nsError = error as NSError
-        presentLoginItemAlert(
-            title: title,
-            message: hint + "\n\n" + "\(nsError.domain) (\(nsError.code)): " + error.localizedDescription
-        )
-    }
-
-    /// `register()` succeeded but the system never reported the item as
-    /// enabled. Explain the desync rather than silently reverting the toggle.
-    private func presentLoginItemDesync(_ target: LoginItemTarget) {
-        let title = switch target {
-        case .mainApp: L10n.t("登录项尚未生效")
-        case .backgroundAgent: L10n.t("后台 Agent 登录项尚未生效")
-        }
-        let hint = switch target {
+    private func setLoginItemError(_ message: String?, for target: LoginItemTarget) {
+        switch target {
         case .mainApp:
-            L10n.t("macOS 接受了请求，但系统登录项没有同步生效。请打开「登录项与扩展」检查 Clavis；也可以点「+」手动把 Clavis 添加到「登录时打开」。Clavis 不会修改或清除其他 App 的登录项。")
+            launchAtLoginError = message
         case .backgroundAgent:
-            L10n.t("macOS 接受了请求，但系统后台项没有同步生效。请打开「登录项与扩展」，在「允许在后台」中允许 Clavis。Clavis 不会修改或清除其他 App 的登录项。")
+            backgroundAgentLoginError = message
         }
-        presentLoginItemAlert(title: title, message: hint)
-    }
-
-    private func presentLoginItemAlert(title: String, message: String) {
-        report(title, message, offersLoginItems: true)
-        // The alert lives on the main window; make sure it is visible even
-        // when the switch was flipped from Settings or the menu bar.
-        AppWindowBridge.shared.openMain?()
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     // MARK: - Helpers
@@ -1016,15 +994,13 @@ final class AppModel {
         NSPasteboard.general.setString(string, forType: .string)
     }
 
-    func report(_ title: String, _ message: String, offersLoginItems: Bool = false) {
+    func report(_ title: String, _ message: String) {
         alertTitle = title
         alertMessage = message
-        alertOffersLoginItems = offersLoginItems
     }
 
     func clearAlert() {
         alertMessage = nil
-        alertOffersLoginItems = false
     }
 
     #if DEBUG

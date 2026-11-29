@@ -126,6 +126,9 @@ struct SettingsView: View {
                     set: { model.setLaunchAtLogin($0) }
                 ))
                 loginItemStatusLine(model.launchAtLoginStatus)
+                if let error = model.launchAtLoginError {
+                    loginItemErrorLine(error)
+                }
                 if model.launchAtLoginStatus == .requiresApproval {
                     loginItemApprovalHint
                 }
@@ -134,6 +137,9 @@ struct SettingsView: View {
                     set: { model.setBackgroundAgentAtLogin($0) }
                 ))
                 loginItemStatusLine(model.backgroundAgentLoginStatus)
+                if let error = model.backgroundAgentLoginError {
+                    loginItemErrorLine(error)
+                }
                 Text("后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -186,6 +192,16 @@ struct SettingsView: View {
         Text(statusDescription(status))
             .font(.caption2)
             .foregroundStyle(status == .requiresApproval ? Color.orange : Color.secondary)
+    }
+
+    /// Inline feedback for a switch that macOS refused. Kept next to the
+    /// affected switch instead of raising an alert, so repeated attempts never
+    /// stack dialogs on top of each other.
+    private func loginItemErrorLine(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption)
+            .foregroundStyle(.red)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func statusDescription(_ status: SMAppService.Status) -> String {
