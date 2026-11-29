@@ -2,7 +2,7 @@
 
 **English** · [简体中文](GUIDE.zh-CN.md)
 
-Detailed usage for Clavis 1.0. For the overview, see the [README](../README.md).
+Detailed usage for Clavis 1.1. For the overview, see the [README](../README.md).
 
 ## First use
 
@@ -94,7 +94,7 @@ items but creates no SwiftUI/AppKit window. It keeps the agent socket open, answ
 - **Left-click** the icon opens the panel: **Open Clavis** is in the top-right corner,
   followed by two switches — lock/unlock and stop/start — plus any pending requests.
 - **Right-click** opens the menu: **Unlock**, **Start**, **Launch at Login** (checkmarks
-  show the active states), then **Settings**, **About 1.0 (1)**, **Restart**, **Quit App**,
+  show the active states), then **Settings**, **About 1.1 (2)**, **Restart**, **Quit App**,
   and **Quit Completely**.
 - **Always in Menu Bar** keeps the UI process and icon alive.
 - **Hidden Until Needed** hides the icon after the display duration; the UI process stays available.
