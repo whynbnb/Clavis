@@ -85,6 +85,10 @@ struct AgentStateToggle: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(controlSize)
+                // Startup changes several agent states in quick succession.
+                // Animating every flip makes the switch look like it is
+                // twitching; these are status toggles, so snap to the value.
+                .animation(nil, value: isOn)
             Text(onLabel)
                 .font(controlSize == .regular ? .callout : .caption)
                 .foregroundStyle(isOn ? .primary : .secondary)
@@ -116,7 +120,10 @@ struct AgentLockToggle: View {
     }
 }
 
-/// Stop/enable switch for the SSH agent runtime.
+/// Stop/enable switch for the SSH agent runtime. It reflects the persisted
+/// intent rather than the instantaneous process state: at launch the switch is
+/// already in its saved position, so it does not animate from off to on while
+/// the agent starts. The status line reports the actual running/stopped state.
 struct AgentRunningToggle: View {
     @Environment(AppModel.self) private var model
     var controlSize: ControlSize = .small
@@ -126,7 +133,7 @@ struct AgentRunningToggle: View {
             offLabel: L10n.t("停用"),
             onLabel: L10n.t("启用"),
             isOn: Binding(
-                get: { model.agentRunning },
+                get: { model.settings.agentEnabled },
                 set: { model.setAgentEnabled($0) }
             ),
             controlSize: controlSize

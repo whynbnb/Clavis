@@ -617,7 +617,15 @@ final class AppModel {
         case .status:
             usingDaemon = true
             daemonConnected = true
-            if let running = message.agentRunning { agentRunning = running }
+            if let running = message.agentRunning {
+                // During the handover the daemon briefly reports “not
+                // listening” before the in-process server releases the
+                // socket. Keep the UI stable while the local server still
+                // serves; only accept “stopped” once it has been stopped.
+                if running || localServer == nil {
+                    agentRunning = running
+                }
+            }
             if let locked = message.locked {
                 if locked && !self.locked {
                     ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
