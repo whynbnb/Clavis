@@ -164,7 +164,7 @@
 "删除前请确认服务器上的 authorized_keys 已更新。" = "Make sure authorized_keys on the server is updated before deleting.";
 "删除密钥" = "Delete Key";
 "删除软件密钥" = "Delete software key";
-"到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。后台 Agent 始终继续监听，有新的签名请求时会重新显示菜单栏。" = "After the delay the menu bar icon hides; “Quit After Use” also ends the interface process. The background agent keeps listening and shows the menu bar again when a new signature request arrives.";
+"到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。若已启用「后台 Agent」登录项，后台 Agent 会继续监听，有新的签名请求时会重新显示菜单栏。" = "After the delay the menu bar icon hides; “Quit After Use” also ends the interface process. If the “Background Agent” login item is enabled, the background agent keeps listening and shows the menu bar again when a new signature request arrives.";
 "刷新" = "Refresh";
 "取消" = "Cancel";
 "受保护" = "Protected";

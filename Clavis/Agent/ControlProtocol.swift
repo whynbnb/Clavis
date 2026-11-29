@@ -606,23 +606,10 @@ final class ControlClient {
 
 // MARK: - Daemon launcher (UI process)
 
-enum DebuggerCheck {
-    /// A sandboxed process spawned as a child of a debugged app can abort in
-    /// libsecinit before `main`. Under a debugger we therefore prefer a
-    /// LaunchServices instance (a normal sandbox) and fall back to the
-    /// in-process agent instead of spawning a child.
-    static var isBeingDebugged: Bool {
-        let environment = ProcessInfo.processInfo.environment
-        if environment["__XCODE_BUILT_PRODUCTS_DIR_PATHS"] != nil { return true }
-        if environment["DYLD_INSERT_LIBRARIES"]?.contains("Xcode") == true { return true }
-        var info = kinfo_proc()
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
-        var size = MemoryLayout<kinfo_proc>.stride
-        let result = sysctl(&mib, u_int(mib.count), &info, &size, nil, 0)
-        return result == 0 && (info.kp_proc.p_flag & P_TRACED) != 0
-    }
-}
-
+/// Helpers for the *persistent* background agent. The daemon is started by
+/// launchd through the `SMAppService.agent` login item, never as a child of
+/// the UI: a child of this sandboxed app re-applies its app-sandbox profile
+/// and traps in libsecinit (`SYSCALL_SET_USERLAND_PROFILE`) before `main`.
 enum DaemonLauncher {
     static func isRunning() -> Bool {
         UnixSocketAddress.isAlive(path: AppPaths.controlSocketURL.path)
@@ -669,9 +656,9 @@ enum DaemonLauncher {
         return true
     }
 
-    /// Wait for the stale daemon to release the sockets before launching a
-    /// replacement. The old process also retires itself when it rejects the
-    /// control handshake, but that happens slightly after the connect attempt.
+    /// Wait for the stale daemon to release the sockets before starting an
+    /// in-process agent. The old process also retires itself when it rejects
+    /// the control handshake, but that happens slightly after the connect.
     static func waitUntilStopped(timeout: TimeInterval) async {
         let deadline = Date().addingTimeInterval(max(timeout, 0))
         while Date() < deadline {
@@ -681,8 +668,8 @@ enum DaemonLauncher {
     }
 
     /// Ask the running daemon to stop without the control channel. Used by
-    /// “完全退出” while the channel is reconnecting: the daemon is our own
-    /// child / same-user Clavis process, so SIGTERM is enough.
+    /// “完全退出” while the channel is reconnecting: the daemon is a same-user
+    /// Clavis process, so SIGTERM is enough.
     static func requestShutdown() {
         guard let pid = daemonPID(), pid != getpid() else { return }
         if let rawPath = ClientIdentityResolver.executablePath(pid: pid) {
@@ -718,54 +705,5 @@ enum DaemonLauncher {
             return nil
         }
         return pid
-    }
-
-    /// Starts the background agent as a detached child of this process. The
-    /// child keeps running if the UI quits, which is what makes the agent
-    /// independent of the window and menu bar.
-    ///
-    /// A sandboxed child of a debugged process can abort in libsecinit before
-    /// `main` (`SYSCALL_SET_USERLAND_PROFILE`). While a debugger is attached we
-    /// therefore leave the agent in-process instead of spawning a child.
-    @discardableResult
-    static func ensureRunning() -> Bool {
-        if isRunning() { return true }
-        guard !DebuggerCheck.isBeingDebugged else { return false }
-        guard let executable = Bundle.main.executableURL else { return false }
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = ["--agent-daemon"]
-        var environment = ProcessInfo.processInfo.environment
-        environment["CLAVIS_DAEMON"] = "1"
-        process.environment = environment
-        process.standardInput = FileHandle.nullDevice
-        if let log = daemonLogHandle() {
-            process.standardOutput = log
-            process.standardError = log
-        } else {
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = FileHandle.nullDevice
-        }
-        do {
-            try process.run()
-            return true
-        } catch {
-            ClavisLog.agent.error("Failed to launch agent daemon: \(error.localizedDescription, privacy: .public)")
-            return false
-        }
-    }
-
-    private static func daemonLogHandle() -> FileHandle? {
-        #if DEBUG
-        let url = AppPaths.supportDirectory.appendingPathComponent("agent-daemon.log")
-        if !FileManager.default.fileExists(atPath: url.path) {
-            FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
-        }
-        let handle = try? FileHandle(forWritingTo: url)
-        _ = try? handle?.seekToEnd()
-        return handle
-        #else
-        return nil
-        #endif
     }
 }

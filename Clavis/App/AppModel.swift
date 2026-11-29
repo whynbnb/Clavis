@@ -174,7 +174,13 @@ final class AppModel {
                 if DaemonLauncher.retireStaleDaemonIfNeeded() {
                     try? await Task.sleep(for: .milliseconds(300))
                 }
-                _ = DaemonLauncher.ensureRunning()
+                // Keep signing available while the daemon is down. If a
+                // replacement daemon appears, `applyDaemonSettings` stops this
+                // in-process server again.
+                if self.localServer == nil {
+                    self.usingDaemon = false
+                    self.startLocalAgent()
+                }
                 self.control.beginReconnecting()
             }
         }
@@ -235,7 +241,7 @@ final class AppModel {
     // MARK: - Backend lifecycle
 
     /// Connects to the long-lived background agent. Falls back to an
-    /// in-process server only if the daemon cannot be started at all.
+    /// in-process server when no daemon is running.
     private func startBackend() async {
         guard settings.agentEnabled else {
             agentRunning = false
@@ -248,9 +254,10 @@ final class AppModel {
             return
         }
 
-        // An existing daemon connects immediately. Otherwise start the daemon
-        // and keep a local server alive until the handover completes; a Debug
-        // build can take a few seconds to launch the separate process.
+        // An existing daemon (started by launchd through the background-agent
+        // login item) connects immediately. Never start it as a child of this
+        // sandboxed app: the child re-applies the app-sandbox profile and
+        // traps in libsecinit before `main` (SYSCALL_SET_USERLAND_PROFILE).
         if await control.connect(timeout: 0.4) {
             usingDaemon = true
             daemonConnected = true
@@ -259,34 +266,15 @@ final class AppModel {
         }
 
         // A daemon left behind by an older copy/build cannot pass the control
-        // handshake. Retire it so this app can start its own agent.
+        // handshake. Retire it and wait for its sockets to be released; the
+        // agent then runs in this process.
         if DaemonLauncher.retireStaleDaemonIfNeeded() {
             await DaemonLauncher.waitUntilStopped(timeout: 2)
         }
-        _ = DaemonLauncher.ensureRunning()
-        if await control.connect(timeout: 6) {
-            usingDaemon = true
-            daemonConnected = true
-            applyDaemonSettings()
-            return
-        }
 
-        // The old daemon may have refused the socket and only then started
-        // shutting down. Give it one more chance to release the lock before
-        // falling back to an in-process agent.
-        if DaemonLauncher.retireStaleDaemonIfNeeded() {
-            await DaemonLauncher.waitUntilStopped(timeout: 2)
-            _ = DaemonLauncher.ensureRunning()
-            if await control.connect(timeout: 6) {
-                usingDaemon = true
-                daemonConnected = true
-                applyDaemonSettings()
-                return
-            }
-        }
-
-        // Under a debugger, or if the daemon cannot start, keep the agent in
-        // this process. The UI remains fully functional.
+        // Keep a local server alive while waiting for a daemon that launchd may
+        // be starting at the same moment; `applyDaemonSettings` stops it once
+        // the handshake succeeds.
         usingDaemon = false
         daemonConnected = false
         startLocalAgent()

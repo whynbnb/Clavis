@@ -163,7 +163,7 @@ struct SettingsView: View {
                                 .monospacedDigit()
                         }
                         Slider(value: $settings.menuBarDisplayDuration, in: 5...120, step: 5)
-                        Text("到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。后台 Agent 始终继续监听，有新的签名请求时会重新显示菜单栏。")
+                        Text("到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。若已启用「后台 Agent」登录项，后台 Agent 会继续监听，有新的签名请求时会重新显示菜单栏。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

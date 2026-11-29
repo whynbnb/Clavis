@@ -538,7 +538,7 @@ T = {
 '在菜单栏图标中确认；会显示菜单栏图标并发送提示通知，不在窗口或通知上批准。': 'Confirm from the menu bar icon; the icon appears and a hint notification is sent. Approval is not offered in a window or notification.',
 '显示方式': 'Display Style',
 '显示时长': 'Display Duration',
-'到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。后台 Agent 始终继续监听，有新的签名请求时会重新显示菜单栏。': 'After the delay the menu bar icon hides; “Quit After Use” also ends the interface process. The background agent keeps listening and shows the menu bar again when a new signature request arrives.',
+'到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。若已启用「后台 Agent」登录项，后台 Agent 会继续监听，有新的签名请求时会重新显示菜单栏。': 'After the delay the menu bar icon hides; “Quit After Use” also ends the interface process. If the “Background Agent” login item is enabled, the background agent keeps listening and shows the menu bar again when a new signature request arrives.',
 '后台进程': 'Background Process',
 '后台 Agent 已连接': 'Background agent connected',
 '后台 Agent 未连接': 'Background agent not connected',
