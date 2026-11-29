@@ -19,19 +19,19 @@ struct MenuBarView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                actionRow(L10n.t("打开 Clavis")) {
-                    openMain()
-                }
+                HStack(spacing: 18) {
+                    switchRow(
+                        leading: L10n.t("锁定"),
+                        trailing: L10n.t("解锁"),
+                        isOn: unlockedBinding
+                    )
+                    .disabled(!model.agentRunning || model.isBusy)
 
-                actionRow(model.locked ? L10n.t("解锁 Agent") : L10n.t("锁定 Agent")) {
-                    Task {
-                        if model.locked { await model.unlock() } else { await model.lock() }
-                    }
-                }
-                .disabled(!model.agentRunning || model.isBusy)
-
-                actionRow(model.agentRunning ? L10n.t("停止 Agent") : L10n.t("启动 Agent")) {
-                    if model.agentRunning { model.stopAgent() } else { model.startAgent() }
+                    switchRow(
+                        leading: L10n.t("停用"),
+                        trailing: L10n.t("启用"),
+                        isOn: runningBinding
+                    )
                 }
             }
         }
@@ -64,7 +64,7 @@ struct MenuBarView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 8)
             if approval.pendingCount > 0 {
                 Text("\(approval.pendingCount)")
                     .font(.caption.weight(.bold))
@@ -73,6 +73,11 @@ struct MenuBarView: View {
                     .padding(.vertical, 3)
                     .background(.orange, in: Capsule())
             }
+            Button(L10n.t("打开 Clavis")) {
+                openMain()
+            }
+            .buttonStyle(.borderless)
+            .font(.caption.weight(.medium))
         }
     }
 
@@ -92,14 +97,42 @@ struct MenuBarView: View {
         }
     }
 
-    private func actionRow(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 3)
-                .contentShape(Rectangle())
+    private func switchRow(leading: String,
+                           trailing: String,
+                           isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 5) {
+            Text(leading)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            Text(trailing)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .buttonStyle(.borderless)
+        .fixedSize()
+    }
+
+    private var unlockedBinding: Binding<Bool> {
+        Binding(
+            get: { !model.locked },
+            set: { unlocked in
+                Task {
+                    if unlocked { await model.unlock() } else { await model.lock() }
+                }
+            }
+        )
+    }
+
+    private var runningBinding: Binding<Bool> {
+        Binding(
+            get: { model.agentRunning },
+            set: { running in
+                if running { model.startAgent() } else { model.stopAgent() }
+            }
+        )
     }
 
     private func openMain() {

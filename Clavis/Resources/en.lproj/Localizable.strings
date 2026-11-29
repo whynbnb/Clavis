@@ -129,6 +129,7 @@
 "修改" = "Edit";
 "修改 SSH_AUTH_SOCK 后需要重新打开终端；GUI 应用可使用 launchctl setenv。" = "Reopen your terminal after changing SSH_AUTH_SOCK; GUI apps can use launchctl setenv.";
 "停止 Agent" = "Stop Agent";
+"停用" = "Stop";
 "允许 %@" = "Allow %@";
 "允许一次" = "Allow Once";
 "允许之后修改策略" = "Allow Editing Policy Later";
@@ -190,6 +191,7 @@
 "启动" = "Startup";
 "启动 Agent" = "Start Agent";
 "启动 SSH Agent" = "Start SSH Agent";
+"启用" = "Start";
 "启用系统通知" = "Enable Notifications";
 "在 agent 中列出这个密钥" = "List this key in the agent";
 "在 ~/.ssh/config 中移除它们的 IdentityAgent，让 Clavis 接管。" = "Remove their IdentityAgent entries from ~/.ssh/config so Clavis can take over.";
@@ -285,6 +287,7 @@
 "开发模式自动批准" = "Auto-approved in development mode";
 "开发模式认证失败：%@" = "Development-mode authentication failed: %@";
 "开发测试密钥" = "Development Test Key";
+"开机自启" = "Launch at Login";
 "当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会同时停止 Agent，届时新的签名请求无法唤醒。" = "The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface also stops the agent, so new signature requests cannot wake it.";
 "当前同时选择了「不要求认证」和「不询问」：签名将完全不经过任何确认。" = "“No Authentication” and “Don't Ask” are both selected: signatures will have no confirmation at all.";
 "当前构建无法持久化 Secure Enclave 密钥。" = "This build cannot persist Secure Enclave keys.";
@@ -514,6 +517,7 @@
 "通过 LOCAL_PEERPID 与代码签名识别连接进程，并写入审计日志。" = "Identifies connecting processes via LOCAL_PEERPID and code signing, and writes them to the audit log.";
 "通过 agent 协议锁定" = "Locked via the agent protocol";
 "通过通知拒绝" = "Denied via notification";
+"重启" = "Restart";
 "重启 Agent" = "Restart Agent";
 "重启 Clavis" = "Restart Clavis";
 "重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "Takes effect after a restart; Remote-SSH reads ~/.ssh/config.";

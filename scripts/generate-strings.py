@@ -82,6 +82,8 @@ T = {
 "受保护": "Protected",
 "解锁": "Unlock",
 "锁定": "Lock",
+"停用": "Stop",
+"启用": "Start",
 "使用 Touch ID 解锁 agent": "Unlock the agent with Touch ID",
 "立即暂停所有签名": "Pause all signing now",
 
@@ -499,6 +501,8 @@ T = {
 "GitHub 需要先在账户中添加对应的公钥。": "Add the matching public key to your GitHub account first.",
 "更多": "More",
 "重启 Clavis": "Restart Clavis",
+"重启": "Restart",
+"开机自启": "Launch at Login",
 "退出应用": "Quit App",
 "完全退出": "Quit Completely",
 "SSH 配置": "SSH Config",

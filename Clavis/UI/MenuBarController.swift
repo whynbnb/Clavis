@@ -149,11 +149,14 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self
+        popover.appearance = model.settings.appTheme.appearance
         popover.contentViewController = hosting
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
         popover.contentSize = NSSize(width: 340, height: max(fitting.height, 120))
+        NSApp.activate()
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
         self.popover = popover
     }
 
@@ -171,11 +174,29 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     private func showMenu() {
         let menu = NSMenu()
+        menu.appearance = model.settings.appTheme.appearance
 
+        menu.addItem(stateItem(
+            L10n.t("解锁"),
+            on: !model.locked,
+            action: #selector(toggleUnlocked),
+            enabled: model.agentRunning && !model.isBusy
+        ))
+        menu.addItem(stateItem(
+            L10n.t("启用"),
+            on: model.agentRunning,
+            action: #selector(toggleEnabled)
+        ))
+        menu.addItem(stateItem(
+            L10n.t("开机自启"),
+            on: model.launchAtLogin,
+            action: #selector(toggleLaunchAtLogin)
+        ))
+        menu.addItem(.separator())
         menu.addItem(menuItem(L10n.t("设置"), action: #selector(openPreferencesAction)))
         menu.addItem(menuItem(aboutTitle, action: #selector(openAbout)))
         menu.addItem(.separator())
-        menu.addItem(menuItem(L10n.t("重启 Clavis"), action: #selector(restartApp)))
+        menu.addItem(menuItem(L10n.t("重启"), action: #selector(restartApp)))
         menu.addItem(menuItem(L10n.t("退出应用"), action: #selector(quitApp)))
         menu.addItem(menuItem(L10n.t("完全退出"), action: #selector(quitEverything)))
 
@@ -192,10 +213,20 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         return item
     }
 
+    private func stateItem(_ title: String,
+                           on: Bool,
+                           action: Selector,
+                           enabled: Bool = true) -> NSMenuItem {
+        let item = menuItem(title, action: action)
+        item.state = on ? .on : .off
+        item.isEnabled = enabled
+        return item
+    }
+
     private var aboutTitle: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
-        return "\(L10n.t("关于 Clavis")) \(short) (\(build))"
+        return "\(L10n.t("关于")) \(short) (\(build))"
     }
 
     // MARK: - Actions
@@ -216,6 +247,20 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         NSApp.setActivationPolicy(.regular)
         AppWindowBridge.shared.openAbout?()
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func toggleUnlocked() {
+        Task {
+            if model.locked { await model.unlock() } else { await model.lock() }
+        }
+    }
+
+    @objc private func toggleEnabled() {
+        if model.agentRunning { model.stopAgent() } else { model.startAgent() }
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        model.setLaunchAtLogin(!model.launchAtLogin)
     }
 
     @objc private func restartApp() {
