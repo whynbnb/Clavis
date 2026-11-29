@@ -81,6 +81,8 @@ struct SettingsSnapshot: Sendable, Equatable, Codable {
     var notificationsEnabled: Bool = true
     var notifyWhenActive: Bool = false
     var soundEnabled: Bool = true
+    var lockOnScreenLock: Bool = true
+    var lockOnSleep: Bool = true
     var menuBarMode: MenuBarMode = .always
     var menuBarDisplayDuration: TimeInterval = 15
 }
@@ -185,6 +187,8 @@ final class SettingsStore {
             notificationsEnabled: notificationsEnabled,
             notifyWhenActive: notifyWhenActive,
             soundEnabled: soundEnabled,
+            lockOnScreenLock: lockOnScreenLock,
+            lockOnSleep: lockOnSleep,
             menuBarMode: menuBarMode,
             menuBarDisplayDuration: menuBarDisplayDuration
         )

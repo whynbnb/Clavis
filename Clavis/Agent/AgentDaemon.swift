@@ -89,11 +89,14 @@ final class AgentDaemon {
     private var agentEnabled = true
     private var shuttingDown = false
     private var startAttempts = 0
+    private var settingsSnapshot = SettingsSnapshot()
+    private var observers: [NSObjectProtocol] = []
 
     private init() {}
 
     func start() throws {
         agentEnabled = settingsStore.agentEnabled
+        settingsSnapshot = settingsStore.snapshot
         approval = DaemonApprovalCenter(settings: settingsStore.snapshot)
 
         agentService = AgentService(
@@ -141,6 +144,8 @@ final class AgentDaemon {
             self?.control.hasClient ?? false
         }
 
+        installLockObservers()
+
         if settingsStore.agentEnabled {
             startAgent()
         }
@@ -157,6 +162,68 @@ final class AgentDaemon {
         DaemonLock.release()
         ClavisLog.agent.info("Background agent daemon stopped")
         exit(0)
+    }
+
+    /// The daemon is the long-lived process. It must lock itself on screen
+    /// lock / sleep even when the UI has been quit (for example after “quit
+    /// after use”), otherwise the auto-lock settings silently stop working.
+    private func installLockObservers() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers.append(workspace.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.autoLock(
+                    reason: L10n.t("系统睡眠自动锁定"),
+                    enabled: self.settingsSnapshot.lockOnSleep
+                )
+            }
+        })
+        observers.append(workspace.addObserver(
+            forName: NSWorkspace.sessionDidResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.autoLock(
+                    reason: L10n.t("屏幕锁定自动锁定"),
+                    enabled: self.settingsSnapshot.lockOnScreenLock
+                )
+            }
+        })
+        observers.append(DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.autoLock(
+                    reason: L10n.t("屏幕锁定自动锁定"),
+                    enabled: self.settingsSnapshot.lockOnScreenLock
+                )
+            }
+        })
+    }
+
+    private func autoLock(reason: String, enabled: Bool) {
+        guard enabled, !shuttingDown else { return }
+        lockAgent(reason: reason)
+    }
+
+    private func lockAgent(reason: String) {
+        guard !locked, !shuttingDown else { return }
+        Task {
+            await agentService.setLocked(true, detail: reason)
+            await MainActor.run {
+                self.locked = true
+                self.sendStatus()
+            }
+        }
     }
 
     private func startAgent() {
@@ -224,10 +291,11 @@ final class AgentDaemon {
         case .hello:
             sendStatus()
             approval.resendPending()
-            send(ControlMessage(kind: .settings, snapshot: settingsStore.snapshot))
+            send(ControlMessage(kind: .settings, snapshot: settingsSnapshot))
 
         case .settings:
             if let snapshot = message.snapshot {
+                settingsSnapshot = snapshot
                 approval.updateSettings(snapshot)
             }
 
@@ -238,13 +306,7 @@ final class AgentDaemon {
             }
 
         case .lock:
-            Task {
-                await agentService.setLocked(true, detail: L10n.t("菜单栏锁定"))
-                await MainActor.run {
-                    self.locked = true
-                    self.sendStatus()
-                }
-            }
+            lockAgent(reason: L10n.t("菜单栏锁定"))
 
         case .unlock:
             Task {
@@ -290,7 +352,7 @@ final class AgentDaemon {
     private func uiConnectionChanged(_ connected: Bool) {
         if connected {
             sendStatus()
-            send(ControlMessage(kind: .settings, snapshot: settingsStore.snapshot))
+            send(ControlMessage(kind: .settings, snapshot: settingsSnapshot))
             approval.resendPending()
         }
     }

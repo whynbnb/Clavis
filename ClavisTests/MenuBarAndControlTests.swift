@@ -22,6 +22,21 @@ final class MenuBarAndControlTests: XCTestCase {
         XCTAssertEqual(reloaded.menuBarDisplayDuration, 30)
     }
 
+    @MainActor
+    func testSettingsSnapshotCarriesAutoLockSettings() {
+        let suiteName = "ClavisAutoLockTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = SettingsStore(defaults: defaults)
+        store.lockOnScreenLock = false
+        store.lockOnSleep = false
+        let snapshot = store.snapshot
+        XCTAssertFalse(snapshot.lockOnScreenLock)
+        XCTAssertFalse(snapshot.lockOnSleep)
+    }
+
     func testMenuBarModeChangeRearmsAutoHide() {
         XCTAssertTrue(MenuBarState.shouldScheduleIdle(
             modeChanged: true,
