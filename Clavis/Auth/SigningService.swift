@@ -110,6 +110,8 @@ actor SigningService {
     }
 
     func sign(record: KeyRecord, data: Data, clientKey: String, pin: Data?) async throws -> Data {
+        var pin = pin
+        defer { pin?.wipe() }
         guard data.count <= 128 * 1024 else { throw SigningError.invalidSignature }
         pruneSessions()
         let active = try activeSession(record: record, clientKey: clientKey)

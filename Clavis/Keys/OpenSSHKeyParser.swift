@@ -18,9 +18,10 @@ enum OpenSSHKeyParser {
             .filter { !$0.hasPrefix("-----") }
             .joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let blob = Data(base64Encoded: body, options: [.ignoreUnknownCharacters]) else {
+        guard var blob = Data(base64Encoded: body, options: [.ignoreUnknownCharacters]) else {
             throw KeychainError.invalidImportedKey(L10n.t("PEM 内容不是有效的 Base64。"))
         }
+        defer { blob.wipe() }
         return try parse(blob: blob)
     }
 
@@ -30,6 +31,7 @@ enum OpenSSHKeyParser {
             throw KeychainError.invalidImportedKey(L10n.t("不是 OpenSSH 私钥格式。"))
         }
         var reader = SSHReader(blob.dropFirst(magic.count))
+        defer { reader.wipe() }
         let cipher = try reader.readStringUTF8()
         let kdf = try reader.readStringUTF8()
         _ = try reader.readString() // kdf options
@@ -38,7 +40,7 @@ enum OpenSSHKeyParser {
             throw KeychainError.invalidImportedKey(L10n.t("一个文件里包含 %@ 个密钥，请拆分为单个密钥。", String(keyCount)))
         }
         let publicBlob = try reader.readString()
-        let privateBlock = try reader.readString()
+        var privateBlock = try reader.readString()
 
         guard cipher == "none", kdf == "none" else {
             throw KeychainError.invalidImportedKey(
@@ -47,6 +49,10 @@ enum OpenSSHKeyParser {
         }
 
         var privateReader = SSHReader(privateBlock)
+        defer {
+            privateReader.wipe()
+            privateBlock.wipe()
+        }
         let check1 = try privateReader.readUInt32()
         let check2 = try privateReader.readUInt32()
         guard check1 == check2 else {
@@ -57,13 +63,15 @@ enum OpenSSHKeyParser {
         switch type {
         case SSHKeyAlgorithm.ed25519.rawValue:
             let publicKey = try privateReader.readString()
-            let privateKey = try privateReader.readString()
+            var privateKey = try privateReader.readString()
+            defer { privateKey.wipe() }
             let comment = (try? privateReader.readStringUTF8()) ?? ""
             guard publicKey.count == 32, privateKey.count >= 64 else {
                 throw KeychainError.invalidImportedKey(L10n.t("Ed25519 字段长度不正确。"))
             }
-            let seed = privateKey.prefix(32)
-            let derived = try Curve25519.Signing.PrivateKey(rawRepresentation: seed[...])
+            var seed = Data(privateKey.prefix(32))
+            defer { seed.wipe() }
+            let derived = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
             guard derived.publicKey.rawRepresentation == publicKey else {
                 throw KeychainError.invalidImportedKey(L10n.t("Ed25519 公钥与私钥不匹配。"))
             }
@@ -73,7 +81,7 @@ enum OpenSSHKeyParser {
             }
             return ImportedPrivateKey(
                 kind: .softwareEd25519,
-                secret: SecureBytes(Data(seed)),
+                secret: SecureBytes(seed),
                 publicKeyBlob: keyBlob,
                 comment: comment,
                 suggestedName: suggestName(comment: comment, type: "Ed25519")
@@ -86,6 +94,7 @@ enum OpenSSHKeyParser {
             }
             let point = try privateReader.readString()
             var scalar = try privateReader.readString()
+            defer { scalar.wipe() }
             let comment = (try? privateReader.readStringUTF8()) ?? ""
             while scalar.count > 32, scalar.first == 0 {
                 scalar.removeFirst()

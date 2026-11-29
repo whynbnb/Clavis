@@ -12,7 +12,7 @@ final class DaemonApprovalCenter {
     private struct RemoteDecision: Sendable {
         let allow: Bool
         let remember: Bool
-        let pin: Data?
+        var pin: Data?
         var detail: String? = nil
     }
 
@@ -162,7 +162,7 @@ final class DaemonApprovalCenter {
 
         var notifyUI = true
         while true {
-            let decision = await waitForDecision(request, notifyUI: notifyUI)
+            var decision = await waitForDecision(request, notifyUI: notifyUI)
             notifyUI = false
             guard decision.allow else {
                 send(ControlMessage(kind: .approvalResolved, requestID: request.id, detail: L10n.t("已拒绝")))
@@ -173,6 +173,11 @@ final class DaemonApprovalCenter {
                     detail: decision.detail ?? L10n.t("用户拒绝")
                 )
             }
+
+            // Hand the only retained PIN reference to the caller; the agent
+            // wipes it after signing.
+            let pin = decision.pin
+            decision.pin = nil
 
             do {
                 try await signer.authorize(
@@ -207,7 +212,7 @@ final class DaemonApprovalCenter {
             send(ControlMessage(kind: .approvalResolved, requestID: request.id, detail: detail))
             return ApprovalDecision(
                 action: scope == .none ? .allowOnce : .allowSession,
-                pin: decision.pin,
+                pin: pin,
                 source: approvalSource(for: request),
                 detail: detail
             )

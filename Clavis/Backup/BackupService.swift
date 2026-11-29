@@ -86,7 +86,15 @@ enum BackupError: LocalizedError {
 enum PBKDF2 {
     static func deriveKey(password: String, salt: Data, iterations: Int, keyLength: Int = 32) throws -> SymmetricKey {
         var derived = [UInt8](repeating: 0, count: keyLength)
-        let passwordData = Data(password.utf8)
+        var passwordData = Data(password.utf8)
+        defer {
+            passwordData.wipe()
+            derived.withUnsafeMutableBytes { raw in
+                if let base = raw.baseAddress {
+                    _ = memset_s(base, raw.count, 0, raw.count)
+                }
+            }
+        }
         let status = passwordData.withUnsafeBytes { passwordBytes in
             salt.withUnsafeBytes { saltBytes in
                 CCKeyDerivationPBKDF(
@@ -105,12 +113,8 @@ enum PBKDF2 {
         guard status == kCCSuccess else {
             throw BackupError.corruptPayload
         }
-        let keyData = Data(derived)
-        derived.withUnsafeMutableBytes { raw in
-            if let base = raw.baseAddress {
-                _ = memset_s(base, raw.count, 0, raw.count)
-            }
-        }
+        var keyData = Data(derived)
+        defer { keyData.wipe() }
         return SymmetricKey(data: keyData)
     }
 }

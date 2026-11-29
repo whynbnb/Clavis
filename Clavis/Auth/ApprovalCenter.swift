@@ -395,7 +395,7 @@ final class ApprovalCenter {
     func allow(requestID: UUID, remember: Bool, pin: String?, source: ApprovalSource) {
         guard let entry = pending[requestID] else { return }
 
-        let pinData: Data?
+        var pinData: Data?
         if entry.request.requiresPIN {
             guard let pin, !pin.isEmpty else {
                 panel.setError(requestID: requestID, message: L10n.t("请输入 YubiKey PIN。"))
@@ -406,6 +406,7 @@ final class ApprovalCenter {
         } else {
             pinData = nil
         }
+        defer { pinData?.wipe() }
 
         // Remote: the background agent owns authentication and signing. It
         // reports success/failure back over the control channel.

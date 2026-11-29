@@ -127,6 +127,8 @@ actor AgentService {
             flags: signRequest.flags
         )
         let decision = await approval(request)
+        var pin = decision.pin
+        defer { pin?.wipe() }
 
         guard decision.action.isAllowed else {
             let kind: AuditKind = decision.action == .timeout ? .signTimedOut : .signDenied
@@ -148,7 +150,7 @@ actor AgentService {
                 record: record,
                 data: signRequest.data,
                 clientKey: client.stableKey,
-                pin: decision.pin
+                pin: pin
             )
             try? await keyStore.markUsed(id: record.id)
             await audit.append(

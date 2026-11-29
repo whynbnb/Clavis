@@ -68,6 +68,8 @@ actor PIVService {
     }
 
     func sign(slot: String, digest: Data, pin: Data) async throws -> Data {
+        var pin = pin
+        defer { pin.wipe() }
         guard digest.count == 32 else { throw PIVError.invalidResponse("digest length") }
         guard let slotByte = UInt8(slot, radix: 16) else { throw PIVError.noKeyInSlot(slot) }
         guard let manager = TKSmartCardSlotManager.default else { throw PIVError.noCard }
@@ -142,6 +144,7 @@ actor PIVService {
         }
         var apdu = Data([0x00, 0x20, 0x00, 0x80, 0x08])
         apdu.append(contentsOf: bytes)
+        defer { apdu.wipe() }
         _ = try await transmit(apdu, on: card)
     }
 

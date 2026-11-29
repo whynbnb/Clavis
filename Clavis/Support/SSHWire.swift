@@ -53,12 +53,18 @@ enum SSHWireError: Error, Equatable {
 
 /// Minimal big-endian reader for the SSH wire format.
 struct SSHReader {
-    private let data: Data
+    private var data: Data
     private var offset: Int
 
     init(_ data: Data) {
         self.data = data
         self.offset = data.startIndex
+    }
+
+    /// Best-effort wipe of the backing bytes. Call after the reader is no
+    /// longer needed when the input may contain private key material.
+    mutating func wipe() {
+        data.wipe()
     }
 
     var remaining: Int { data.endIndex - offset }
