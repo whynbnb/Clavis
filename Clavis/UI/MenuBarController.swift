@@ -172,7 +172,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private func showMenu() {
         let menu = NSMenu()
 
-        menu.addItem(menuItem(L10n.t("设置"), action: #selector(openSettings)))
+        menu.addItem(menuItem(L10n.t("设置"), action: #selector(openPreferencesAction)))
         menu.addItem(menuItem(aboutTitle, action: #selector(openAbout)))
         menu.addItem(.separator())
         menu.addItem(menuItem(L10n.t("重启 Clavis"), action: #selector(restartApp)))
@@ -200,7 +200,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     // MARK: - Actions
 
-    @objc private func openSettings() {
+    /// Kept off the name `openSettings`: AppKit recognises that selector and
+    /// adds a gear symbol to the menu item automatically.
+    @objc private func openPreferencesAction() {
         NSApp.setActivationPolicy(.regular)
         if let open = AppWindowBridge.shared.openSettings {
             open()

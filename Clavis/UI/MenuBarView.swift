@@ -18,35 +18,21 @@ struct MenuBarView: View {
                 Divider()
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Button {
+            VStack(alignment: .leading, spacing: 2) {
+                actionRow(L10n.t("打开 Clavis")) {
                     openMain()
-                } label: {
-                    Label("打开 Clavis", systemImage: "macwindow")
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.borderless)
 
-                Button {
+                actionRow(model.locked ? L10n.t("解锁 Agent") : L10n.t("锁定 Agent")) {
                     Task {
                         if model.locked { await model.unlock() } else { await model.lock() }
                     }
-                } label: {
-                    Label(model.locked ? L10n.t("解锁 Agent") : L10n.t("锁定 Agent"),
-                          systemImage: model.locked ? "lock.open" : "lock")
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.borderless)
                 .disabled(!model.agentRunning || model.isBusy)
 
-                Button {
-                    model.agentRunning ? model.stopAgent() : model.startAgent()
-                } label: {
-                    Label(model.agentRunning ? L10n.t("停止 Agent") : L10n.t("启动 Agent"),
-                          systemImage: model.agentRunning ? "stop.circle" : "play.circle")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                actionRow(model.agentRunning ? L10n.t("停止 Agent") : L10n.t("启动 Agent")) {
+                    if model.agentRunning { model.stopAgent() } else { model.startAgent() }
                 }
-                .buttonStyle(.borderless)
             }
         }
         .padding(14)
@@ -104,6 +90,16 @@ struct MenuBarView: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func actionRow(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 3)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
     }
 
     private func openMain() {
