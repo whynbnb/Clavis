@@ -100,6 +100,23 @@ final class AppModel {
 
     var activeKeyCount: Int { keys.filter(\.isUsable).count }
 
+    /// Login items/background agents are only reliable for apps installed in
+    /// an Applications folder; macOS may refuse registration from Downloads,
+    /// a mounted DMG, or a build directory.
+    var isInApplicationsFolder: Bool {
+        let folder = Bundle.main.bundleURL
+            .deletingLastPathComponent()
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        let homeApplications = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications", isDirectory: true)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        return folder == "/Applications" || folder == homeApplications
+    }
+
     func start() async {
         guard !started else { return }
         started = true
@@ -883,12 +900,12 @@ final class AppModel {
 
     /// Registers or removes a login item and keeps the toggles honest.
     ///
-    /// macOS sometimes reports a transient "Operation not permitted" while the
-    /// login-item database is still settling (for example right after an
-    /// unregister or a rebuild), and it may throw that error even though the
-    /// item ended up as `requiresApproval`. Both cases are handled here instead
-    /// of surfacing the raw error to the user.
-    private func applyLoginItem(_ target: LoginItemTarget, enabled: Bool, attempt: Int = 0) {
+    /// This intentionally only touches Clavis's own item. If macOS refuses the
+    /// registration (stale Background Task Management state, missing approval,
+    /// or a wrong bundle location) we show the exact error and let the user
+    /// allow Clavis in System Settings; we never unregister other items and
+    /// never run destructive resets.
+    private func applyLoginItem(_ target: LoginItemTarget, enabled: Bool) {
         loginItemDesired[target] = enabled
         let service = loginItem(target)
         do {
@@ -897,11 +914,11 @@ final class AppModel {
             } else {
                 try service.unregister()
             }
-            refreshLoginItem(target)
-            if loginItemStatus(target) == .requiresApproval {
-                presentLoginItemApproval(target)
-            }
         } catch {
+            let nsError = error as NSError
+            ClavisLog.ui.error(
+                "Login item \(enabled ? "register" : "unregister") failed (\(String(describing: target), privacy: .public)): \(nsError.domain, privacy: .public) \(nsError.code)"
+            )
             refreshLoginItem(target)
             let status = loginItemStatus(target)
             if status == .enabled { return }
@@ -909,16 +926,39 @@ final class AppModel {
                 presentLoginItemApproval(target)
                 return
             }
-            if attempt == 0 {
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 450_000_000)
-                    guard let self, self.loginItemDesired[target] == enabled else { return }
-                    self.applyLoginItem(target, enabled: enabled, attempt: 1)
-                }
-                return
-            }
             presentLoginItemFailure(target, error: error)
+            return
         }
+        refreshLoginItemAfterChange(target, enabled: enabled)
+    }
+
+    /// macOS updates the login-item status asynchronously. Poll briefly so a
+    /// successful registration does not immediately flip the switch back off.
+    private func refreshLoginItemAfterChange(_ target: LoginItemTarget, enabled: Bool) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let deadline = Date().addingTimeInterval(1.5)
+            var status = self.loginItemStatus(target)
+            while Date() < deadline, status != .enabled, status != .requiresApproval {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                status = self.loginItemStatus(target)
+            }
+            guard self.loginItemDesired[target] == enabled else { return }
+            self.refreshLoginItem(target)
+            if status == .requiresApproval {
+                self.presentLoginItemApproval(target)
+            } else if enabled, status != .enabled {
+                // macOS accepted register() but never applied it. This is the
+                // BTM/launchd desync some releases exhibit; surface it instead
+                // of silently flipping the switch back.
+                self.presentLoginItemDesync(target)
+            }
+        }
+    }
+
+    func refreshLoginItems() {
+        refreshLaunchAtLogin()
+        refreshBackgroundAgentLoginStatus()
     }
 
     private func presentLoginItemApproval(_ target: LoginItemTarget) {
@@ -937,8 +977,28 @@ final class AppModel {
         case .mainApp: L10n.t("登录项设置失败")
         case .backgroundAgent: L10n.t("后台 Agent 登录项设置失败")
         }
-        let hint = L10n.t("macOS 未能登记这个登录项。如果 Clavis 曾从其他位置运行过，系统可能保留了旧的登录项记录。请打开「登录项」移除旧的 Clavis 条目，或把 Clavis 放到「应用程序」文件夹后重试；若列表中没有旧条目，可在终端运行 sudo sfltool resetbtm 并重启。")
-        presentLoginItemAlert(title: title, message: hint + "\n\n" + error.localizedDescription)
+        let hint = L10n.t("macOS 拒绝了这个登录项。请在系统设置的「登录项与扩展」中允许 Clavis（「登录项」或「允许在后台」）；如果列表中没有 Clavis，请确认 App 位于「应用程序」文件夹并重新打开。Clavis 不会修改或清除其他 App 的登录项。")
+        let nsError = error as NSError
+        presentLoginItemAlert(
+            title: title,
+            message: hint + "\n\n" + "\(nsError.domain) (\(nsError.code)): " + error.localizedDescription
+        )
+    }
+
+    /// `register()` succeeded but the system never reported the item as
+    /// enabled. Explain the desync rather than silently reverting the toggle.
+    private func presentLoginItemDesync(_ target: LoginItemTarget) {
+        let title = switch target {
+        case .mainApp: L10n.t("登录项尚未生效")
+        case .backgroundAgent: L10n.t("后台 Agent 登录项尚未生效")
+        }
+        let hint = switch target {
+        case .mainApp:
+            L10n.t("macOS 接受了请求，但系统登录项没有同步生效。请打开「登录项与扩展」检查 Clavis；也可以点「+」手动把 Clavis 添加到「登录时打开」。Clavis 不会修改或清除其他 App 的登录项。")
+        case .backgroundAgent:
+            L10n.t("macOS 接受了请求，但系统后台项没有同步生效。请打开「登录项与扩展」，在「允许在后台」中允许 Clavis。Clavis 不会修改或清除其他 App 的登录项。")
+        }
+        presentLoginItemAlert(title: title, message: hint)
     }
 
     private func presentLoginItemAlert(title: String, message: String) {

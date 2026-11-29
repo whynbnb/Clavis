@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import ServiceManagement
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
@@ -115,10 +116,16 @@ struct SettingsView: View {
             }
 
             Section("启动") {
+                if !model.isInApplicationsFolder {
+                    Label("Clavis 当前不在「应用程序」文件夹，macOS 可能拒绝登记登录项。请先把它移到「应用程序」再开启。", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
                 Toggle("登录时启动 Clavis", isOn: Binding(
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }
                 ))
+                loginItemStatusLine(model.launchAtLoginStatus)
                 if model.launchAtLoginStatus == .requiresApproval {
                     loginItemApprovalHint
                 }
@@ -126,6 +133,7 @@ struct SettingsView: View {
                     get: { model.backgroundAgentAtLogin },
                     set: { model.setBackgroundAgentAtLogin($0) }
                 ))
+                loginItemStatusLine(model.backgroundAgentLoginStatus)
                 Text("后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -133,7 +141,7 @@ struct SettingsView: View {
                     loginItemApprovalHint
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Text("如果切换失败，请把 Clavis 移到「应用程序」文件夹，并在系统设置的「登录项」中移除旧条目。")
+                    Text("如果切换失败，请把 Clavis 移到「应用程序」文件夹，并在系统设置的「登录项与扩展」中允许 Clavis。Clavis 不会修改或清除其他 App 的登录项。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -171,6 +179,28 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { model.refreshLoginItems() }
+    }
+
+    private func loginItemStatusLine(_ status: SMAppService.Status) -> some View {
+        Text(statusDescription(status))
+            .font(.caption2)
+            .foregroundStyle(status == .requiresApproval ? Color.orange : Color.secondary)
+    }
+
+    private func statusDescription(_ status: SMAppService.Status) -> String {
+        switch status {
+        case .enabled:
+            return L10n.t("系统状态：已启用")
+        case .requiresApproval:
+            return L10n.t("系统状态：等待你在「登录项」中允许")
+        case .notRegistered:
+            return L10n.t("系统状态：未登记")
+        case .notFound:
+            return L10n.t("系统状态：尚未登记（请把 Clavis 放在「应用程序」文件夹）")
+        @unknown default:
+            return L10n.t("系统状态：未知")
+        }
     }
 
     private var agentTab: some View {
