@@ -95,7 +95,22 @@ final class NotificationService {
             content.sound = .default
         }
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-        center.add(request, withCompletionHandler: nil)
+        center.add(request) { [center] _ in
+            Self.trimDelivered(in: center)
+        }
+    }
+
+    /// Informational notifications accumulate in Notification Center; keep the
+    /// most recent ones so a chatty agent cannot grow the list without bound.
+    nonisolated private static func trimDelivered(in center: UNUserNotificationCenter, limit: Int = 20) {
+        center.getDeliveredNotifications { delivered in
+            guard delivered.count > limit else { return }
+            let stale = delivered
+                .sorted { $0.date > $1.date }
+                .dropFirst(limit)
+                .map(\.request.identifier)
+            center.removeDeliveredNotifications(withIdentifiers: Array(stale))
+        }
     }
 
     func remove(requestID: UUID) {

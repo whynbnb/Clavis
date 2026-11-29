@@ -293,6 +293,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     @objc private func quitEverything() {
         if model.daemonConnected {
             model.control.send(ControlMessage(kind: .shutdown))
+        } else {
+            // The control channel may be reconnecting; do not leave the agent
+            // running after the user chose “quit everything”.
+            DaemonLauncher.requestShutdown()
         }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 200_000_000)

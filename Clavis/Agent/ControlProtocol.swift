@@ -680,6 +680,35 @@ enum DaemonLauncher {
         }
     }
 
+    /// Ask the running daemon to stop without the control channel. Used by
+    /// “完全退出” while the channel is reconnecting: the daemon is our own
+    /// child / same-user Clavis process, so SIGTERM is enough.
+    static func requestShutdown() {
+        guard let pid = daemonPID(), pid != getpid() else { return }
+        if let rawPath = ClientIdentityResolver.executablePath(pid: pid) {
+            let path = URL(fileURLWithPath: rawPath)
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+                .path
+            guard path.hasSuffix("/Contents/MacOS/Clavis") else {
+                ClavisLog.agent.error("Refusing to stop non-Clavis process \(pid)")
+                return
+            }
+            if let identity = ClientIdentityResolver.resolve(pid: pid),
+               let signing = identity.signingIdentifier,
+               signing != Bundle.main.bundleIdentifier {
+                ClavisLog.agent.error("Refusing to stop process \(pid) with signing id \(signing, privacy: .public)")
+                return
+            }
+        } else {
+            // Without a readable executable path we cannot verify the pid.
+            return
+        }
+        if kill(pid, SIGTERM) != 0 {
+            ClavisLog.agent.error("Could not stop agent daemon \(pid): errno \(errno)")
+        }
+    }
+
     static func daemonPID() -> pid_t? {
         guard let text = try? String(contentsOf: AppPaths.daemonPIDURL, encoding: .utf8),
               let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)),
