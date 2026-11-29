@@ -33,6 +33,7 @@ enum AppPaths {
     static var controlSocketURL: URL { socketURL(named: "ctl.sock") }
 
     static var daemonLockURL: URL { supportDirectory.appendingPathComponent("agent-daemon.lock") }
+    static var daemonPIDURL: URL { supportDirectory.appendingPathComponent("agent-daemon.pid") }
     static var uiLockURL: URL { supportDirectory.appendingPathComponent("ui.lock") }
 
     private static func socketURL(named name: String) -> URL {

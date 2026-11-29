@@ -57,7 +57,17 @@ enum DaemonLock {
         }
         // Keep the descriptor open for the lifetime of the process. Closing it
         // would release the lock and allow a second daemon to start.
+        let pid = "\(getpid())\n"
+        try? pid.write(to: AppPaths.daemonPIDURL, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o600],
+            ofItemAtPath: AppPaths.daemonPIDURL.path
+        )
         return true
+    }
+
+    static func release() {
+        try? FileManager.default.removeItem(at: AppPaths.daemonPIDURL)
     }
 }
 
@@ -114,6 +124,12 @@ final class AgentDaemon {
             },
             onClientsChanged: { [weak self] connected in
                 Task { @MainActor in self?.uiConnectionChanged(connected) }
+            },
+            onStalePeer: { [weak self] in
+                // The same bundle is running from a different executable path,
+                // which means Clavis was updated or moved while this agent was
+                // still alive. Exit cleanly; the new app starts a fresh agent.
+                Task { @MainActor in self?.shutdown() }
             }
         )
         try control.start()
@@ -138,6 +154,7 @@ final class AgentDaemon {
         server?.stop()
         server = nil
         control.stop()
+        DaemonLock.release()
         ClavisLog.agent.info("Background agent daemon stopped")
         exit(0)
     }

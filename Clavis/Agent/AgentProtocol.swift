@@ -93,6 +93,9 @@ struct ClientIdentity: Sendable, Hashable, Codable {
     let executablePath: String
     let signingIdentifier: String?
     let teamIdentifier: String?
+    /// The code directory hash. Two processes carrying the same hash run the
+    /// same signed binary even if the app was copied to another path.
+    var codeHash: Data? = nil
 
     var displayName: String {
         let name = (executablePath as NSString).lastPathComponent
@@ -132,16 +135,15 @@ enum ClientIdentityResolver {
         var uid: uid_t = 0
         var gid: gid_t = 0
         guard getpeereid(fileDescriptor, &uid, &gid) == 0, uid == getuid() else { return nil }
+        return resolve(pid: pid, uid: uid)
+    }
 
-        var pathBuffer = [CChar](repeating: 0, count: 4096)
-        var path = ""
-        if clavis_proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count)) > 0 {
-            let bytes = pathBuffer.lazy.map { UInt8(bitPattern: $0) }.prefix { $0 != 0 }
-            path = String(decoding: bytes, as: UTF8.self)
-        }
+    static func resolve(pid: pid_t, uid: uid_t = getuid()) -> ClientIdentity? {
+        guard let path = executablePath(pid: pid) else { return nil }
 
         var signingIdentifier: String?
         var teamIdentifier: String?
+        var codeHash: Data?
         var code: SecCode?
         let attributes: [CFString: Any] = [kSecGuestAttributePid: NSNumber(value: pid)]
         if SecCodeCopyGuestWithAttributes(nil, attributes as CFDictionary, [], &code) == errSecSuccess,
@@ -149,13 +151,6 @@ enum ClientIdentityResolver {
             var staticCode: SecStaticCode?
             if SecCodeCopyStaticCode(code, SecCSFlags(rawValue: 0), &staticCode) == errSecSuccess,
                let staticCode {
-                if path.isEmpty {
-                    var url: CFURL?
-                    if SecCodeCopyPath(staticCode, SecCSFlags(rawValue: 0), &url) == errSecSuccess,
-                       let url {
-                        path = (url as URL).path
-                    }
-                }
                 var information: CFDictionary?
                 if SecCodeCopySigningInformation(
                     staticCode,
@@ -165,6 +160,7 @@ enum ClientIdentityResolver {
                    let dictionary = information as? [String: Any] {
                     signingIdentifier = dictionary[kSecCodeInfoIdentifier as String] as? String
                     teamIdentifier = dictionary[kSecCodeInfoTeamIdentifier as String] as? String
+                    codeHash = dictionary[kSecCodeInfoUnique as String] as? Data
                 }
             }
         }
@@ -174,7 +170,66 @@ enum ClientIdentityResolver {
             uid: uid,
             executablePath: path,
             signingIdentifier: signingIdentifier,
-            teamIdentifier: teamIdentifier
+            teamIdentifier: teamIdentifier,
+            codeHash: codeHash
         )
     }
+
+    static func executablePath(pid: pid_t) -> String? {
+        guard pid > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: 4096)
+        guard clavis_proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        let bytes = buffer.lazy.map { UInt8(bitPattern: $0) }.prefix { $0 != 0 }
+        let path = String(decoding: bytes, as: UTF8.self)
+        return path.isEmpty ? nil : path
+    }
+
+    /// Only the Clavis process itself may drive the control channel.
+    ///
+    /// The UI and the background agent are the same signed executable. Their
+    /// code directory hash is stable across copies and updates of the same
+    /// build, but changes when the app is rebuilt. Falling back to the
+    /// executable path keeps old ad-hoc builds working even when the signing
+    /// information is not readable.
+    static func isTrustedControlPeer(fileDescriptor: Int32) -> Bool {
+        isTrustedControlPeer(resolve(fileDescriptor: fileDescriptor))
+    }
+
+    static func isTrustedControlPeer(_ identity: ClientIdentity?) -> Bool {
+        guard let identity, !identity.executablePath.isEmpty else { return false }
+        if let peerHash = identity.codeHash, let ownHash = ownCodeHash {
+            return peerHash == ownHash
+        }
+        guard let bundleIdentifier = Bundle.main.bundleIdentifier,
+              identity.signingIdentifier == bundleIdentifier,
+              let ownPath = Bundle.main.executableURL?
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+                .path else {
+            return false
+        }
+        let peerPath = URL(fileURLWithPath: identity.executablePath)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        return peerPath == ownPath
+    }
+
+    /// The current process's code directory hash, used to authenticate the
+    /// UI/agent pair without trusting a self-declared bundle identifier.
+    static let ownCodeHash: Data? = {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return nil }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, SecCSFlags(rawValue: 0), &staticCode) == errSecSuccess,
+              let staticCode else { return nil }
+        var information: CFDictionary?
+        guard SecCodeCopySigningInformation(
+            staticCode,
+            SecCSFlags(rawValue: kSecCSSigningInformation),
+            &information
+        ) == errSecSuccess,
+              let dictionary = information as? [String: Any] else { return nil }
+        return dictionary[kSecCodeInfoUnique as String] as? Data
+    }()
 }

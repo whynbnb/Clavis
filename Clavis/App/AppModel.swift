@@ -164,6 +164,9 @@ final class AppModel {
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard let self, !self.control.connected, self.settings.agentEnabled else { return }
+                if DaemonLauncher.retireStaleDaemonIfNeeded() {
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
                 _ = DaemonLauncher.ensureRunning()
                 self.control.beginReconnecting()
             }
@@ -248,6 +251,11 @@ final class AppModel {
             return
         }
 
+        // A daemon left behind by an older copy/build cannot pass the control
+        // handshake. Retire it so this app can start its own agent.
+        if DaemonLauncher.retireStaleDaemonIfNeeded() {
+            try? await Task.sleep(for: .milliseconds(300))
+        }
         _ = DaemonLauncher.ensureRunning()
         if await control.connect(timeout: 6) {
             usingDaemon = true

@@ -238,10 +238,13 @@ final class ControlChannel: @unchecked Sendable {
 // MARK: - Server (background process)
 
 final class ControlServer: @unchecked Sendable {
+    private static let maxClients = 8
+
     private let queue = DispatchQueue(label: "me.whynbnb.Clavis.control.server")
     private let socketURL: URL
     private let onMessage: @Sendable (ControlMessage) -> Void
     private let onClientsChanged: @Sendable (Bool) -> Void
+    private let onStalePeer: @Sendable () -> Void
     private let stateLock = NSLock()
 
     private var listenerFD: Int32 = -1
@@ -251,11 +254,13 @@ final class ControlServer: @unchecked Sendable {
     init(
         socketURL: URL = AppPaths.controlSocketURL,
         onMessage: @escaping @Sendable (ControlMessage) -> Void,
-        onClientsChanged: @escaping @Sendable (Bool) -> Void
+        onClientsChanged: @escaping @Sendable (Bool) -> Void,
+        onStalePeer: @escaping @Sendable () -> Void = {}
     ) {
         self.socketURL = socketURL
         self.onMessage = onMessage
         self.onClientsChanged = onClientsChanged
+        self.onStalePeer = onStalePeer
     }
 
     var hasClient: Bool {
@@ -361,13 +366,30 @@ final class ControlServer: @unchecked Sendable {
                 close(clientFD)
                 continue
             }
-            // Only the Clavis UI (same signed bundle) may drive approvals.
-            // Unsigned development builds without a signing identifier are
-            // still constrained by the same-user check and the 0600 container.
-            if let identity = ClientIdentityResolver.resolve(fileDescriptor: clientFD),
-               let signing = identity.signingIdentifier,
-               !signing.isEmpty,
-               signing != Bundle.main.bundleIdentifier {
+            // Only the Clavis process may drive approvals, settings, and
+            // unlock. Comparing the self-declared signing identifier is not
+            // enough because a local process can ad-hoc sign with the same
+            // identifier; the peer must also run from this app's executable
+            // path. See ClientIdentityResolver.isTrustedControlPeer.
+            let identity = ClientIdentityResolver.resolve(fileDescriptor: clientFD)
+            guard ClientIdentityResolver.isTrustedControlPeer(identity) else {
+                // A different copy of the same app (for example after an
+                // update or a rebuild) cannot talk to this agent. Let the
+                // daemon step aside so the new copy can start its own agent
+                // instead of leaving the UI without a working control channel.
+                if let identity,
+                   let signing = identity.signingIdentifier,
+                   signing == Bundle.main.bundleIdentifier {
+                    onStalePeer()
+                }
+                ClavisLog.agent.error("Rejected untrusted control connection: path=\(identity?.executablePath ?? "nil", privacy: .public) id=\(identity?.signingIdentifier ?? "nil", privacy: .public) hash=\(identity?.codeHash?.count ?? -1)")
+                close(clientFD)
+                continue
+            }
+            stateLock.lock()
+            let atCapacity = clients.count >= Self.maxClients
+            stateLock.unlock()
+            if atCapacity {
                 close(clientFD)
                 continue
             }
@@ -409,8 +431,11 @@ final class ControlClient {
     @ObservationIgnored var onConnect: (@MainActor () -> Void)?
     @ObservationIgnored var onDisconnect: (@MainActor () -> Void)?
     @ObservationIgnored private var channel: ControlChannel?
+    @ObservationIgnored private var channelToken: UUID?
     @ObservationIgnored private var reconnectTask: Task<Void, Never>?
     @ObservationIgnored private var autoReconnect = false
+    @ObservationIgnored private var handshakeContinuation: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private var handshakeTimeout: Task<Void, Never>?
 
     init() {}
 
@@ -421,12 +446,15 @@ final class ControlClient {
         let deadline = Date().addingTimeInterval(max(timeout, 0.1))
         while Date() < deadline {
             if open() {
-                connected = true
-                lastError = nil
-                autoReconnect = true
-                send(ControlMessage(kind: .hello, role: "ui", pid: getpid()))
-                onConnect?()
-                return true
+                let remaining = max(deadline.timeIntervalSinceNow, 0.2)
+                if await waitForHandshake(timeout: min(1.2, remaining)) {
+                    connected = true
+                    lastError = nil
+                    autoReconnect = true
+                    onConnect?()
+                    return true
+                }
+                closeChannel()
             }
             try? await Task.sleep(nanoseconds: 150_000_000)
         }
@@ -448,8 +476,8 @@ final class ControlClient {
         autoReconnect = reconnect
         reconnectTask?.cancel()
         reconnectTask = nil
-        channel?.close()
-        channel = nil
+        resolveHandshake(false)
+        closeChannel()
         if connected {
             connected = false
         }
@@ -458,9 +486,14 @@ final class ControlClient {
         }
     }
 
-    func send(_ message: ControlMessage) {
-        guard let channel else { return }
+    /// Returns false when there is no live control channel. The message is
+    /// dropped in that case; callers that change security state should surface
+    /// the failure instead of assuming the daemon received it.
+    @discardableResult
+    func send(_ message: ControlMessage) -> Bool {
+        guard let channel else { return false }
         channel.send(message)
+        return true
     }
 
     private func open() -> Bool {
@@ -470,43 +503,92 @@ final class ControlClient {
         var flags = fcntl(fd, F_GETFL)
         flags |= O_NONBLOCK
         _ = fcntl(fd, F_SETFL, flags)
+        let token = UUID()
         let channel = ControlChannel(
             fileDescriptor: fd,
             onMessage: { [weak self] message in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, self.channelToken == token else { return }
+                    // The daemon answers `.hello` with `.status`; that is our
+                    // proof that the peer actually accepted the connection
+                    // instead of closing an untrusted socket.
+                    self.resolveHandshake(true)
                     self.onMessage?(message)
                 }
             },
             onClose: { [weak self] _ in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, self.channelToken == token else { return }
+                    let wasConnected = self.connected
                     self.channel = nil
+                    self.channelToken = nil
                     self.connected = false
-                    self.onDisconnect?()
-                    if self.autoReconnect {
+                    self.resolveHandshake(false)
+                    if wasConnected {
+                        self.onDisconnect?()
+                    }
+                    // Do not start a second reconnect loop from a rejected
+                    // handshake; the loop that owns this attempt will retry.
+                    if wasConnected, self.autoReconnect, self.reconnectTask == nil {
                         self.startReconnect()
                     }
                 }
             }
         )
         self.channel = channel
+        self.channelToken = token
         return true
+    }
+
+    private func closeChannel() {
+        channelToken = nil
+        channel?.close()
+        channel = nil
+    }
+
+    private func waitForHandshake(timeout: TimeInterval) async -> Bool {
+        await withCheckedContinuation { continuation in
+            handshakeContinuation = continuation
+            handshakeTimeout = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(max(timeout, 0.2) * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                self?.resolveHandshake(false)
+            }
+            send(ControlMessage(kind: .hello, role: "ui", pid: getpid()))
+        }
+    }
+
+    private func resolveHandshake(_ success: Bool) {
+        handshakeTimeout?.cancel()
+        handshakeTimeout = nil
+        guard let continuation = handshakeContinuation else { return }
+        handshakeContinuation = nil
+        continuation.resume(returning: success)
     }
 
     private func startReconnect() {
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
+            var delay: UInt64 = 1_000_000_000
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                guard let self, !self.connected else { return }
-                if self.open() {
+                do {
+                    try await Task.sleep(nanoseconds: delay)
+                } catch {
+                    return
+                }
+                guard let self, !self.connected else {
+                    self?.reconnectTask = nil
+                    return
+                }
+                if self.open(), await self.waitForHandshake(timeout: 1.0) {
                     self.connected = true
                     self.autoReconnect = true
-                    self.send(ControlMessage(kind: .hello, role: "ui", pid: getpid()))
+                    self.reconnectTask = nil
                     self.onConnect?()
                     return
                 }
+                self.closeChannel()
+                delay = min(delay * 2, 5_000_000_000)
             }
         }
     }
@@ -534,6 +616,58 @@ enum DebuggerCheck {
 enum DaemonLauncher {
     static func isRunning() -> Bool {
         UnixSocketAddress.isAlive(path: AppPaths.controlSocketURL.path)
+    }
+
+    /// A daemon from another copy or build of Clavis can hold the control and
+    /// agent sockets. It has the same bundle identifier, so it is safe to ask
+    /// it to stop and let the current app start its own agent. Only same-user
+    /// Clavis processes are eligible, and a daemon running from this exact
+    /// executable path is left alone.
+    @discardableResult
+    static func retireStaleDaemonIfNeeded() -> Bool {
+        guard let pid = daemonPID(), pid != getpid() else {
+            ClavisLog.agent.info("retire: no daemon pid file")
+            return false
+        }
+        guard let rawPath = ClientIdentityResolver.executablePath(pid: pid) else {
+            ClavisLog.agent.info("retire: no executable path for \(pid)")
+            return false
+        }
+        let peerPath = URL(fileURLWithPath: rawPath)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        guard peerPath.hasSuffix("/Contents/MacOS/Clavis"),
+              let ownPath = Bundle.main.executableURL?
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+                .path,
+              peerPath != ownPath else {
+            ClavisLog.agent.info("retire: skip pid=\(pid) path=\(peerPath, privacy: .public)")
+            return false
+        }
+        // If the signature can be read, make sure this is really a copy of
+        // Clavis and not an unrelated process that happens to use the name.
+        if let identity = ClientIdentityResolver.resolve(pid: pid),
+           let signing = identity.signingIdentifier,
+           signing != Bundle.main.bundleIdentifier {
+            ClavisLog.agent.info("retire: wrong signing id \(signing, privacy: .public)")
+            return false
+        }
+        kill(pid, SIGTERM)
+        ClavisLog.agent.info("Asked stale agent daemon \(pid) to stop")
+        return true
+    }
+
+    static func daemonPID() -> pid_t? {
+        guard let text = try? String(contentsOf: AppPaths.daemonPIDURL, encoding: .utf8),
+              let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              pid > 0 else { return nil }
+        if kill(pid, 0) != 0, errno == ESRCH {
+            try? FileManager.default.removeItem(at: AppPaths.daemonPIDURL)
+            return nil
+        }
+        return pid
     }
 
     /// Starts the background agent as a detached child of this process. The
