@@ -163,7 +163,7 @@
 "删除前请确认服务器上的 authorized_keys 已更新。" = "Make sure authorized_keys on the server is updated before deleting.";
 "删除密钥" = "Delete Key";
 "删除软件密钥" = "Delete software key";
-"到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。若已启用「后台 Agent」登录项，后台 Agent 会继续监听，有新的签名请求时会重新显示菜单栏。" = "After the delay the menu bar icon hides; “Quit After Use” also ends the interface process. If the “Background Agent” login item is enabled, the background agent keeps listening and shows the menu bar again when a new signature request arrives.";
+"到时后隐藏菜单栏图标；「用完自动退出」只在后台 Agent 已连接时关闭界面进程，否则会保留界面在后台继续监听。" = "After the delay the menu bar icon hides. “Quit After Use” ends the interface process only when the background agent is connected; otherwise the interface stays in the background so signing keeps working.";
 "刷新" = "Refresh";
 "取消" = "Cancel";
 "受保护" = "Protected";
@@ -185,6 +185,7 @@
 "后台 Agent 未运行" = "Background agent is not running";
 "后台 Agent 未运行。" = "The background agent is not running.";
 "后台 Agent 未连接" = "Background agent not connected";
+"后台 Agent 未连接：将保留 Clavis 在后台继续监听，不会关闭界面进程。" = "The background agent is not connected: Clavis stays in the background so signing keeps working, and the interface process will not quit.";
 "后台 Agent 正在重连" = "Background agent reconnecting";
 "后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。" = "The background agent starts independently as a system login item without opening a window; the system manages it after you toggle this.";
 "后台进程" = "Background Process";
@@ -292,7 +293,7 @@
 "开发模式认证失败：%@" = "Development-mode authentication failed: %@";
 "开发测试密钥" = "Development Test Key";
 "开机自启" = "Launch at Login";
-"当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会同时停止 Agent，届时新的签名请求无法唤醒。" = "The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface also stops the agent, so new signature requests cannot wake it.";
+"当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会停止 Agent；「用完自动退出」会保留界面继续监听。" = "The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface stops the agent; “Quit After Use” keeps the interface running so signing continues.";
 "当前同时选择了「不要求认证」和「不询问」：签名将完全不经过任何确认。" = "“No Authentication” and “Don't Ask” are both selected: signatures will have no confirmation at all.";
 "当前构建无法持久化 Secure Enclave 密钥。" = "This build cannot persist Secure Enclave keys.";
 "当前策略为不询问；此面板只会因 YubiKey PIN 出现。" = "The current policy is Don't Ask; this panel only appears for a YubiKey PIN.";
@@ -343,7 +344,7 @@
 "最近使用" = "Last Used";
 "最近活动" = "Recent Activity";
 "有 %@ 个签名请求等待确认。" = "%@ signature request(s) waiting for approval.";
-"有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 继续运行。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while; the background agent keeps running.";
+"有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 未连接时会保留界面进程，避免中断签名。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while. If the background agent is not connected, the interface process stays alive so signing is not interrupted.";
 "有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。" = "Show the menu bar icon for signature requests or actions, then hide it automatically after a while.";
 "未知" = "Unknown";
 "未知通知操作" = "Unknown notification action";

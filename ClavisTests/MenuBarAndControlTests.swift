@@ -84,6 +84,30 @@ final class MenuBarAndControlTests: XCTestCase {
         ))
     }
 
+    func testAutoQuitRequiresConnectedBackgroundAgent() {
+        XCTAssertFalse(AppModel.allowsAutoQuit(
+            agentEnabled: true,
+            usingDaemon: false,
+            daemonConnected: false
+        ))
+        XCTAssertFalse(AppModel.allowsAutoQuit(
+            agentEnabled: true,
+            usingDaemon: true,
+            daemonConnected: false
+        ))
+        XCTAssertTrue(AppModel.allowsAutoQuit(
+            agentEnabled: true,
+            usingDaemon: true,
+            daemonConnected: true
+        ))
+        // With the agent intentionally disabled there is nothing to preserve.
+        XCTAssertTrue(AppModel.allowsAutoQuit(
+            agentEnabled: false,
+            usingDaemon: false,
+            daemonConnected: false
+        ))
+    }
+
     func testMenuBarApprovalModeFlags() {        let mode = NotificationMode.menuBar
         XCTAssertTrue(mode.includesMenuBar)
         XCTAssertFalse(mode.includesPanel)

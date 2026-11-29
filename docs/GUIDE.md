@@ -98,7 +98,7 @@ items but creates no SwiftUI/AppKit window. It keeps the agent socket open, answ
   and **Quit Completely**.
 - **Always in Menu Bar** keeps the UI process and icon alive.
 - **Hidden Until Needed** hides the icon after the display duration; the UI process stays available.
-- **Quit After Use** hides the icon and ends the UI process after the duration. The background agent keeps running.
+- **Quit After Use** hides the icon and ends the UI process after the duration when the background agent is connected. If the background agent is not available, the UI process stays alive so signing keeps working.
 - **Start Background Agent at Login** registers a per-user LaunchAgent so the agent listens
   after login even if Clavis has never been opened. macOS may ask you to allow it under
   Login Items. The right-click **Launch at Login** item toggles the main app at login instead.

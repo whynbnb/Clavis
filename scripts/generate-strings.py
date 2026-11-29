@@ -531,14 +531,15 @@ T = {
 '用完自动退出': 'Quit After Use',
 '菜单栏图标始终可见。': 'The menu bar icon is always visible.',
 '有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。': 'Show the menu bar icon for signature requests or actions, then hide it automatically after a while.',
-'有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 继续运行。': 'Show the menu bar icon for signature requests or actions, then quit the interface after a while; the background agent keeps running.',
+'有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 未连接时会保留界面进程，避免中断签名。': 'Show the menu bar icon for signature requests or actions, then quit the interface after a while. If the background agent is not connected, the interface process stays alive so signing is not interrupted.',
 '同时显示确认窗口和系统通知；任一路径都可以批准，但都要完成本机认证。': 'Show both the approval panel and a system notification. Either path can approve, but both still require local authentication.',
 '只显示确认窗口，不发送系统通知。': 'Show only the approval panel; do not send system notifications.',
 '只发送带操作按钮的系统通知；通知不可用时会回退到确认窗口。': 'Send only system notifications with action buttons; if notifications are unavailable, fall back to the approval panel.',
 '在菜单栏图标中确认；会显示菜单栏图标并发送提示通知，不在窗口或通知上批准。': 'Confirm from the menu bar icon; the icon appears and a hint notification is sent. Approval is not offered in a window or notification.',
 '显示方式': 'Display Style',
 '显示时长': 'Display Duration',
-'到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。若已启用「后台 Agent」登录项，后台 Agent 会继续监听，有新的签名请求时会重新显示菜单栏。': 'After the delay the menu bar icon hides; “Quit After Use” also ends the interface process. If the “Background Agent” login item is enabled, the background agent keeps listening and shows the menu bar again when a new signature request arrives.',
+'到时后隐藏菜单栏图标；「用完自动退出」只在后台 Agent 已连接时关闭界面进程，否则会保留界面在后台继续监听。': 'After the delay the menu bar icon hides. “Quit After Use” ends the interface process only when the background agent is connected; otherwise the interface stays in the background so signing keeps working.',
+'后台 Agent 未连接：将保留 Clavis 在后台继续监听，不会关闭界面进程。': 'The background agent is not connected: Clavis stays in the background so signing keeps working, and the interface process will not quit.',
 '后台进程': 'Background Process',
 '后台 Agent 已连接': 'Background agent connected',
 '后台 Agent 未连接': 'Background agent not connected',
@@ -602,7 +603,7 @@ T = {
 'Xcode 调试模式：Agent 在应用内运行，退出界面会同时停止 Agent。': 'Xcode debug mode: the agent runs in-app; quitting the interface also stops the agent.',
 '后台进程未连接：Agent 在应用内运行，退出界面会同时停止 Agent。': 'Background process is not connected: the agent runs in-app; quitting the interface also stops the agent.',
 '退出 Clavis（同时停止 Agent）': 'Quit Clavis (Stops Agent)',
-'当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会同时停止 Agent，届时新的签名请求无法唤醒。': 'The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface also stops the agent, so new signature requests cannot wake it.',
+'当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会停止 Agent；「用完自动退出」会保留界面继续监听。': 'The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface stops the agent; “Quit After Use” keeps the interface running so signing continues.',
 
 }
 

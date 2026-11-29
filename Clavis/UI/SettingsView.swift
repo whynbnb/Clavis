@@ -177,10 +177,17 @@ struct SettingsView: View {
                                 .monospacedDigit()
                         }
                         Slider(value: $settings.menuBarDisplayDuration, in: 5...120, step: 5)
-                        Text("到时后隐藏菜单栏图标；「用完自动退出」还会关闭界面进程。若已启用「后台 Agent」登录项，后台 Agent 会继续监听，有新的签名请求时会重新显示菜单栏。")
+                        Text("到时后隐藏菜单栏图标；「用完自动退出」只在后台 Agent 已连接时关闭界面进程，否则会保留界面在后台继续监听。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                }
+                if settings.menuBarMode == .quitAfterUse,
+                   settings.agentEnabled,
+                   !(model.usingDaemon && model.daemonConnected) {
+                    Label("后台 Agent 未连接：将保留 Clavis 在后台继续监听，不会关闭界面进程。", systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
@@ -271,7 +278,7 @@ struct SettingsView: View {
                 }
                 Text(model.usingDaemon
                      ? L10n.t("SSH 监听在独立的后台进程中运行。关闭主窗口或选择「用完自动退出」只会结束界面进程，签名服务不会中断；下一次需要确认时会自动唤醒界面。")
-                     : L10n.t("当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会同时停止 Agent，届时新的签名请求无法唤醒。"))
+                     : L10n.t("当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会停止 Agent；「用完自动退出」会保留界面继续监听。"))
                     .font(.caption)
                     .foregroundStyle(model.usingDaemon ? Color.secondary : Color.orange)
             }

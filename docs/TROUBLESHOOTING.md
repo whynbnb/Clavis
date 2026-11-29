@@ -58,7 +58,7 @@ reduce prompts.
 
 - **Hidden Until Needed** and **Quit After Use** hide the icon after the display duration.
   A new signature request or opening Clavis shows it again.
-- **Quit After Use** also ends the UI process; the background agent keeps listening.
+- **Quit After Use** also ends the UI process only when the background agent is connected; otherwise Clavis keeps the UI process alive so signing continues.
 - Check that Clavis is running and no second copy is holding the single-instance lock.
 
 ## The background agent is not running separately

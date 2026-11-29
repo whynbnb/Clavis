@@ -111,6 +111,9 @@ final class MenuBarState {
             self.isInserted = false
             guard mode == .quitAfterUse else { return }
             guard self.canQuit?() ?? true else {
+                // The background agent is not available, so quitting would
+                // stop the only running agent. Keep the UI process alive and
+                // re-check after the next idle interval.
                 self.isInserted = true
                 self.scheduleIdle()
                 return

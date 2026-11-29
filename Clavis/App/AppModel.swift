@@ -512,7 +512,24 @@ final class AppModel {
             if window.level == .normal { return false }
         }
         if let key = NSApp.keyWindow, key.attachedSheet != nil { return false }
-        return true
+        // “Quit after use” must never stop the last running agent. If the
+        // separate background agent does not own the socket, keep this UI
+        // process alive so the in-process agent continues serving SSH.
+        return Self.allowsAutoQuit(
+            agentEnabled: settings.agentEnabled,
+            usingDaemon: usingDaemon,
+            daemonConnected: daemonConnected
+        )
+    }
+
+    /// Pure policy for “quit after use”. Keeping the UI process is the safe
+    /// fallback when the background agent is unavailable.
+    nonisolated static func allowsAutoQuit(
+        agentEnabled: Bool,
+        usingDaemon: Bool,
+        daemonConnected: Bool
+    ) -> Bool {
+        !agentEnabled || (usingDaemon && daemonConnected)
     }
 
     // MARK: - Locking
