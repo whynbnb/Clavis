@@ -23,6 +23,22 @@ final class MenuBarAndControlTests: XCTestCase {
     }
 
     @MainActor
+    func testAgentRuntimeModeDefaultAndPersistence() {
+        let suiteName = "ClavisRuntimeModeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.agentRuntimeMode, .background)
+        XCTAssertEqual(AgentRuntimeMode.allCases.count, 2)
+
+        store.agentRuntimeMode = .inApp
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.agentRuntimeMode, .inApp)
+    }
+
+    @MainActor
     func testSettingsSnapshotCarriesAutoLockSettings() {
         let suiteName = "ClavisAutoLockTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

@@ -240,7 +240,10 @@ enum KeychainService {
         ) == errSecSuccess,
             let dictionary = info as? [String: Any] else { return [] }
         if let team = dictionary[kSecCodeInfoTeamIdentifier as String] as? String {
-            return ["teamid:\(team)", "apple:"]
+            // `apple:` only grants Apple-signed tools. Requiring it here made
+            // every launch try to rewrite the ACL (and wait for an
+            // authorization that never comes), delaying agent startup.
+            return ["teamid:\(team)"]
         }
         if let unique = dictionary[kSecCodeInfoUnique as String] as? Data {
             return ["cdhash:" + unique.map { String(format: "%02x", $0) }.joined()]

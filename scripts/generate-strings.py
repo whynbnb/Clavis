@@ -606,6 +606,31 @@ T = {
 '退出 Clavis（同时停止 Agent）': 'Quit Clavis (Stops Agent)',
 '当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会停止 Agent；「用完自动退出」会保留界面继续监听。': 'The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface stops the agent; “Quit After Use” keeps the interface running so signing continues.',
 
+'重启后台 Agent，已建立的连接会短暂中断': 'Restart the background agent; active connections briefly drop.',
+
+# Agent runtime mode
+'运行方式': 'Runtime Mode',
+'软件内运行': 'In-App',
+'软件外运行': 'Background',
+'Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。': 'The agent runs only while Clavis is running. Quitting Clavis stops signing; this mode cannot keep running after the app closes and does not support “Quit After Use”.',
+'Agent 由系统后台进程运行。关闭窗口或退出 Clavis 后仍可签名；打开 Clavis 时会主动启动后台 Agent。': 'The agent runs as a system background process. Signing keeps working after you close the window or quit Clavis; opening Clavis actively starts the background agent.',
+'「软件外运行」的后台 Agent 由 Agent 设置中的运行方式管理。': 'In Background mode the agent is managed by Runtime Mode in the Agent settings.',
+'软件外运行需要把 Clavis 放在「应用程序」文件夹。': 'Background mode requires Clavis to be in the Applications folder.',
+'后台 Agent 正在等待你在系统设置的「登录项与扩展」中允许。': 'The background agent is waiting for you to allow Clavis in System Settings → Login Items & Extensions.',
+'未找到后台 Agent 登录项，请把 Clavis 放在「应用程序」文件夹后重试。': 'The background agent login item was not found. Move Clavis to the Applications folder and try again.',
+'无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。': 'Could not register the background agent (%@). Allow Clavis in System Settings → Login Items & Extensions.',
+'软件内 Agent 运行中': 'In-app agent running',
+'软件内 Agent 已停止': 'In-app agent stopped',
+'软件外 Agent 已连接': 'Background agent connected',
+'软件外 Agent 正在重连': 'Background agent reconnecting',
+'软件外 Agent 未连接': 'Background agent not connected',
+'后台重连中': 'Reconnecting',
+'登录项已登记': 'Login item registered',
+'后台 Agent 由系统登录项启动，不打开窗口；登录时和打开 Clavis 时都会主动启动。': 'The background agent starts as a system login item without opening a window; it starts at login and whenever Clavis opens.',
+'软件内运行没有「关闭软件后继续运行」：退出 Clavis 会停止签名，也不支持「用完自动退出」。': 'In-app mode cannot keep running after Clavis quits: quitting stops signing, and “Quit After Use” is unavailable.',
+'「用完自动退出」只在软件外运行时可用；软件内运行时退出 Clavis 会停止 Agent。': '“Quit After Use” is available only in Background mode; in In-App mode quitting Clavis stops the agent.',
+'后台 Agent 未连接：暂时保留 Clavis，连上后才会自动退出。': 'The background agent is not connected: Clavis stays open and quits after it connects.',
+
 }
 
 def esc(s):

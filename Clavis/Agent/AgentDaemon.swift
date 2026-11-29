@@ -95,6 +95,14 @@ final class AgentDaemon {
     private init() {}
 
     func start() throws {
+        // The UI may still have Clavis's login item registered for a moment
+        // after switching to in-app mode. Refuse to serve so the two processes
+        // never compete for the SSH socket.
+        guard settingsStore.agentRuntimeMode == .background else {
+            ClavisLog.agent.info("In-app runtime mode selected; background daemon exiting")
+            DaemonLock.release()
+            exit(0)
+        }
         agentEnabled = settingsStore.agentEnabled
         settingsSnapshot = settingsStore.snapshot
         approval = DaemonApprovalCenter(settings: settingsStore.snapshot)

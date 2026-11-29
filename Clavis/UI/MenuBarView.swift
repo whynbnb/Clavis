@@ -36,11 +36,13 @@ struct MenuBarView: View {
     }
 
     private var statusSubtitle: String {
-        if !model.agentRunning { return L10n.t("Agent 已停止") }
-        if model.locked { return L10n.t("Agent 已锁定") }
-        if !model.usingDaemon { return L10n.t("Agent 运行中（应用内）") }
-        if !model.daemonConnected { return L10n.t("Agent 运行中（后台重连中）") }
-        return L10n.t("Agent 运行中")
+        let mode = model.settings.agentRuntimeMode.displayName
+        if !model.agentRunning { return "\(mode) · \(L10n.t("Agent 已停止"))" }
+        if model.locked { return "\(mode) · \(L10n.t("Agent 已锁定"))" }
+        if model.usingDaemon, !model.daemonConnected {
+            return "\(mode) · \(L10n.t("后台重连中"))"
+        }
+        return "\(mode) · \(L10n.t("Agent 运行中"))"
     }
 
     private var header: some View {

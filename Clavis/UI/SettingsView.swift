@@ -133,21 +133,9 @@ struct SettingsView: View {
                 if model.launchAtLoginStatus == .requiresApproval {
                     loginItemApprovalHint
                 }
-                Toggle("登录时启动后台 Agent", isOn: Binding(
-                    get: { model.backgroundAgentAtLogin },
-                    set: { model.setBackgroundAgentAtLogin($0) }
-                ))
-                .disabled(model.backgroundAgentLoginPending)
-                loginItemStatusLine(model.backgroundAgentLoginStatus, pending: model.backgroundAgentLoginPending)
-                if let error = model.backgroundAgentLoginError {
-                    loginItemErrorLine(error)
-                }
-                Text("后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。")
+                Text("「软件外运行」的后台 Agent 由 Agent 设置中的运行方式管理。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if model.backgroundAgentLoginStatus == .requiresApproval {
-                    loginItemApprovalHint
-                }
                 HStack(alignment: .firstTextBaseline) {
                     Text("如果切换失败，请把 Clavis 移到「应用程序」文件夹，并在系统设置的「登录项与扩展」中允许 Clavis。Clavis 不会修改或清除其他 App 的登录项。")
                         .font(.caption)
@@ -160,7 +148,9 @@ struct SettingsView: View {
 
             Section("菜单栏") {
                 Picker("显示方式", selection: $settings.menuBarMode) {
-                    ForEach(MenuBarMode.allCases) { mode in
+                    ForEach(MenuBarMode.allCases.filter {
+                        $0 != .quitAfterUse || settings.agentRuntimeMode == .background
+                    }) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
@@ -179,15 +169,16 @@ struct SettingsView: View {
                                 .monospacedDigit()
                         }
                         Slider(value: $settings.menuBarDisplayDuration, in: 5...120, step: 5)
-                        Text("到时后隐藏菜单栏图标；「用完自动退出」只在后台 Agent 已连接时关闭界面进程，否则会保留界面在后台继续监听。")
+                        Text("「用完自动退出」只在软件外运行时可用；软件内运行时退出 Clavis 会停止 Agent。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
                 if settings.menuBarMode == .quitAfterUse,
+                   settings.agentRuntimeMode == .background,
                    settings.agentEnabled,
                    !(model.usingDaemon && model.daemonConnected) {
-                    Label("后台 Agent 未连接：将保留 Clavis 在后台继续监听，不会关闭界面进程。", systemImage: "info.circle")
+                    Label("后台 Agent 未连接：暂时保留 Clavis，连上后才会自动退出。", systemImage: "info.circle")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -229,6 +220,29 @@ struct SettingsView: View {
         }
     }
 
+    private var runtimeStatusColor: Color {
+        switch model.settings.agentRuntimeMode {
+        case .inApp:
+            return model.agentRunning ? .green : .secondary
+        case .background:
+            if model.daemonConnected { return .green }
+            return model.usingDaemon ? .orange : .secondary
+        }
+    }
+
+    private var runtimeStatusText: String {
+        switch model.settings.agentRuntimeMode {
+        case .inApp:
+            return model.agentRunning
+                ? L10n.t("软件内 Agent 运行中")
+                : L10n.t("软件内 Agent 已停止")
+        case .background:
+            if model.daemonConnected { return L10n.t("软件外 Agent 已连接") }
+            if model.usingDaemon { return L10n.t("软件外 Agent 正在重连") }
+            return L10n.t("软件外 Agent 未连接")
+        }
+    }
+
     private var agentTab: some View {
         @Bindable var settings = model.settings
         return Form {
@@ -262,28 +276,48 @@ struct SettingsView: View {
             }
 
             Section("后台进程") {
-                HStack {
-                    Circle()
-                        .fill(model.daemonConnected
-                              ? Color.green
-                              : (model.usingDaemon ? Color.orange : Color.secondary))
-                        .frame(width: 7, height: 7)
-                    Text(model.daemonConnected
-                         ? L10n.t("后台 Agent 已连接")
-                         : (model.usingDaemon
-                            ? L10n.t("后台 Agent 正在重连")
-                            : (model.agentRunning
-                               ? L10n.t("应用内 Agent 运行中")
-                               : L10n.t("Agent 未运行"))))
-                    Spacer()
-                    Text(model.usingDaemon ? L10n.t("独立进程") : L10n.t("应用内进程"))
-                        .foregroundStyle(.secondary)
+                Picker("运行方式", selection: $settings.agentRuntimeMode) {
+                    ForEach(AgentRuntimeMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
                 }
-                Text(model.usingDaemon
-                     ? L10n.t("SSH 监听在独立的后台进程中运行。关闭主窗口或选择「用完自动退出」只会结束界面进程，签名服务不会中断；下一次需要确认时会自动唤醒界面。")
-                     : L10n.t("当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会停止 Agent；「用完自动退出」会保留界面继续监听。"))
+                .pickerStyle(.radioGroup)
+                .id("settings.agent-runtime.\(locale.identifier)")
+
+                Text(settings.agentRuntimeMode.detail)
                     .font(.caption)
-                    .foregroundStyle(model.usingDaemon ? Color.secondary : Color.orange)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(runtimeStatusColor)
+                        .frame(width: 7, height: 7)
+                    Text(runtimeStatusText)
+                    Spacer()
+                    if settings.agentRuntimeMode == .background,
+                       model.backgroundAgentLoginStatus == .enabled {
+                        Text(L10n.t("登录项已登记"))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if settings.agentRuntimeMode == .background {
+                    Text("后台 Agent 由系统登录项启动，不打开窗口；登录时和打开 Clavis 时都会主动启动。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let error = model.backgroundAgentLoginError {
+                        loginItemErrorLine(error)
+                    }
+                    if model.backgroundAgentLoginStatus == .requiresApproval {
+                        loginItemApprovalHint
+                    }
+                } else {
+                    Label("软件内运行没有「关闭软件后继续运行」：退出 Clavis 会停止签名，也不支持「用完自动退出」。", systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Section("自动锁定") {

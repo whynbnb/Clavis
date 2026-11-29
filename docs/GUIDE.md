@@ -71,7 +71,6 @@ The **General** tab contains:
 | Theme | Follow System / Light / Dark | Applies immediately to the main window, Settings, the menu bar panel, and signature approval windows |
 | Menu bar | Always in Menu Bar / Hidden Until Needed / Quit After Use | Controls whether the icon is permanent, appears only for activity, or also ends the interface process |
 | Display duration | 5–120 seconds (default 15) | How long the icon stays visible in the two non-permanent modes |
-| Start Background Agent at Login | Off / On | Registers a LaunchAgent so the agent listens after login without opening the Clavis window |
 
 - Language and theme default to **Follow System**.
 - The language setting only changes Clavis's own UI; it never changes the macOS language.
@@ -79,6 +78,8 @@ The **General** tab contains:
   `Clavis/Resources/en.lproj/Localizable.strings`; edit `scripts/generate-strings.py` and
   regenerate to maintain them.
 - Settings from older versions without these fields are treated as **Follow System**.
+- **Quit After Use** is offered only in **Background** runtime mode; in **In-App** mode
+  quitting Clavis stops the agent.
 
 The **Agent** tab controls the listening agent, **Approval** controls timeout/session
 reuse/notification behavior, **Security** covers authentication and locking, and
@@ -86,10 +87,20 @@ reuse/notification behavior, **Security** covers authentication and locking, and
 
 ## Menu bar and background agent
 
-Clavis runs SSH listening in a **separate background process** started from the same
-signed app bundle (`--agent-daemon`). It uses the same sandbox container and Keychain
-items but creates no SwiftUI/AppKit window. It keeps the agent socket open, answers
-`ssh-add -l`, and performs signing after approval.
+Clavis has two explicit SSH listening modes, chosen under **Settings → Agent → Background
+Process**:
+
+- **In-App**: the agent lives and dies with Clavis. Quitting Clavis stops signing, and the
+  app does not offer keep-running-after-quit or “Quit After Use”.
+- **Background**: the agent runs as a separate process registered as a system login item
+  (the same executable with `--agent-daemon`). It starts at login, and opening Clavis
+  actively starts it again if it is not running. Closing the window or quitting the UI
+  does not interrupt signing.
+
+Switching modes takes effect immediately: Background registers and starts the daemon;
+In-App stops it and removes Clavis's own background login item. Both modes use the same
+sandbox container and Keychain items but create no SwiftUI/AppKit window. The agent keeps
+the socket open, answers `ssh-add -l`, and performs signing after approval.
 
 - **Left-click** the icon opens the panel: **Open Clavis** is in the top-right corner,
   followed by two switches — lock/unlock and stop/start — plus any pending requests.
@@ -98,10 +109,10 @@ items but creates no SwiftUI/AppKit window. It keeps the agent socket open, answ
   and **Quit Completely**.
 - **Always in Menu Bar** keeps the UI process and icon alive.
 - **Hidden Until Needed** hides the icon after the display duration; the UI process stays available.
-- **Quit After Use** hides the icon and ends the UI process after the duration when the background agent is connected. If the background agent is not available, the UI process stays alive so signing keeps working.
-- **Start Background Agent at Login** registers a per-user LaunchAgent so the agent listens
-  after login even if Clavis has never been opened. macOS may ask you to allow it under
-  Login Items. The right-click **Launch at Login** item toggles the main app at login instead.
+- **Quit After Use** (Background mode only) hides the icon and ends the UI process after the duration when the background agent is connected. If the background agent is not available, the UI process stays alive so signing keeps working.
+- **Background** mode registers Clavis's own LaunchAgent automatically; macOS may ask you to
+  allow it under Login Items. Opening Clavis immediately restarts the background agent when
+  it is not running. The right-click **Launch at Login** item toggles the main app at login instead.
 - When a new signature request needs a UI, the agent wakes Clavis in background mode, so the
   main window stays hidden and only the menu bar/notification appears.
 - If the UI cannot be started, the request **fails closed** and is denied.

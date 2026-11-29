@@ -51,6 +51,8 @@ final class AppModel {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var loginItemDesired: [LoginItemTarget: Bool] = [:]
     @ObservationIgnored private var pendingDaemonLock = false
+    @ObservationIgnored private var appliedRuntimeMode: AgentRuntimeMode?
+    @ObservationIgnored private var runtimeModeTask: Task<Void, Never>?
 
     init() {
         #if DEBUG
@@ -166,7 +168,6 @@ final class AppModel {
         // The XCTest host launches the real app; never let tests rewrite the
         // user's keychain ACLs or login items.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-            reconcileKeychainAccess()
             await reconcileAgentRegistration()
         }
         #if DEBUG
@@ -199,7 +200,18 @@ final class AppModel {
             self.daemonConnected = false
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
-                guard let self, !self.control.connected, self.settings.agentEnabled else { return }
+                guard let self, !self.control.connected else { return }
+                guard self.settings.agentRuntimeMode == .background else {
+                    // In-app mode disconnected on purpose: keep the local
+                    // agent and never reconnect to a daemon.
+                    self.usingDaemon = false
+                    self.daemonConnected = false
+                    if self.settings.agentEnabled, self.localServer == nil {
+                        self.startLocalAgent()
+                    }
+                    return
+                }
+                guard self.settings.agentEnabled else { return }
                 if DaemonLauncher.retireStaleDaemonIfNeeded() {
                     try? await Task.sleep(for: .milliseconds(300))
                 }
@@ -256,6 +268,32 @@ final class AppModel {
         #endif
 
         await startBackend()
+
+        #if DEBUG
+        // QA hook: exercise the live runtime-mode switch the same way the
+        // Settings picker does.
+        if let raw = ProcessInfo.processInfo.environment["CLAVIS_DEV_SWITCH_RUNTIME"],
+           let mode = AgentRuntimeMode(rawValue: raw) {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                self?.settings.agentRuntimeMode = mode
+                self?.devLog("runtime mode switched to \(mode.rawValue)")
+            }
+        }
+        #endif
+
+        // Repair stale keychain ACLs only after the agent is up. The System
+        // authorization prompt can block for many seconds, and it must not
+        // delay SSH signing at launch.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            Task.detached(priority: .utility) {
+                if KeychainService.repairSoftwareKeyAccess() {
+                    ClavisLog.ui.info("Keychain ACL verified")
+                } else {
+                    ClavisLog.ui.error("Keychain ACL update failed")
+                }
+            }
+        }
     }
 
     func refresh() async {
@@ -269,25 +307,47 @@ final class AppModel {
 
     // MARK: - Backend lifecycle
 
-    /// Connects to the long-lived background agent. Falls back to an
-    /// in-process server when no daemon is running.
+    /// Starts the SSH agent according to the explicit runtime-mode choice.
     private func startBackend() async {
-        guard settings.agentEnabled else {
-            agentRunning = false
-            if DaemonLauncher.isRunning(), await control.connect(timeout: 0.5) {
-                usingDaemon = true
-                daemonConnected = true
-                applyDaemonSettings()
-                control.send(ControlMessage(kind: .setAgentEnabled, enabled: false))
-            }
-            return
+        appliedRuntimeMode = settings.agentRuntimeMode
+        switch settings.agentRuntimeMode {
+        case .inApp:
+            await enterInAppRuntime()
+        case .background:
+            await enterBackgroundRuntime()
         }
+    }
 
-        // An existing daemon (started by launchd through the background-agent
-        // login item) connects immediately. Never start it as a child of this
-        // sandboxed app: the child re-applies the app-sandbox profile and
-        // traps in libsecinit before `main` (SYSCALL_SET_USERLAND_PROFILE).
-        if await control.connect(timeout: 0.4) {
+    /// In-app mode: the agent must live and die with this process, so any
+    /// daemon left from a previous session is stopped and unregistered.
+    private func enterInAppRuntime() async {
+        let daemonWasRunning = control.connected || DaemonLauncher.isRunning()
+        if control.connected {
+            _ = control.send(ControlMessage(kind: .shutdown))
+        }
+        control.disconnect(reconnect: false)
+        if daemonWasRunning || DaemonLauncher.daemonPID() != nil {
+            DaemonLauncher.requestShutdown()
+            await DaemonLauncher.waitUntilStopped(timeout: 2)
+        }
+        usingDaemon = false
+        daemonConnected = false
+        if settings.agentEnabled {
+            if localServer == nil { startLocalAgent() }
+        } else {
+            stopLocalAgent()
+        }
+        // A registered login item would relaunch the daemon at the next login,
+        // which contradicts “in-app only”. Only Clavis's own item is touched.
+        // This runs after the local socket starts because BTM can be slow.
+        _ = await setBackgroundAgentRegistered(false)
+    }
+
+    /// Background mode: attach to the daemon, or ask launchd to bootstrap it
+    /// immediately. The in-process server keeps signing available until the
+    /// handshake succeeds.
+    private func enterBackgroundRuntime() async {
+        if await control.connect(timeout: 0.5) {
             usingDaemon = true
             daemonConnected = true
             applyDaemonSettings()
@@ -295,28 +355,101 @@ final class AppModel {
         }
 
         // A daemon left behind by an older copy/build cannot pass the control
-        // handshake. Retire it and wait for its sockets to be released; the
-        // agent then runs in this process.
+        // handshake. Retire it and wait for its sockets to be released.
         if DaemonLauncher.retireStaleDaemonIfNeeded() {
             await DaemonLauncher.waitUntilStopped(timeout: 2)
         }
 
-        // Keep a local server alive while waiting for a daemon that launchd may
-        // be starting at the same moment; `applyDaemonSettings` stops it once
-        // the handshake succeeds.
         usingDaemon = false
         daemonConnected = false
-        startLocalAgent()
+        if settings.agentEnabled, localServer == nil {
+            startLocalAgent()
+        }
+        control.beginReconnecting()
+        await bootstrapBackgroundAgent()
+    }
 
-        if await control.connect(timeout: 12) {
-            usingDaemon = true
-            daemonConnected = true
-            applyDaemonSettings()
-            return
+    /// Starts the registered LaunchAgent right away instead of waiting for the
+    /// next login. A cleanly stopped agent stays loaded in launchd without
+    /// being relaunched, so re-register it once to bootstrap it again.
+    private func bootstrapBackgroundAgent() async {
+        let status = await LoginItemWorker.shared.status(.backgroundAgent)
+        switch status {
+        case .enabled:
+            if !DaemonLauncher.isRunning() {
+                // A daemon may be in the middle of launchd's RunAtLoad start;
+                // its pid file appears before the control socket.
+                if DaemonLauncher.daemonPID() != nil {
+                    try? await Task.sleep(for: .milliseconds(800))
+                }
+            }
+            if !DaemonLauncher.isRunning() {
+                _ = await setBackgroundAgentRegistered(false)
+                try? await Task.sleep(for: .milliseconds(300))
+                _ = await setBackgroundAgentRegistered(true)
+            }
+        case .notRegistered:
+            if isInApplicationsFolder {
+                _ = await setBackgroundAgentRegistered(true)
+            } else {
+                setLoginItemError(
+                    L10n.t("软件外运行需要把 Clavis 放在「应用程序」文件夹。"),
+                    for: .backgroundAgent
+                )
+            }
+        case .requiresApproval:
+            setLoginItemError(
+                L10n.t("后台 Agent 正在等待你在系统设置的「登录项与扩展」中允许。"),
+                for: .backgroundAgent
+            )
+        case .notFound:
+            setLoginItemError(
+                L10n.t("未找到后台 Agent 登录项，请把 Clavis 放在「应用程序」文件夹后重试。"),
+                for: .backgroundAgent
+            )
+        @unknown default:
+            break
         }
 
-        agentError = control.lastError
-        control.beginReconnecting()
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline, !control.connected {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        if control.connected {
+            usingDaemon = true
+            daemonConnected = true
+        } else {
+            agentError = control.lastError
+        }
+    }
+
+    /// Registers or removes the background-agent login item as part of a mode
+    /// switch. Unlike the removed General-tab switch there is no optimistic UI
+    /// to protect, so failures only surface as an inline status line.
+    @discardableResult
+    private func setBackgroundAgentRegistered(_ enabled: Bool) async -> Bool {
+        let failure = await LoginItemWorker.shared.set(.backgroundAgent, enabled: enabled)
+        if enabled, failure == nil, let current = Self.currentSigningIdentity() {
+            UserDefaults.standard.set(current, forKey: Self.loginItemSigningIdentityKey)
+        }
+        let status = await LoginItemWorker.shared.status(.backgroundAgent)
+        applyLoginItemStatus(.backgroundAgent, status: status)
+        if enabled {
+            if status == .enabled || status == .requiresApproval {
+                setLoginItemError(nil, for: .backgroundAgent)
+            } else if let failure {
+                setLoginItemError(
+                    L10n.t(
+                        "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。",
+                        "\(failure.domain) \(failure.code)"
+                    ),
+                    for: .backgroundAgent
+                )
+            }
+        } else {
+            setLoginItemError(nil, for: .backgroundAgent)
+        }
+        return status == .enabled
     }
 
     private func applyDaemonSettings() {
@@ -416,6 +549,18 @@ final class AppModel {
             mode: settings.menuBarMode,
             duration: settings.menuBarDisplayDuration
         )
+
+        // Runtime-mode changes own the process lifecycle; do not let the
+        // generic enable/disable path race with the handover.
+        if appliedRuntimeMode != settings.agentRuntimeMode {
+            appliedRuntimeMode = settings.agentRuntimeMode
+            runtimeModeTask?.cancel()
+            runtimeModeTask = Task { [weak self] in
+                await self?.applyRuntimeModeChange()
+            }
+            return
+        }
+
         if usingDaemon {
             _ = control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
             if control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled)) {
@@ -425,6 +570,20 @@ final class AppModel {
             startLocalAgent()
         } else if !settings.agentEnabled, localServer != nil {
             stopLocalAgent()
+        }
+    }
+
+    private func applyRuntimeModeChange() async {
+        switch settings.agentRuntimeMode {
+        case .inApp:
+            // “Quit after use” would stop the only agent in this mode, so it
+            // is not offered; fall back to hiding the icon instead.
+            if settings.menuBarMode == .quitAfterUse {
+                settings.menuBarMode = .onDemand
+            }
+            await enterInAppRuntime()
+        case .background:
+            await enterBackgroundRuntime()
         }
     }
 
@@ -895,18 +1054,6 @@ final class AppModel {
     }
 
     private static let loginItemSigningIdentityKey = "clavis.loginItemSigningIdentity"
-    /// File-keychain items are bound to the signature that created them, and
-    /// older items may not include the current app in their ACL. Re-assert the
-    /// ACL on every launch; for an already-correct item this is a no-op, while
-    /// a stale item asks for the login-keychain password once and is then fixed
-    /// for both the UI and the background agent.
-    private func reconcileKeychainAccess() {
-        if KeychainService.repairSoftwareKeyAccess() {
-            ClavisLog.ui.info("Keychain ACL verified")
-        } else {
-            ClavisLog.ui.error("Keychain ACL update failed")
-        }
-    }
 
     /// Changing the app's signing identity invalidates the LaunchAgent's
     /// stored launch constraint. macOS then kills the newly spawned agent with

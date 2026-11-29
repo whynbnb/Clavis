@@ -9,12 +9,14 @@
 "%@ 请求使用「%@」进行 SSH 签名" = "%@ wants to use “%@” for SSH signing";
 "%@：%@" = "%@: %@";
 "%@：%@ (%@)" = "%@: %@ (%@)";
+"Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。" = "The agent runs only while Clavis is running. Quitting Clavis stops signing; this mode cannot keep running after the app closes and does not support “Quit After Use”.";
 "Agent 已停止" = "Agent Stopped";
 "Agent 已启动" = "Agent Started";
 "Agent 已解锁" = "Agent Unlocked";
 "Agent 已锁定" = "Agent locked";
 "Agent 当前未运行。启动后客户端才能使用密钥。" = "The agent is not running. Start it before clients can use your keys.";
 "Agent 未运行" = "Agent Not Running";
+"Agent 由系统后台进程运行。关闭窗口或退出 Clavis 后仍可签名；打开 Clavis 时会主动启动后台 Agent。" = "The agent runs as a system background process. Signing keeps working after you close the window or quit Clavis; opening Clavis actively starts the background agent.";
 "Agent 访问策略" = "Agent Access Policy";
 "Agent 运行中" = "Agent Running";
 "Agent 运行中（后台重连中）" = "Agent Running (Reconnecting)";
@@ -92,6 +94,8 @@
 "「会话复用」在设置中已关闭，选择该策略仍会每次询问。" = "Session Reuse is disabled in Settings; choosing this policy still asks every time.";
 "「会话复用」当前在设置中关闭；本次只会允许这一次。" = "Session Reuse is currently disabled in Settings; this approval applies once only.";
 "「会话复用」策略和「允许并复用」按钮使用此时长；同一客户端在此时长内重复签名不再弹窗。锁定 agent、锁屏或睡眠会立即清除。" = "The Session Reuse policy and “Allow & Reuse” button use this duration; repeat signatures from the same client during this window do not prompt. Locking the agent, screen lock, or sleep clears grants immediately.";
+"「用完自动退出」只在软件外运行时可用；软件内运行时退出 Clavis 会停止 Agent。" = "“Quit After Use” is available only in Background mode; in In-App mode quitting Clavis stops the agent.";
+"「软件外运行」的后台 Agent 由 Agent 设置中的运行方式管理。" = "In Background mode the agent is managed by Runtime Mode in the Agent settings.";
 "一个文件里包含 %@ 个密钥，请拆分为单个密钥。" = "The file contains %@ keys; split it into individual keys.";
 "不在 agent 中列出，并拒绝所有签名请求。" = "Not listed by the agent; all signature requests are denied.";
 "不支持的密钥类型。" = "Unsupported key type.";
@@ -186,10 +190,14 @@
 "后台 Agent 未运行。" = "The background agent is not running.";
 "后台 Agent 未连接" = "Background agent not connected";
 "后台 Agent 未连接：将保留 Clavis 在后台继续监听，不会关闭界面进程。" = "The background agent is not connected: Clavis stays in the background so signing keeps working, and the interface process will not quit.";
+"后台 Agent 未连接：暂时保留 Clavis，连上后才会自动退出。" = "The background agent is not connected: Clavis stays open and quits after it connects.";
+"后台 Agent 正在等待你在系统设置的「登录项与扩展」中允许。" = "The background agent is waiting for you to allow Clavis in System Settings → Login Items & Extensions.";
 "后台 Agent 正在重连" = "Background agent reconnecting";
+"后台 Agent 由系统登录项启动，不打开窗口；登录时和打开 Clavis 时都会主动启动。" = "The background agent starts as a system login item without opening a window; it starts at login and whenever Clavis opens.";
 "后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。" = "The background agent starts independently as a system login item without opening a window; the system manages it after you toggle this.";
 "后台进程" = "Background Process";
 "后台进程未连接：Agent 在应用内运行，退出界面会同时停止 Agent。" = "Background process is not connected: the agent runs in-app; quitting the interface also stops the agent.";
+"后台重连中" = "Reconnecting";
 "启动" = "Startup";
 "启动 Agent" = "Start Agent";
 "启动 SSH Agent" = "Start SSH Agent";
@@ -327,6 +335,7 @@
 "无法启动 Clavis 界面，签名请求已拒绝" = "Could not launch the Clavis interface; the signature request was denied";
 "无法导入密钥：%@" = "Unable to import key: %@";
 "无法打开 PIV 应用：%@" = "Unable to open the PIV application: %@";
+"无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "Could not register the background agent (%@). Allow Clavis in System Settings → Login Items & Extensions.";
 "无法解锁" = "Unable to Unlock";
 "无法解锁，请稍后重试。" = "Could not unlock the agent. Try again in a moment.";
 "无法读取备份" = "Unable to Read Backup";
@@ -346,6 +355,7 @@
 "有 %@ 个签名请求等待确认。" = "%@ signature request(s) waiting for approval.";
 "有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 未连接时会保留界面进程，避免中断签名。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while. If the background agent is not connected, the interface process stays alive so signing is not interrupted.";
 "有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。" = "Show the menu bar icon for signature requests or actions, then hide it automatically after a while.";
+"未找到后台 Agent 登录项，请把 Clavis 放在「应用程序」文件夹后重试。" = "The background agent login item was not found. Move Clavis to the Applications folder and try again.";
 "未知" = "Unknown";
 "未知通知操作" = "Unknown notification action";
 "未知错误" = "Unknown error";
@@ -413,6 +423,7 @@
 "登录时启动 Clavis" = "Launch Clavis at Login";
 "登录时启动后台 Agent" = "Start Background Agent at Login";
 "登录项尚未生效，请在系统设置的「登录项与扩展」中检查 Clavis。" = "The login item has not taken effect yet. Check Clavis in System Settings → Login Items & Extensions.";
+"登录项已登记" = "Login item registered";
 "登录项设置失败" = "Login Item Error";
 "登录项设置失败（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "Login item setup failed (%@). Allow Clavis in System Settings → Login Items & Extensions.";
 "硬件 / 不可导出" = "Hardware / Not Exportable";
@@ -498,6 +509,15 @@
 "超时后请求会被拒绝，通知也会移除。" = "Requests are denied after the timeout and notifications are removed.";
 "跟随系统" = "Follow System";
 "身份信息" = "Identity";
+"软件内 Agent 已停止" = "In-app agent stopped";
+"软件内 Agent 运行中" = "In-app agent running";
+"软件内运行" = "In-App";
+"软件内运行没有「关闭软件后继续运行」：退出 Clavis 会停止签名，也不支持「用完自动退出」。" = "In-app mode cannot keep running after Clavis quits: quitting stops signing, and “Quit After Use” is unavailable.";
+"软件外 Agent 已连接" = "Background agent connected";
+"软件外 Agent 未连接" = "Background agent not connected";
+"软件外 Agent 正在重连" = "Background agent reconnecting";
+"软件外运行" = "Background";
+"软件外运行需要把 Clavis 放在「应用程序」文件夹。" = "Background mode requires Clavis to be in the Applications folder.";
 "软件密钥使用 WhenUnlockedThisDeviceOnly 并由本机认证把关；硬件密钥不可导出。" = "Software keys use WhenUnlockedThisDeviceOnly with local authentication; hardware keys cannot be exported.";
 "软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。" = "Software keys are stored in the Keychain and require local authentication before each use.";
 "输入 PIV PIN" = "Enter PIV PIN";
@@ -507,6 +527,7 @@
 "运行 launchctl 命令后完全重启应用。" = "Run the launchctl command and fully restart the app.";
 "运行中" = "Running";
 "运行后请完全退出并重新打开目标应用。重启 Mac 后需要重新执行，或使用 LaunchAgent 持久化。" = "Fully quit and reopen the target app afterwards. Run this again after a reboot, or persist it with a LaunchAgent.";
+"运行方式" = "Runtime Mode";
 "还有 %@ 个请求，请打开主窗口处理。" = "%@ more requests; open the main window to review them.";
 "还没有密钥" = "No Keys Yet";
 "还没有活动记录。" = "No activity yet.";
@@ -540,8 +561,8 @@
 "通过通知拒绝" = "Denied via notification";
 "重启" = "Restart";
 "重启 Agent" = "Restart Agent";
-"重启后台 Agent，已建立的连接会短暂中断" = "Restart the background agent; active connections briefly drop.";
 "重启 Clavis" = "Restart Clavis";
+"重启后台 Agent，已建立的连接会短暂中断" = "Restart the background agent; active connections briefly drop.";
 "重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "Takes effect after a restart; Remote-SSH reads ~/.ssh/config.";
 "锁定" = "Lock";
 "锁定 Agent" = "Lock Agent";

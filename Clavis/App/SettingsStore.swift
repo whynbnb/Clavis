@@ -74,6 +74,32 @@ enum MenuBarMode: String, Codable, CaseIterable, Sendable, Identifiable {
     var autoHides: Bool { self != .always }
 }
 
+/// Where the SSH agent process lives. This is an explicit user choice: the
+/// in-app agent exists only while Clavis runs, while the background agent is a
+/// launchd-managed process that survives quitting the UI.
+enum AgentRuntimeMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case inApp
+    case background
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .inApp: L10n.t("软件内运行")
+        case .background: L10n.t("软件外运行")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .inApp:
+            return L10n.t("Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。")
+        case .background:
+            return L10n.t("Agent 由系统后台进程运行。关闭窗口或退出 Clavis 后仍可签名；打开 Clavis 时会主动启动后台 Agent。")
+        }
+    }
+}
+
 struct SettingsSnapshot: Sendable, Equatable, Codable {
     var approvalTimeout: TimeInterval = 60
     var sessionGrantDuration: TimeInterval = 300
@@ -96,6 +122,12 @@ final class SettingsStore {
     @ObservationIgnored var onChange: (() -> Void)?
 
     var agentEnabled: Bool { didSet { defaults.set(agentEnabled, forKey: Keys.agentEnabled); notifyChange() } }
+    var agentRuntimeMode: AgentRuntimeMode {
+        didSet {
+            defaults.set(agentRuntimeMode.rawValue, forKey: Keys.agentRuntimeMode)
+            notifyChange()
+        }
+    }
     var appLanguage: AppLanguage {
         didSet {
             defaults.set(appLanguage.rawValue, forKey: Keys.appLanguage)
@@ -140,6 +172,7 @@ final class SettingsStore {
 
     private enum Keys {
         static let agentEnabled = "clavis.agentEnabled"
+        static let agentRuntimeMode = "clavis.agentRuntimeMode"
         static let appLanguage = AppLanguage.defaultsKey
         static let appTheme = AppTheme.defaultsKey
         static let notificationsEnabled = "clavis.notificationsEnabled"
@@ -157,6 +190,9 @@ final class SettingsStore {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         agentEnabled = defaults.object(forKey: Keys.agentEnabled) as? Bool ?? true
+        agentRuntimeMode = AgentRuntimeMode(
+            rawValue: defaults.string(forKey: Keys.agentRuntimeMode) ?? ""
+        ) ?? .background
         appLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.appLanguage) ?? "") ?? .system
         appTheme = AppTheme(rawValue: defaults.string(forKey: Keys.appTheme) ?? "") ?? .system
         notificationsEnabled = defaults.object(forKey: Keys.notificationsEnabled) as? Bool ?? true

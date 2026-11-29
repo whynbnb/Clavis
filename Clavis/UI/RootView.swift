@@ -77,11 +77,10 @@ struct RootView: View {
                     Circle()
                         .fill(model.agentRunning ? Color.green : Color.secondary)
                         .frame(width: 7, height: 7)
-                    Text(model.agentRunning
-                         ? (model.locked ? L10n.t("Agent 已锁定") : L10n.t("Agent 运行中"))
-                         : L10n.t("Agent 已停止"))
+                    Text(agentStatusSummary)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     Spacer()
                     if approval.pendingCount > 0 {
                         Text(L10n.pending(approval.pendingCount))
@@ -94,6 +93,22 @@ struct RootView: View {
             }
             .background(.bar)
         }
+    }
+
+    /// The footer must never leave the user guessing whether quitting Clavis
+    /// keeps the agent alive, so the runtime mode is part of the status line.
+    private var agentStatusSummary: String {
+        let mode = model.settings.agentRuntimeMode.displayName
+        if !model.agentRunning {
+            return "\(mode) · \(L10n.t("Agent 已停止"))"
+        }
+        if model.locked {
+            return "\(mode) · \(L10n.t("Agent 已锁定"))"
+        }
+        if model.usingDaemon, !model.daemonConnected {
+            return "\(mode) · \(L10n.t("后台重连中"))"
+        }
+        return "\(mode) · \(L10n.t("Agent 运行中"))"
     }
 
     private func sidebarRow(_ item: SidebarItem, title: String, icon: String) -> some View {
