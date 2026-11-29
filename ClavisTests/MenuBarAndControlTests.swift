@@ -22,8 +22,30 @@ final class MenuBarAndControlTests: XCTestCase {
         XCTAssertEqual(reloaded.menuBarDisplayDuration, 30)
     }
 
-    func testMenuBarApprovalModeFlags() {
-        let mode = NotificationMode.menuBar
+    func testMenuBarModeChangeRearmsAutoHide() {
+        XCTAssertTrue(MenuBarState.shouldScheduleIdle(
+            modeChanged: true,
+            durationChanged: false,
+            isInserted: true
+        ))
+        XCTAssertTrue(MenuBarState.shouldScheduleIdle(
+            modeChanged: false,
+            durationChanged: true,
+            isInserted: true
+        ))
+        XCTAssertFalse(MenuBarState.shouldScheduleIdle(
+            modeChanged: false,
+            durationChanged: false,
+            isInserted: true
+        ))
+        XCTAssertFalse(MenuBarState.shouldScheduleIdle(
+            modeChanged: true,
+            durationChanged: true,
+            isInserted: false
+        ))
+    }
+
+    func testMenuBarApprovalModeFlags() {        let mode = NotificationMode.menuBar
         XCTAssertTrue(mode.includesMenuBar)
         XCTAssertFalse(mode.includesPanel)
         XCTAssertFalse(mode.includesNotification)

@@ -163,9 +163,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private func closePopover() {
         popover?.performClose(nil)
         popover = nil
+        MenuBarState.shared.setMenuOpen(false)
     }
 
     func popoverDidClose(_ notification: Notification) {
+        guard (notification.object as? NSPopover) === popover else { return }
         popover = nil
         MenuBarState.shared.setMenuOpen(false)
     }

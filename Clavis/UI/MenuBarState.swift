@@ -26,6 +26,7 @@ final class MenuBarState {
     private init() {}
 
     func configure(mode: MenuBarMode, duration: TimeInterval) {
+        let modeChanged = self.mode != mode
         let durationChanged = abs(self.duration - duration) > 0.01
         self.mode = mode
         self.duration = min(max(duration, 5), 300)
@@ -36,12 +37,29 @@ final class MenuBarState {
             return
         }
         // Modes 2/3 show a short status window on launch/activity. Keep an
-        // already visible icon visible; otherwise reveal it once.
+        // already visible icon visible, but (re)arm the hide timer whenever the
+        // mode or duration changes.
         guard !isInserted else {
-            if durationChanged { scheduleIdle() }
+            if Self.shouldScheduleIdle(
+                modeChanged: modeChanged,
+                durationChanged: durationChanged,
+                isInserted: isInserted
+            ) {
+                scheduleIdle()
+            }
             return
         }
         reveal()
+    }
+
+    /// Pure decision used by `configure`; kept separate so the transition from
+    /// “always” to an auto-hide mode is covered by a unit test.
+    nonisolated static func shouldScheduleIdle(
+        modeChanged: Bool,
+        durationChanged: Bool,
+        isInserted: Bool
+    ) -> Bool {
+        isInserted && (modeChanged || durationChanged)
     }
 
     /// Called for sign requests, menu bar interaction, settings changes and
