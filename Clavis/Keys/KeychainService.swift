@@ -148,9 +148,9 @@ enum KeychainService {
         }
     }
 
-    /// Updates existing software-key ACLs to trust the current app signature.
-    /// This may ask for the login keychain password once per old item; after
-    /// that the UI and background agent can read the key without prompts.
+    /// The ACL must also carry the app's partition in its partition list;
+    /// otherwise macOS prompts even when the app is listed as trusted. Update
+    /// the partition list in place, without touching other applications.
     static func repairSoftwareKeyAccess() -> Bool {
         guard !usesDataProtectionKeychain else { return true }
         let query: [CFString: Any] = [
@@ -171,17 +171,96 @@ enum KeychainService {
             return false
         }
         var allRepaired = true
-        for item in items {
-            // A fresh access object per item; the legacy API consumes it.
-            guard let access = stableFileKeychainAccess() else {
-                allRepaired = false
-                continue
-            }
-            if SecKeychainItemSetAccess(item, access) != errSecSuccess {
-                allRepaired = false
-            }
+        for item in items where !repairPartitionList(item) {
+            allRepaired = false
         }
         return allRepaired
+    }
+
+    private static func repairPartitionList(_ item: SecKeychainItem) -> Bool {
+        func fail(_ step: String, _ status: OSStatus) -> Bool {
+            ClavisLog.keys.error("Keychain partition repair \(step, privacy: .public) failed: \(status)")
+            return false
+        }
+        let needed = currentPartitionIdentifiers()
+        guard !needed.isEmpty else { return true }
+        var access: SecAccess?
+        let accessStatus = SecKeychainItemCopyAccess(item, &access)
+        guard accessStatus == errSecSuccess, let access else { return fail("copyAccess", accessStatus) }
+        var aclList: CFArray?
+        let listStatus = SecAccessCopyACLList(access, &aclList)
+        guard listStatus == errSecSuccess, let acls = aclList as? [SecACL] else {
+            return fail("copyACLList", listStatus)
+        }
+        guard let partitionACL = acls.first(where: {
+            (SecACLCopyAuthorizations($0) as? [String])?.contains("ACLAuthorizationPartitionID") == true
+        }) else {
+            // No partition ACL: the normal app ACL is the best we can do.
+            return true
+        }
+        var applications: CFArray?
+        var description: CFString?
+        var prompt: SecKeychainPromptSelector = []
+        let contentsStatus = SecACLCopyContents(partitionACL, &applications, &description, &prompt)
+        guard contentsStatus == errSecSuccess, let description,
+              let data = decodeHex(description as String),
+              var plist = try? PropertyListSerialization.propertyList(
+                from: data,
+                options: [],
+                format: nil
+              ) as? [String: Any] else { return fail("copyContents", contentsStatus) }
+        var partitions = plist["Partitions"] as? [String] ?? []
+        let missing = needed.filter { !partitions.contains($0) }
+        guard !missing.isEmpty else { return true }
+        partitions.append(contentsOf: missing)
+        plist["Partitions"] = partitions
+        guard let newData = try? PropertyListSerialization.data(
+            fromPropertyList: plist,
+            format: .xml,
+            options: 0
+        ) else { return false }
+        let hex = newData.map { String(format: "%02x", $0) }.joined()
+        let setContentsStatus = SecACLSetContents(partitionACL, applications, hex as CFString, prompt)
+        guard setContentsStatus == errSecSuccess else { return fail("setContents", setContentsStatus) }
+        let setAccessStatus = SecKeychainItemSetAccess(item, access)
+        guard setAccessStatus == errSecSuccess else { return fail("setAccess", setAccessStatus) }
+        return true
+    }
+
+    private static func currentPartitionIdentifiers() -> [String] {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return [] }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return [] }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(
+            staticCode,
+            SecCSFlags(rawValue: kSecCSSigningInformation),
+            &info
+        ) == errSecSuccess,
+            let dictionary = info as? [String: Any] else { return [] }
+        if let team = dictionary[kSecCodeInfoTeamIdentifier as String] as? String {
+            return ["teamid:\(team)", "apple:"]
+        }
+        if let unique = dictionary[kSecCodeInfoUnique as String] as? Data {
+            return ["cdhash:" + unique.map { String(format: "%02x", $0) }.joined()]
+        }
+        return []
+    }
+
+    private static func decodeHex(_ string: String) -> Data? {
+        let hex = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !hex.isEmpty, hex.count.isMultiple(of: 2) else { return nil }
+        var data = Data()
+        data.reserveCapacity(hex.count / 2)
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
+            data.append(byte)
+            index = next
+        }
+        return data
     }
 
     static func readSoftwareKey(id: UUID, context: LAContext?) throws -> Data {
