@@ -31,9 +31,25 @@ actor SigningService {
     private struct Session {
         let context: LAContext
         var expiresAt: Date
+        /// A one-shot approval may reuse the context just long enough for the
+        /// immediately following signature; it is removed once that signature
+        /// is produced.
+        let oneShot: Bool
+    }
+
+    private struct ActiveSession {
+        let key: String
+        let session: Session
     }
 
     private var sessions: [String: Session] = [:]
+
+    /// How long an LAContext may be reused after a successful evaluation.
+    /// One-shot approvals get only a short window for the imminent signature
+    /// instead of being silently reusable for a minute.
+    nonisolated static func sessionTTL(for reuse: TimeInterval) -> TimeInterval {
+        reuse > 0 ? max(reuse, 60) : 10
+    }
 
     /// Authenticates the user. This is deliberately separate from the approval
     /// decision: the approval UI calls this before resolving "allow", so a
@@ -49,13 +65,16 @@ actor SigningService {
         if record.kind == .yubikeyPIV || record.protection == .none {
             return
         }
+        pruneSessions()
         let key = sessionKey(record: record, clientKey: clientKey)
-        if !force, let existing = sessions[key], existing.expiresAt > Date() {
+        // Only an explicit reuse grant (session / until quit) may skip the
+        // authentication prompt. "Allow once" always performs a fresh check.
+        if !force, reuse > 0, let existing = sessions[key], existing.expiresAt > Date() {
             return
         }
 
         let context = sessions[key]?.context ?? LAContext()
-        context.localizedCancelTitle = "拒绝"
+        context.localizedCancelTitle = L10n.t("拒绝")
         context.touchIDAuthenticationAllowableReuseDuration = min(
             max(reuse, 0),
             LATouchIDAuthenticationMaximumAllowableReuseDuration
@@ -82,15 +101,24 @@ actor SigningService {
             throw mapLAError(error)
         }
 
+        let oneShot = reuse <= 0
         sessions[key] = Session(
             context: context,
-            expiresAt: Date().addingTimeInterval(max(reuse, 60))
+            expiresAt: Date().addingTimeInterval(Self.sessionTTL(for: reuse)),
+            oneShot: oneShot
         )
     }
 
     func sign(record: KeyRecord, data: Data, clientKey: String, pin: Data?) async throws -> Data {
         guard data.count <= 128 * 1024 else { throw SigningError.invalidSignature }
-        let context = try sessionContext(record: record, clientKey: clientKey)
+        pruneSessions()
+        let active = try activeSession(record: record, clientKey: clientKey)
+        defer {
+            if let active, active.session.oneShot {
+                sessions.removeValue(forKey: active.key)
+            }
+        }
+        let context = active?.session.context
 
         switch record.kind {
         case .secureEnclaveP256:
@@ -155,10 +183,13 @@ actor SigningService {
             allowPasswordFallback: true,
             force: true
         )
-        let context = try sessionContext(record: record, clientKey: "backup")
-        let seed = try KeychainService.readSoftwareKey(id: record.id, context: context)
-        sessions.removeValue(forKey: sessionKey(record: record, clientKey: "backup"))
-        return seed
+        let active = try activeSession(record: record, clientKey: "backup")
+        defer {
+            if let active {
+                sessions.removeValue(forKey: active.key)
+            }
+        }
+        return try KeychainService.readSoftwareKey(id: record.id, context: active?.session.context)
     }
 
     func clearSessions() {
@@ -167,7 +198,7 @@ actor SigningService {
 
     func authenticateStandalone(reason: String) async throws {
         let context = LAContext()
-        context.localizedCancelTitle = "取消"
+        context.localizedCancelTitle = L10n.t("取消")
         let policy = LAPolicy.deviceOwnerAuthentication
         var evaluationError: NSError?
         guard context.canEvaluatePolicy(policy, error: &evaluationError) else {
@@ -186,13 +217,18 @@ actor SigningService {
         "\(record.id.uuidString)|\(clientKey)|\(record.protection.rawValue)"
     }
 
-    private func sessionContext(record: KeyRecord, clientKey: String) throws -> LAContext? {
+    private func activeSession(record: KeyRecord, clientKey: String) throws -> ActiveSession? {
         if record.protection == .none || record.kind == .yubikeyPIV { return nil }
         let key = sessionKey(record: record, clientKey: clientKey)
         guard let session = sessions[key], session.expiresAt > Date() else {
             throw SigningError.authorizationRequired
         }
-        return session.context
+        return ActiveSession(key: key, session: session)
+    }
+
+    private func pruneSessions(now: Date = Date()) {
+        guard !sessions.isEmpty else { return }
+        sessions = sessions.filter { $0.value.expiresAt > now }
     }
 
     private func mapLAError(_ error: Error) -> SigningError {

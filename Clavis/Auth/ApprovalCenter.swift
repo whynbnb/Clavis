@@ -118,7 +118,7 @@ final class ApprovalCenter {
                     record: request.record,
                     clientKey: request.clientKey,
                     reason: biometricReason(for: request),
-                    reuse: settings.sessionGrantDuration,
+                    reuse: 0,
                     allowPasswordFallback: settings.allowPasswordFallback
                 )
                 return ApprovalDecision(
@@ -487,9 +487,11 @@ final class ApprovalCenter {
     }
 
     private func validGrant(for request: SignRequest) -> Date? {
+        let now = Date()
+        grants = grants.filter { $0.value > now }
         guard settings.sessionGrantDuration > 0,
               let expiry = grants[request.clientGrantKey],
-              expiry > Date() else { return nil }
+              expiry > now else { return nil }
         return expiry
     }
 

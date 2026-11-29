@@ -99,7 +99,11 @@ final class DaemonApprovalCenter {
 
         // "No ask" policy: no UI. YubiKey needs a PIN, so it falls through.
         if request.record.accessPolicy == .allowSilent, !request.requiresPIN {
-            if let decision = await automaticDecision(for: request, detail: L10n.t("策略：不询问")) {
+            if let decision = await automaticDecision(
+                for: request,
+                detail: L10n.t("策略：不询问"),
+                reuse: 0
+            ) {
                 return decision
             }
         }
@@ -107,13 +111,23 @@ final class DaemonApprovalCenter {
         if request.record.accessPolicy == .allowUntilQuit,
            !request.requiresPIN,
            runGrants.contains(request.clientGrantKey) {
-            if let decision = await automaticDecision(for: request, detail: L10n.t("本次运行已允许"), dropGrantOnFailure: true) {
+            if let decision = await automaticDecision(
+                for: request,
+                detail: L10n.t("本次运行已允许"),
+                reuse: settings.sessionGrantDuration,
+                dropGrantOnFailure: true
+            ) {
                 return decision
             }
         }
 
-        if validGrant(for: request) != nil, request.record.kind != .yubikeyPIV {
-            if let decision = await automaticDecision(for: request, detail: L10n.t("会话授权有效"), dropGrantOnFailure: true) {
+        if let expiry = validGrant(for: request), request.record.kind != .yubikeyPIV {
+            if let decision = await automaticDecision(
+                for: request,
+                detail: L10n.t("会话授权有效"),
+                reuse: max(expiry.timeIntervalSinceNow, 0),
+                dropGrantOnFailure: true
+            ) {
                 return decision
             }
         }
@@ -206,6 +220,7 @@ final class DaemonApprovalCenter {
     private func automaticDecision(
         for request: SignRequest,
         detail: String,
+        reuse: TimeInterval,
         dropGrantOnFailure: Bool = false
     ) async -> ApprovalDecision? {
         do {
@@ -213,7 +228,7 @@ final class DaemonApprovalCenter {
                 record: request.record,
                 clientKey: request.clientKey,
                 reason: biometricReason(for: request),
-                reuse: settings.sessionGrantDuration,
+                reuse: reuse,
                 allowPasswordFallback: settings.allowPasswordFallback
             )
             return ApprovalDecision(
@@ -269,9 +284,11 @@ final class DaemonApprovalCenter {
     }
 
     private func validGrant(for request: SignRequest) -> Date? {
+        let now = Date()
+        grants = grants.filter { $0.value > now }
         guard settings.sessionGrantDuration > 0,
               let expiry = grants[request.clientGrantKey],
-              expiry > Date() else { return nil }
+              expiry > now else { return nil }
         return expiry
     }
 
