@@ -8,6 +8,7 @@ struct PIVSlotInfo: Identifiable, Sendable, Hashable {
 
     var id: String { slot }
     var fingerprint: String { SSHKeyFormat.fingerprint(publicKeyBlob) }
+    var algorithm: SSHKeyAlgorithm? { SSHKeyFormat.algorithm(of: publicKeyBlob) }
 }
 
 enum PIVError: LocalizedError {
@@ -39,12 +40,28 @@ enum PIVError: LocalizedError {
 }
 
 /// Minimal PIV implementation over CryptoTokenKit. No private key material ever
-/// enters the app: the card performs ECDSA over the supplied SHA-256 digest.
+/// enters the app: the card performs ECDSA over the supplied SHA-256/384/512
+/// digest, depending on the key's curve.
 actor PIVService {
     static let shared = PIVService()
 
     private let pivAID = Data([0xA0, 0x00, 0x00, 0x03, 0x08, 0x00, 0x00, 0x10, 0x00, 0x01])
     private let slotNames = ["9A", "9C", "9D", "9E"]
+
+    /// Converts the uncompressed EC point returned by GET DATA into an
+    /// `ecdsa-sha2-*` public key blob. YubiKey PIV slots can hold P-256,
+    /// P-384, or P-521 keys.
+    nonisolated static func publicKeyBlob(fromPoint point: Data) throws -> Data {
+        guard point.first == 0x04 else { throw PIVError.invalidPublicKey }
+        let curve: ECDSACurve
+        switch point.count {
+        case 65: curve = .p256
+        case 97: curve = .p384
+        case 133: curve = .p521
+        default: throw PIVError.invalidPublicKey
+        }
+        return SSHKeyFormat.ecdsa(curve: curve, x963: point)
+    }
 
     func scan() async throws -> [PIVSlotInfo] {
         guard let manager = TKSmartCardSlotManager.default else { throw PIVError.noCard }
@@ -70,7 +87,9 @@ actor PIVService {
     func sign(slot: String, digest: Data, pin: Data) async throws -> Data {
         var pin = pin
         defer { pin.wipe() }
-        guard digest.count == 32 else { throw PIVError.invalidResponse("digest length") }
+        guard digest.count == 32 || digest.count == 48 || digest.count == 64 else {
+            throw PIVError.invalidResponse("digest length")
+        }
         guard let slotByte = UInt8(slot, radix: 16) else { throw PIVError.noKeyInSlot(slot) }
         guard let manager = TKSmartCardSlotManager.default else { throw PIVError.noCard }
 
@@ -123,10 +142,10 @@ actor PIVService {
         let apdu = Data([0x00, 0xCB, 0x3F, 0xFF, 0x05, 0x5C, 0x03, 0x9A, slotByte, 0x00])
         let response = try await transmit(apdu, on: card)
         let nodes = TLV.parse(response)
-        guard let point = nodes.find(tag: 0x86)?.value, point.count == 65, point.first == 0x04 else {
+        guard let point = nodes.find(tag: 0x86)?.value else {
             throw PIVError.invalidPublicKey
         }
-        return SSHKeyFormat.ecdsaP256(x963: point)
+        return try Self.publicKeyBlob(fromPoint: point)
     }
 
     private func verifyPIN(_ pin: Data, on card: TKSmartCard) async throws {

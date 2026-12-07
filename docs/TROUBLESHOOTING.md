@@ -27,7 +27,7 @@ the panel. If the panel is closed, the request is treated as denied.
 
 ## YubiKey not found
 
-- Make sure YubiKey Manager is installed and a P-256 key exists in slot 9A / 9C / 9D / 9E.
+- Make sure YubiKey Manager is installed and a P-256, P-384, or P-521 key exists in slot 9A / 9C / 9D / 9E.
 - The first access may require allowing smartcard permission.
 - PIN / PUK are managed by the YubiKey and never stored by Clavis.
 

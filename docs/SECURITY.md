@@ -45,7 +45,7 @@ The SSH socket is a transport, not the security boundary.
   `WhenUnlockedThisDeviceOnly`, and LocalAuthentication runs in-app before each use.
   RSA keys are stored as PKCS#1 DER and signed with `rsa-sha2-256` / `rsa-sha2-512`
   according to the agent request flags.
-- **YubiKey PIV P-256** — CryptoTokenKit + PIV APDU; the PIN is used for the current APDU
+- **YubiKey PIV P-256/P-384/P-521** — CryptoTokenKit + PIV APDU; the PIN is used for the current APDU
   only and never stored. Every signature requires the PIN, so PIV keys always use
   **Ask Every Time**.
 

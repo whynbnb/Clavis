@@ -231,12 +231,19 @@ actor SigningService {
         case .yubikeyPIV:
             guard let slot = record.pivSlot else { throw SigningError.unsupportedKey }
             guard let pin, !pin.isEmpty else { throw SigningError.missingPIN }
-            let digest = Data(SHA256.hash(data: data))
-            let signature = try await PIVService.shared.sign(slot: slot, digest: digest, pin: pin)
-            if signature.count == 64 {
-                return try SSHKeyFormat.ecdsaP256Signature(raw: signature)
+            guard let curve = SSHKeyFormat.algorithm(of: record.publicKeyBlob)?.ecdsaCurve else {
+                throw SigningError.unsupportedKey
             }
-            return try SSHKeyFormat.ecdsaP256Signature(der: signature)
+            let digest: Data = switch curve {
+            case .p256: Data(SHA256.hash(data: data))
+            case .p384: Data(SHA384.hash(data: data))
+            case .p521: Data(SHA512.hash(data: data))
+            }
+            let signature = try await PIVService.shared.sign(slot: slot, digest: digest, pin: pin)
+            if signature.count == curve.coordinateLength * 2 {
+                return try SSHKeyFormat.ecdsaSignature(raw: signature, curve: curve)
+            }
+            return try SSHKeyFormat.ecdsaSignature(der: signature, curve: curve)
         }
     }
 

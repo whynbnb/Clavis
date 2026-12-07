@@ -83,10 +83,17 @@ extension KeyRecord {
             )
 
         case .yubikeyPIV:
+            if algorithm == .ecdsaP384 || algorithm == .ecdsaP521 {
+                return KeyMigrationAdvice(
+                    level: .current,
+                    reason: L10n.t("这张 YubiKey 使用 %@，属于当前推荐算法。", algorithm.displayName),
+                    detail: L10n.t("PIV 私钥始终留在卡片中；Clavis 只保存公钥和槽位。")
+                )
+            }
             return KeyMigrationAdvice(
                 level: .hardwareLimited,
-                reason: L10n.t("Clavis 当前只使用 YubiKey 的 P-256 PIV 槽位。"),
-                detail: L10n.t("可以生成软件 P-384/P-521 替代密钥，或继续使用当前硬件密钥。Clavis 暂不支持 P-384 PIV 槽位。")
+                reason: L10n.t("这张 YubiKey 使用 P-256 PIV 槽位。"),
+                detail: L10n.t("可以在 YubiKey Manager 中为该槽位生成 P-384/P-521 密钥（会替换现有密钥），或生成软件 P-384/P-521 替代密钥。")
             )
         }
     }

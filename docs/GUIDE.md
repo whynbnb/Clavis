@@ -42,7 +42,7 @@ boundary is per-signature approval plus LocalAuthentication, not the socket itse
 | Software P-256 | Keychain | Yes | Compatibility with older servers and clients. |
 | Software P-384 / P-521 | Keychain | Yes | Recommended for new keys. |
 | Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512`. |
-| YubiKey PIV P-256 | Hardware | Public metadata only | The private key never leaves the card; the same card works on a new Mac. |
+| YubiKey PIV P-256/P-384/P-521 | Hardware | Public metadata only | The private key never leaves the card; the same card works on a new Mac. |
 
 New keys should use **ECDSA P-384/P-521**. The
 [NSA advisory of 2026-12-01](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF)
@@ -90,8 +90,8 @@ servers) with the same protection, policy, and approval settings.
 The old key is never deleted automatically. The sheet shows the new public key and a
 four-step checklist: add it to `authorized_keys`, sign in once, remove the old line, then
 delete the old key in Clavis. Secure Enclave and YubiKey P-256 keys are labelled
-**Hardware limited**; a replacement is a software P-384/P-521 key unless you move to
-hardware that supports P-384.
+**Hardware limited**. For a YubiKey, you can regenerate the PIV slot with P-384/P-521 in
+YubiKey Manager (which replaces the card key), or create a software replacement.
 
 ## Settings
 

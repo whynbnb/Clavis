@@ -281,7 +281,7 @@ struct AddKeySheet: View {
                             ForEach(pivKeys) { info in
                                 HStack {
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(info.label).font(.subheadline.weight(.medium))
+                                        Text("\(info.label) · \(info.algorithm?.displayName ?? "PIV")").font(.subheadline.weight(.medium))
                                         Text(info.fingerprint)
                                             .font(.system(.caption2, design: .monospaced))
                                             .foregroundStyle(.secondary)
@@ -295,7 +295,7 @@ struct AddKeySheet: View {
                                 }
                             }
                         }
-                        Text("Clavis 只读取公钥，签名在 YubiKey 内完成。PIN 不会保存；触摸策略由 YubiKey 自身决定。请在 YubiKey Manager 中先创建 9A 或 9C 槽位的 P-256 密钥。")
+                        Text("Clavis 只读取公钥，签名在 YubiKey 内完成。PIN 不会保存；触摸策略由 YubiKey 自身决定。请在 YubiKey Manager 中先创建 9A / 9C / 9D / 9E 槽位的 P-256、P-384 或 P-521 密钥。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text("PIV 每次签名都需要 PIN，访问策略固定为每次询问。")

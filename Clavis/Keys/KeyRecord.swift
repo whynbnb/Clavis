@@ -167,7 +167,9 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     var isPolicyEditable: Bool { policyEditable ?? false }
     var resolvedApprovalMode: NotificationMode { approvalMode ?? .panelAndNotification }
     var fingerprint: String { SSHKeyFormat.fingerprint(publicKeyBlob) }
-    var algorithm: SSHKeyAlgorithm { kind.algorithm }
+    /// Derive the algorithm from the key blob so YubiKey PIV slots can hold
+    /// P-256, P-384, or P-521 keys instead of assuming P-256.
+    var algorithm: SSHKeyAlgorithm { SSHKeyFormat.algorithm(of: publicKeyBlob) ?? kind.algorithm }
     var isUsable: Bool { !needsReenrollment }
     /// Missing values come from records created before per-key export was
     /// introduced; preserve their previous behaviour.
@@ -202,7 +204,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
                 L10n.t("RSA · 可加密备份")
             }
         case .yubikeyPIV:
-            L10n.t("PIV 槽位 %@ · 私钥在硬件中", pivSlot ?? "?")
+            L10n.t("%@ · PIV 槽位 %@ · 私钥在硬件中", algorithm.displayName, pivSlot ?? "?")
         }
     }
 }

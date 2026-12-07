@@ -25,4 +25,19 @@ final class PIVParsingTests: XCTestCase {
         XCTAssertEqual(templateNode?.tag, 0x7C)
         XCTAssertEqual(templateNode?.children.first?.value, signature)
     }
+
+    func testPIVPublicKeyPointsMapToCurves() throws {
+        for curve in [ECDSACurve.p256, .p384, .p521] {
+            let point = Data([0x04]) + Data(repeating: 0x03, count: curve.coordinateLength * 2)
+            let blob = try PIVService.publicKeyBlob(fromPoint: point)
+            XCTAssertEqual(SSHKeyFormat.algorithm(of: blob), curve.algorithm)
+        }
+
+        XCTAssertThrowsError(
+            try PIVService.publicKeyBlob(fromPoint: Data([0x04]) + Data(repeating: 0, count: 63))
+        )
+        XCTAssertThrowsError(
+            try PIVService.publicKeyBlob(fromPoint: Data([0x02]) + Data(repeating: 0, count: 64))
+        )
+    }
 }

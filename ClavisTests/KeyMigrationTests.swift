@@ -59,12 +59,18 @@ final class KeyMigrationTests: XCTestCase {
         let secureEnclave = record(kind: .secureEnclaveP256, blob: ecdsaBlob(.p256))
         var yubikey = record(kind: .yubikeyPIV, blob: ecdsaBlob(.p256))
         yubikey.pivSlot = "9A"
+        var yubikeyP384 = record(kind: .yubikeyPIV, blob: ecdsaBlob(.p384))
+        yubikeyP384.pivSlot = "9C"
 
         XCTAssertEqual(secureEnclave.migrationAdvice.level, .hardwareLimited)
         XCTAssertEqual(yubikey.migrationAdvice.level, .hardwareLimited)
         XCTAssertFalse(secureEnclave.migrationAdvice.level.needsAttention)
         XCTAssertFalse(yubikey.migrationAdvice.level.needsAttention)
         XCTAssertTrue(secureEnclave.migrationAdvice.detail?.contains("Keychain") ?? false)
+
+        XCTAssertEqual(yubikey.algorithm, .ecdsaP256)
+        XCTAssertEqual(yubikeyP384.algorithm, .ecdsaP384)
+        XCTAssertEqual(yubikeyP384.migrationAdvice.level, .current)
     }
 
     func testRotationTargetsMapToConcreteAlgorithms() {

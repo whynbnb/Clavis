@@ -26,7 +26,7 @@
 
 ## YubiKey 找不到
 
-- 确认已安装 YubiKey Manager 并在 9A / 9C / 9D / 9E 中生成 P-256 密钥。
+- 确认已安装 YubiKey Manager 并在 9A / 9C / 9D / 9E 中生成 P-256、P-384 或 P-521 密钥。
 - 首次访问可能需要允许 smartcard 权限。
 - PIN / PUK 由 YubiKey 管理，不保存在 Clavis。
 

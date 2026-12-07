@@ -39,7 +39,7 @@ Clavis 只遵循一条原则：**只有经过本机确认才会签名**。SSH so
   回退到文件型 Keychain，使用 `WhenUnlockedThisDeviceOnly`，并在每次使用前执行应用内
   LocalAuthentication。RSA 私钥以 PKCS#1 DER 保存，并根据 agent 请求标志使用
   `rsa-sha2-256` / `rsa-sha2-512` 签名。
-- **YubiKey PIV P-256** —— CryptoTokenKit + PIV APDU；PIN 仅用于当前 APDU，不保存。
+- **YubiKey PIV P-256/P-384/P-521** —— CryptoTokenKit + PIV APDU；PIN 仅用于当前 APDU，不保存。
   每次签名都需要 PIN，因此 PIV 密钥固定为「每次询问」。
 
 私钥导出按密钥在创建时显式开启，之后不可更改。新软件密钥默认不可导出；开启后才允许

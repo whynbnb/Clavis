@@ -117,6 +117,7 @@ Unit tests cover:
 - Per-key export permission defaults and immutability
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
 - PBKDF2 known vectors, AES-GCM backup round-trip
+- PIV uncompressed point parsing for P-256/P-384/P-521
 - End-to-end encrypted backup export → delete source keys → restore → sign/export
 - Access-policy grants, read-only policy enforcement, backup policy restoration
 - Menu bar modes, menu-bar approval flags, and the control-channel message format
