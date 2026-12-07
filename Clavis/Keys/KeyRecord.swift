@@ -4,6 +4,9 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
     case secureEnclaveP256
     case softwareEd25519
     case softwareP256
+    case softwareP384
+    case softwareP521
+    case softwareRSA
     case yubikeyPIV
 
     var displayName: String {
@@ -11,6 +14,9 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
         case .secureEnclaveP256: "Secure Enclave"
         case .softwareEd25519: L10n.t("Ed25519（加密存储）")
         case .softwareP256: L10n.t("ECDSA P-256（加密存储）")
+        case .softwareP384: L10n.t("ECDSA P-384（加密存储）")
+        case .softwareP521: L10n.t("ECDSA P-521（加密存储）")
+        case .softwareRSA: L10n.t("RSA（加密存储）")
         case .yubikeyPIV: "YubiKey PIV"
         }
     }
@@ -18,6 +24,9 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
     var algorithm: SSHKeyAlgorithm {
         switch self {
         case .softwareEd25519: .ed25519
+        case .softwareP384: .ecdsaP384
+        case .softwareP521: .ecdsaP521
+        case .softwareRSA: .rsa
         default: .ecdsaP256
         }
     }
@@ -27,7 +36,12 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
     }
 
     var canExportPrivateKey: Bool {
-        self == .softwareEd25519 || self == .softwareP256
+        switch self {
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+            true
+        case .secureEnclaveP256, .yubikeyPIV:
+            false
+        }
     }
 }
 
@@ -153,6 +167,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
 
     var keychainTag: String { "me.whynbnb.Clavis.key.\(id.uuidString.lowercased())" }
 
+
     var authorizedKeysLine: String {
         SSHKeyFormat.authorizedKeysLine(keyBlob: publicKeyBlob, comment: comment.isEmpty ? name : comment)
     }
@@ -165,8 +180,28 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
             L10n.t("Ed25519 · 可加密备份")
         case .softwareP256:
             L10n.t("P-256 · 可加密备份")
+        case .softwareP384:
+            L10n.t("P-384 · 可加密备份")
+        case .softwareP521:
+            L10n.t("P-521 · 可加密备份")
+        case .softwareRSA:
+            if let bits = SSHKeyFormat.rsaModulusBits(publicKeyBlob) {
+                L10n.t("RSA-%@ · 可加密备份", String(bits))
+            } else {
+                L10n.t("RSA · 可加密备份")
+            }
         case .yubikeyPIV:
             L10n.t("PIV 槽位 %@ · 私钥在硬件中", pivSlot ?? "?")
+        }
+    }
+}
+
+extension ECDSACurve {
+    var keyKind: KeyKind {
+        switch self {
+        case .p256: .softwareP256
+        case .p384: .softwareP384
+        case .p521: .softwareP521
         }
     }
 }

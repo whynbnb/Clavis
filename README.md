@@ -24,7 +24,7 @@ Clavis is a local-first SSH agent for macOS. Private keys stay in the Secure Enc
 
 ## Highlights
 
-- **Keys where they belong** — Secure Enclave, Keychain (Ed25519 / P-256), or YubiKey PIV; one isolated record per key.
+- **Keys where they belong** — Secure Enclave, Keychain (Ed25519 / ECDSA / RSA), or YubiKey PIV; one isolated record per key.
 - **Confirm every signature** — panel, notification actions, or the menu bar; Touch ID / login password enforced per key.
 - **Per-key control** — access policy and approval mode are chosen at creation and read-only by default.
 - **Always available, never intrusive** — a separate background agent keeps the socket open; the UI can hide or quit after use.
@@ -37,10 +37,11 @@ Clavis is a local-first SSH agent for macOS. Private keys stay in the Secure Enc
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | No | Requires a provisioning profile; re-enroll on a new Mac |
 | Software Ed25519 | Keychain | Yes | Recommended when migration matters |
-| Software P-256 | Keychain | Yes | Same protection as Ed25519 |
+| Software P-256 / P-384 / P-521 | Keychain | Yes | Same protection as Ed25519 |
+| Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512` |
 | YubiKey PIV P-256 | Hardware | Public metadata only | Private key never leaves the card |
 
-RSA and encrypted OpenSSH private keys are not supported yet. See [Guide](docs/GUIDE.md#keys-and-import) for import details.
+Encrypted OpenSSH private keys are not supported yet. See [Guide](docs/GUIDE.md#keys-and-import) for import details.
 
 ## Quick start
 

@@ -87,39 +87,89 @@ enum OpenSSHKeyParser {
                 suggestedName: suggestName(comment: comment, type: "Ed25519")
             )
 
-        case SSHKeyAlgorithm.ecdsaP256.rawValue:
-            let curve = try privateReader.readStringUTF8()
-            guard curve == "nistp256" else {
-                throw KeychainError.invalidImportedKey(L10n.t("仅支持 nistp256 曲线。"))
+        case SSHKeyAlgorithm.ecdsaP256.rawValue,
+             SSHKeyAlgorithm.ecdsaP384.rawValue,
+             SSHKeyAlgorithm.ecdsaP521.rawValue:
+            guard let algorithm = SSHKeyAlgorithm(rawValue: type),
+                  let curve = algorithm.ecdsaCurve else {
+                throw KeychainError.invalidImportedKey(L10n.t("不支持的 ECDSA 曲线。"))
+            }
+            let curveName = try privateReader.readStringUTF8()
+            guard curveName == curve.curveName else {
+                throw KeychainError.invalidImportedKey(L10n.t("ECDSA 曲线名称与密钥类型不一致。"))
             }
             let point = try privateReader.readString()
             var scalar = try privateReader.readString()
             defer { scalar.wipe() }
             let comment = (try? privateReader.readStringUTF8()) ?? ""
-            while scalar.count > 32, scalar.first == 0 {
+            while scalar.count > curve.coordinateLength, scalar.first == 0 {
                 scalar.removeFirst()
             }
-            guard point.count == 65, scalar.count == 32 else {
+            guard point.count == curve.x963Length, point.first == 0x04,
+                  scalar.count == curve.coordinateLength else {
                 throw KeychainError.invalidImportedKey(L10n.t("ECDSA 字段长度不正确。"))
             }
-            let key = try P256.Signing.PrivateKey(rawRepresentation: scalar)
-            guard key.publicKey.x963Representation == point else {
+            let publicPoint: Data
+            switch curve {
+            case .p256:
+                publicPoint = try P256.Signing.PrivateKey(rawRepresentation: scalar)
+                    .publicKey.x963Representation
+            case .p384:
+                publicPoint = try P384.Signing.PrivateKey(rawRepresentation: scalar)
+                    .publicKey.x963Representation
+            case .p521:
+                publicPoint = try P521.Signing.PrivateKey(rawRepresentation: scalar)
+                    .publicKey.x963Representation
+            }
+            guard publicPoint == point else {
                 throw KeychainError.invalidImportedKey(L10n.t("ECDSA 公钥与私钥不匹配。"))
             }
-            let keyBlob = SSHKeyFormat.ecdsaP256(x963: point)
+            let keyBlob = SSHKeyFormat.ecdsa(curve: curve, x963: point)
             guard keyBlob == publicBlob else {
                 throw KeychainError.invalidImportedKey(L10n.t("密钥文件中的公钥部分不一致。"))
             }
             return ImportedPrivateKey(
-                kind: .softwareP256,
+                kind: curve.keyKind,
                 secret: SecureBytes(scalar),
                 publicKeyBlob: keyBlob,
                 comment: comment,
-                suggestedName: suggestName(comment: comment, type: "P-256")
+                suggestedName: suggestName(comment: comment, type: curve.algorithm.displayName)
+            )
+
+        case SSHKeyAlgorithm.rsa.rawValue:
+            let n = try privateReader.readString()
+            let e = try privateReader.readString()
+            var d = try privateReader.readString()
+            let iqmp = try privateReader.readString()
+            let p = try privateReader.readString()
+            let q = try privateReader.readString()
+            defer { d.wipe() }
+            let comment = (try? privateReader.readStringUTF8()) ?? ""
+            let keyBlob = SSHKeyFormat.rsa(n: n, e: e)
+            guard keyBlob == publicBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("密钥文件中的公钥部分不一致。"))
+            }
+            guard let bits = SSHKeyFormat.rsaModulusBits(keyBlob), bits >= 1024 else {
+                throw KeychainError.invalidImportedKey(L10n.t("RSA 密钥长度不足。"))
+            }
+            var der = try SSHKeyFormat.rsaPrivateKeyDER(n: n, e: e, d: d, iqmp: iqmp, p: p, q: q)
+            defer { der.wipe() }
+            guard let privateKey = try? KeychainService.rsaPrivateKey(fromPKCS1: der),
+                  KeychainService.rsaPublicKeyBlob(from: privateKey) == keyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥与公钥不匹配。"))
+            }
+            return ImportedPrivateKey(
+                kind: .softwareRSA,
+                secret: SecureBytes(der),
+                publicKeyBlob: keyBlob,
+                comment: comment,
+                suggestedName: suggestName(comment: comment, type: "RSA-\(bits)")
             )
 
         default:
-            throw KeychainError.invalidImportedKey(L10n.t("暂不支持 %@。目前支持 Ed25519 与 ECDSA P-256。", type))
+            throw KeychainError.invalidImportedKey(
+                L10n.t("暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521 与 RSA。", type)
+            )
         }
     }
 

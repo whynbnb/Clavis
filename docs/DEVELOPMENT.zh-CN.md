@@ -105,10 +105,10 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 单元测试覆盖：
 
 - SSH wire 编码 / mpint
-- Ed25519 / P-256 密钥 blob、指纹、signature blob
+- Ed25519 / ECDSA P-256/P-384/P-521 / RSA 密钥 blob、指纹、signature blob
 - ECDSA DER → SSH `r || s` 转换（含验签）
 - Agent 协议解析与响应封装（防止重复 length prefix）
-- OpenSSH 私钥解析（Ed25519、P-256、加密密钥拒绝）
+- OpenSSH 私钥解析（Ed25519、ECDSA P-256/P-384/P-521、RSA、加密密钥拒绝）
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
 - PBKDF2 已知向量、AES-GCM 备份 round-trip
 - 访问策略授权、只读策略、备份策略恢复

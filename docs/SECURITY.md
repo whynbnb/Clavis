@@ -39,10 +39,12 @@ The SSH socket is a transport, not the security boundary.
 - **Secure Enclave P-256** — the private key never leaves the Secure Enclave. Requires a
   provisioning profile with `com.apple.application-identifier`; without one the option is
   disabled in the add-key sheet. Not exportable, so migration means generating a new key.
-- **Software Ed25519 / P-256** — stored in the Keychain. With a provisioning profile the
-  Data Protection Keychain applies `kSecAttrAccessControl` / Touch ID ACLs. With ad-hoc
-  signing the file-based Keychain fallback uses `WhenUnlockedThisDeviceOnly`, and
-  LocalAuthentication runs in-app before each use.
+- **Software Ed25519 / ECDSA / RSA** — stored in the Keychain. With a provisioning
+  profile the Data Protection Keychain applies `kSecAttrAccessControl` / Touch ID ACLs.
+  With ad-hoc signing the file-based Keychain fallback uses
+  `WhenUnlockedThisDeviceOnly`, and LocalAuthentication runs in-app before each use.
+  RSA keys are stored as PKCS#1 DER and signed with `rsa-sha2-256` / `rsa-sha2-512`
+  according to the agent request flags.
 - **YubiKey PIV P-256** — CryptoTokenKit + PIV APDU; the PIN is used for the current APDU
   only and never stored. Every signature requires the PIN, so PIV keys always use
   **Ask Every Time**.
@@ -85,7 +87,7 @@ YubiKey.
 
 ## Known limitations
 
-- RSA keys and encrypted OpenSSH private keys are not supported yet.
+- Encrypted OpenSSH private keys are not supported yet.
 - Secure Enclave private keys cannot be backed up; this is a hardware design constraint.
 - There is no remote approval; Clavis has no network access.
 - `ssh-add -x` can lock the agent; unlocking must be authenticated inside Clavis, and

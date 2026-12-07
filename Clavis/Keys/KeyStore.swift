@@ -158,18 +158,91 @@ actor KeyStore {
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool = false
     ) throws -> KeyRecord {
+        try addSoftwareECDSAKey(
+            curve: .p256,
+            name: name,
+            comment: comment,
+            protection: protection,
+            accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
+            policyEditable: policyEditable
+        )
+    }
+
+    @discardableResult
+    func addSoftwareECDSAKey(
+        curve: ECDSACurve,
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
+        policyEditable: Bool = false
+    ) throws -> KeyRecord {
         let id = UUID()
         do {
             return try mutate {
-                let privateKey = P256.Signing.PrivateKey()
-                let seed = privateKey.rawRepresentation
+                let seed: Data
+                let point: Data
+                switch curve {
+                case .p256:
+                    let privateKey = P256.Signing.PrivateKey()
+                    seed = privateKey.rawRepresentation
+                    point = privateKey.publicKey.x963Representation
+                case .p384:
+                    let privateKey = P384.Signing.PrivateKey()
+                    seed = privateKey.rawRepresentation
+                    point = privateKey.publicKey.x963Representation
+                case .p521:
+                    let privateKey = P521.Signing.PrivateKey()
+                    seed = privateKey.rawRepresentation
+                    point = privateKey.publicKey.x963Representation
+                }
                 try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
-                let blob = SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation)
+                let blob = SSHKeyFormat.ecdsa(curve: curve, x963: point)
                 let record = KeyRecord(
                     id: id,
                     name: name,
                     comment: comment,
-                    kind: .softwareP256,
+                    kind: curve.keyKind,
+                    publicKeyBlob: blob,
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: policyEditable
+                )
+                records.append(record)
+                return (record, true)
+            }
+        } catch {
+            try? KeychainService.deleteSoftwareKey(id: id)
+            throw error
+        }
+    }
+
+    @discardableResult
+    func addSoftwareRSAKey(
+        bits: Int,
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
+        policyEditable: Bool = false
+    ) throws -> KeyRecord {
+        let id = UUID()
+        do {
+            return try mutate {
+                let der = try KeychainService.generateRSAKey(bits: bits)
+                guard let blob = SSHKeyFormat.rsaPublicKeyBlob(pkcs1: der) else {
+                    throw KeychainError.invalidSeed
+                }
+                try KeychainService.storeSoftwareKey(id: id, seed: der, protection: protection)
+                let record = KeyRecord(
+                    id: id,
+                    name: name,
+                    comment: comment,
+                    kind: .softwareRSA,
                     publicKeyBlob: blob,
                     protection: protection,
                     accessPolicy: accessPolicy,
@@ -313,7 +386,7 @@ actor KeyStore {
             switch record.kind {
             case .secureEnclaveP256:
                 try KeychainService.deleteSecureEnclaveKey(id: id)
-            case .softwareEd25519, .softwareP256:
+            case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
                 try KeychainService.deleteSoftwareKey(id: id)
             case .yubikeyPIV:
                 break
@@ -339,7 +412,7 @@ actor KeyStore {
                         records[index].needsReenrollment = !usable
                         changed = true
                     }
-                case .softwareEd25519, .softwareP256:
+                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
                     let present = KeychainService.softwareKeyExists(id: record.id)
                     if record.needsReenrollment == present {
                         records[index].needsReenrollment = !present
@@ -373,20 +446,49 @@ actor KeyStore {
 
             var needsReenrollment = false
             switch key.kind {
-            case .softwareEd25519, .softwareP256:
-                guard let seed = key.seed, seed.count == 32 else {
+            case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+                guard let seed = key.seed, !seed.isEmpty else {
                     throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
                 }
                 switch key.kind {
                 case .softwareEd25519:
-                    let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
-                    guard SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation) == key.publicKeyBlob else {
+                    guard seed.count == 32,
+                          SSHKeyFormat.ed25519(
+                            publicKey: try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
+                                .publicKey.rawRepresentation
+                          ) == key.publicKeyBlob else {
                         throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
                     }
                 case .softwareP256:
-                    let privateKey = try P256.Signing.PrivateKey(rawRepresentation: seed)
-                    guard SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation) == key.publicKeyBlob else {
+                    guard seed.count == 32,
+                          SSHKeyFormat.ecdsaP256(
+                            x963: try P256.Signing.PrivateKey(rawRepresentation: seed)
+                                .publicKey.x963Representation
+                          ) == key.publicKeyBlob else {
                         throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
+                    }
+                case .softwareP384:
+                    guard seed.count == 48,
+                          SSHKeyFormat.ecdsa(
+                            curve: .p384,
+                            x963: try P384.Signing.PrivateKey(rawRepresentation: seed)
+                                .publicKey.x963Representation
+                          ) == key.publicKeyBlob else {
+                        throw KeychainError.invalidImportedKey(L10n.t("P-384 私钥与公钥不匹配。"))
+                    }
+                case .softwareP521:
+                    guard seed.count == 66,
+                          SSHKeyFormat.ecdsa(
+                            curve: .p521,
+                            x963: try P521.Signing.PrivateKey(rawRepresentation: seed)
+                                .publicKey.x963Representation
+                          ) == key.publicKeyBlob else {
+                        throw KeychainError.invalidImportedKey(L10n.t("P-521 私钥与公钥不匹配。"))
+                    }
+                case .softwareRSA:
+                    guard let privateKey = try? KeychainService.rsaPrivateKey(fromPKCS1: seed),
+                          KeychainService.rsaPublicKeyBlob(from: privateKey) == key.publicKeyBlob else {
+                        throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥与公钥不匹配。"))
                     }
                 default:
                     break

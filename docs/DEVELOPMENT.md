@@ -108,10 +108,10 @@ communicate over a `0600` control socket; the agent keeps listening when the UI 
 Unit tests cover:
 
 - SSH wire encoding / mpint
-- Ed25519 / P-256 key blobs, fingerprints, signature blobs
+- Ed25519 / ECDSA P-256/P-384/P-521 / RSA key blobs, fingerprints, signature blobs
 - ECDSA DER → SSH `r || s` conversion (including verification)
 - Agent protocol parsing and response framing (avoiding duplicate length prefixes)
-- OpenSSH private key parsing (Ed25519, P-256, rejecting encrypted keys)
+- OpenSSH private key parsing (Ed25519, ECDSA P-256/P-384/P-521, RSA, rejecting encrypted keys)
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
 - PBKDF2 known vectors, AES-GCM backup round-trip
 - Access-policy grants, read-only policy enforcement, backup policy restoration

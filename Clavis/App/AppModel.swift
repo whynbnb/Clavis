@@ -91,7 +91,7 @@ final class AppModel {
                     try? KeychainService.deleteSecureEnclaveKey(id: record.id)
                 case .yubikeyPIV:
                     break
-                case .softwareEd25519, .softwareP256:
+                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
                     try? KeychainService.deleteSoftwareKey(id: record.id)
                 }
             }
@@ -848,9 +848,52 @@ final class AppModel {
                 approvalMode: approvalMode,
                 policyEditable: policyEditable
             )
+        case .softwareP384:
+            record = try await keyStore.addSoftwareECDSAKey(
+                curve: .p384,
+                name: name,
+                comment: comment,
+                protection: protection,
+                accessPolicy: accessPolicy,
+                approvalMode: approvalMode,
+                policyEditable: policyEditable
+            )
+        case .softwareP521:
+            record = try await keyStore.addSoftwareECDSAKey(
+                curve: .p521,
+                name: name,
+                comment: comment,
+                protection: protection,
+                accessPolicy: accessPolicy,
+                approvalMode: approvalMode,
+                policyEditable: policyEditable
+            )
         default:
             throw KeychainError.invalidImportedKey(L10n.t("不支持的软件密钥类型。"))
         }
+        await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
+        await refresh()
+        notifyKeysChanged()
+    }
+
+    func addSoftwareRSAKey(
+        bits: Int,
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode = .panelAndNotification,
+        policyEditable: Bool = false
+    ) async throws {
+        let record = try await keyStore.addSoftwareRSAKey(
+            bits: bits,
+            name: name,
+            comment: comment,
+            protection: protection,
+            accessPolicy: accessPolicy,
+            approvalMode: approvalMode,
+            policyEditable: policyEditable
+        )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
         notifyKeysChanged()
@@ -969,7 +1012,14 @@ final class AppModel {
                 force: true
             )
             let data = Data("clavis-self-test-\(UUID().uuidString)".utf8)
-            _ = try await signer.sign(record: record, data: data, clientKey: "selftest", pin: nil)
+            let flags = record.algorithm == .rsa ? SigningService.rsaSHA2_512Flag : 0
+            _ = try await signer.sign(
+                record: record,
+                data: data,
+                clientKey: "selftest",
+                pin: nil,
+                flags: flags
+            )
             report(L10n.t("签名成功"), L10n.t("密钥「%@」工作正常。", record.name))
         } catch let error as SigningError where error == .missingPIN {
             report(L10n.t("需要 PIN"), L10n.t("YubiKey 密钥需要在 SSH 请求的确认面板中输入 PIN。"))

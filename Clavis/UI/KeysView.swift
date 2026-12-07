@@ -166,7 +166,8 @@ struct KeysView: View {
     private func badgeIcon(_ kind: KeyKind) -> String {
         switch kind {
         case .secureEnclaveP256: "cpu"
-        case .softwareEd25519, .softwareP256: "key.horizontal"
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+            "key.horizontal"
         case .yubikeyPIV: "creditcard"
         }
     }
@@ -174,7 +175,8 @@ struct KeysView: View {
     private func badgeColor(_ kind: KeyKind) -> Color {
         switch kind {
         case .secureEnclaveP256: .teal
-        case .softwareEd25519, .softwareP256: .blue
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+            .blue
         case .yubikeyPIV: .purple
         }
     }

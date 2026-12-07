@@ -31,10 +31,25 @@ final class KeychainServiceTests: XCTestCase {
         XCTAssertEqual(try KeychainService.readSoftwareKey(id: id, context: nil), seed)
     }
 
-    func testSoftwareKeyRejectsWrongSeedLength() {
+    func testSoftwareKeyRejectsEmptyOrOversizedMaterial() {
         let id = UUID()
         XCTAssertThrowsError(
-            try KeychainService.storeSoftwareKey(id: id, seed: Data(repeating: 0, count: 31), protection: .none)
+            try KeychainService.storeSoftwareKey(id: id, seed: Data(), protection: .none)
         )
+        XCTAssertThrowsError(
+            try KeychainService.storeSoftwareKey(
+                id: id,
+                seed: Data(repeating: 0, count: 16 * 1024 + 1),
+                protection: .none
+            )
+        )
+    }
+
+    func testSoftwareKeyAcceptsP384Length() throws {
+        let id = UUID()
+        let seed = Data((0..<48).map { _ in UInt8.random(in: 0...255) })
+        defer { try? KeychainService.deleteSoftwareKey(id: id) }
+        try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: .none)
+        XCTAssertEqual(try KeychainService.readSoftwareKey(id: id, context: nil), seed)
     }
 }

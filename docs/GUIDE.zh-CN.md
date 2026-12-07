@@ -38,11 +38,12 @@ Socket 位于 App Sandbox 容器内，权限为 `0600`。同一用户的其他�
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | 否 | 不可导出；需要 provisioning profile。换 Mac 后需重新生成并更新 `authorized_keys`。 |
 | 软件 Ed25519 | Keychain | 是 | 需要迁移时推荐。 |
-| 软件 P-256 | Keychain | 是 | 与 Ed25519 相同的保护方式。 |
+| 软件 P-256 / P-384 / P-521 | Keychain | 是 | 与 Ed25519 相同的保护方式。 |
+| 软件 RSA 2048–4096 | Keychain | 是 | 使用 `rsa-sha2-256` / `rsa-sha2-512` 签名。 |
 | YubiKey PIV P-256 | 硬件 | 公钥元数据 | 私钥不出卡；同一张卡可在新 Mac 上继续使用。 |
 
-暂不支持 RSA。导入仅接受**未加密**的 OpenSSH `openssh-key-v1` Ed25519 / ECDSA P-256
-私钥。带口令的私钥请先临时移除口令再导入：
+导入接受**未加密**的 OpenSSH `openssh-key-v1` Ed25519、ECDSA P-256/P-384/P-521 和
+RSA 2048–4096 私钥。带口令的私钥请先临时移除口令再导入：
 
 ```bash
 ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""

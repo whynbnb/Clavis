@@ -150,7 +150,8 @@ actor AgentService {
                 record: record,
                 data: signRequest.data,
                 clientKey: client.stableKey,
-                pin: pin
+                pin: pin,
+                flags: signRequest.flags
             )
             try? await keyStore.markUsed(id: record.id)
             await audit.append(

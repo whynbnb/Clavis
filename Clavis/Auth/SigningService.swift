@@ -109,7 +109,18 @@ actor SigningService {
         )
     }
 
-    func sign(record: KeyRecord, data: Data, clientKey: String, pin: Data?) async throws -> Data {
+    /// Agent request flags. OpenSSH uses these to choose the RSA signature
+    /// algorithm; ECDSA and Ed25519 ignore them.
+    nonisolated static let rsaSHA2_256Flag: UInt32 = 0x02
+    nonisolated static let rsaSHA2_512Flag: UInt32 = 0x04
+
+    func sign(
+        record: KeyRecord,
+        data: Data,
+        clientKey: String,
+        pin: Data?,
+        flags: UInt32 = 0
+    ) async throws -> Data {
         var pin = pin
         defer { pin?.wipe() }
         guard data.count <= 128 * 1024 else { throw SigningError.invalidSignature }
@@ -161,7 +172,59 @@ actor SigningService {
                 throw KeychainError.publicKeyMismatch
             }
             let signature = try privateKey.signature(for: data)
-            return try SSHKeyFormat.ecdsaP256Signature(der: signature.derRepresentation)
+            return try SSHKeyFormat.ecdsaSignature(
+                raw: signature.rawRepresentation,
+                curve: .p256
+            )
+
+        case .softwareP384:
+            var seed = try KeychainService.readSoftwareKey(id: record.id, context: context)
+            defer { seed.wipe() }
+            let privateKey = try P384.Signing.PrivateKey(rawRepresentation: seed)
+            guard SSHKeyFormat.ecdsa(curve: .p384, x963: privateKey.publicKey.x963Representation) == record.publicKeyBlob else {
+                throw KeychainError.publicKeyMismatch
+            }
+            let signature = try privateKey.signature(for: data)
+            return try SSHKeyFormat.ecdsaSignature(
+                raw: signature.rawRepresentation,
+                curve: .p384
+            )
+
+        case .softwareP521:
+            var seed = try KeychainService.readSoftwareKey(id: record.id, context: context)
+            defer { seed.wipe() }
+            let privateKey = try P521.Signing.PrivateKey(rawRepresentation: seed)
+            guard SSHKeyFormat.ecdsa(curve: .p521, x963: privateKey.publicKey.x963Representation) == record.publicKeyBlob else {
+                throw KeychainError.publicKeyMismatch
+            }
+            let signature = try privateKey.signature(for: data)
+            return try SSHKeyFormat.ecdsaSignature(
+                raw: signature.rawRepresentation,
+                curve: .p521
+            )
+
+        case .softwareRSA:
+            var der = try KeychainService.readSoftwareKey(id: record.id, context: context)
+            defer { der.wipe() }
+            let key = try KeychainService.rsaPrivateKey(fromPKCS1: der)
+            guard KeychainService.rsaPublicKeyBlob(from: key) == record.publicKeyBlob else {
+                throw KeychainError.publicKeyMismatch
+            }
+            let algorithm = Self.rsaSignatureAlgorithm(flags: flags)
+            guard SecKeyIsAlgorithmSupported(key, .sign, algorithm.secKeyAlgorithm) else {
+                throw SigningError.unsupportedKey
+            }
+            var error: Unmanaged<CFError>?
+            guard let signature = SecKeyCreateSignature(
+                key,
+                algorithm.secKeyAlgorithm,
+                data as CFData,
+                &error
+            ) as Data? else {
+                let message = error?.takeRetainedValue() as Error? ?? SigningError.invalidSignature
+                throw message
+            }
+            return SSHKeyFormat.rsaSignature(signature, algorithm: algorithm.name)
 
         case .yubikeyPIV:
             guard let slot = record.pivSlot else { throw SigningError.unsupportedKey }
@@ -213,6 +276,19 @@ actor SigningService {
         } catch {
             throw mapLAError(error)
         }
+    }
+
+    nonisolated static func rsaSignatureAlgorithm(
+        flags: UInt32
+    ) -> (name: String, secKeyAlgorithm: SecKeyAlgorithm) {
+        if flags & rsaSHA2_512Flag != 0 {
+            return ("rsa-sha2-512", .rsaSignatureMessagePKCS1v15SHA512)
+        }
+        if flags & rsaSHA2_256Flag != 0 {
+            return ("rsa-sha2-256", .rsaSignatureMessagePKCS1v15SHA256)
+        }
+        // Legacy clients that do not send a SHA-2 flag expect ssh-rsa (SHA-1).
+        return ("ssh-rsa", .rsaSignatureMessagePKCS1v15SHA1)
     }
 
     private func sessionKey(record: KeyRecord, clientKey: String) -> String {

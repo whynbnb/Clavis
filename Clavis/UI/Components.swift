@@ -34,8 +34,8 @@ struct KeyKindBadge: View {
     private var icon: String {
         switch kind {
         case .secureEnclaveP256: "cpu"
-        case .softwareEd25519: "key.horizontal"
-        case .softwareP256: "key.horizontal"
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+            "key.horizontal"
         case .yubikeyPIV: "creditcard"
         }
     }
@@ -43,7 +43,8 @@ struct KeyKindBadge: View {
     private var color: Color {
         switch kind {
         case .secureEnclaveP256: .teal
-        case .softwareEd25519, .softwareP256: .blue
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+            .blue
         case .yubikeyPIV: .purple
         }
     }

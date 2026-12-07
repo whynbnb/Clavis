@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import Security
 @testable import Clavis
 
 final class SSHFormatTests: XCTestCase {
@@ -74,6 +75,122 @@ final class SSHFormatTests: XCTestCase {
         XCTAssertTrue(privateKey.publicKey.isValidSignature(reconstructed, for: message))
     }
 
+    func testP384AndP521SignatureConversionVerifies() throws {
+        let message = Data("clavis p384/p521".utf8)
+
+        let p384Key = P384.Signing.PrivateKey()
+        let p384 = try p384Key.signature(for: message)
+        let p384Blob = try SSHKeyFormat.ecdsaSignature(raw: p384.rawRepresentation, curve: .p384)
+        var p384Reader = SSHReader(p384Blob)
+        XCTAssertEqual(try p384Reader.readStringUTF8(), "ecdsa-sha2-nistp384")
+        let p384Inner = try p384Reader.readString()
+        var p384InnerReader = SSHReader(p384Inner)
+        let r384 = try Self.normalizedScalar(try p384InnerReader.readString(), length: 48)
+        let s384 = try Self.normalizedScalar(try p384InnerReader.readString(), length: 48)
+        let p384Reconstructed = try P384.Signing.ECDSASignature(rawRepresentation: r384 + s384)
+        XCTAssertTrue(p384Key.publicKey.isValidSignature(p384Reconstructed, for: message))
+
+        let p521Key = P521.Signing.PrivateKey()
+        let p521 = try p521Key.signature(for: message)
+        let p521Blob = try SSHKeyFormat.ecdsaSignature(raw: p521.rawRepresentation, curve: .p521)
+        var p521Reader = SSHReader(p521Blob)
+        XCTAssertEqual(try p521Reader.readStringUTF8(), "ecdsa-sha2-nistp521")
+        let p521Inner = try p521Reader.readString()
+        var p521InnerReader = SSHReader(p521Inner)
+        let r521 = try Self.normalizedScalar(try p521InnerReader.readString(), length: 66)
+        let s521 = try Self.normalizedScalar(try p521InnerReader.readString(), length: 66)
+        let p521Reconstructed = try P521.Signing.ECDSASignature(rawRepresentation: r521 + s521)
+        XCTAssertTrue(p521Key.publicKey.isValidSignature(p521Reconstructed, for: message))
+    }
+
+    func testSoftwareP384SigningProducesVerifiableSignature() async throws {
+        let id = UUID()
+        defer { try? KeychainService.deleteSoftwareKey(id: id) }
+        let privateKey = P384.Signing.PrivateKey()
+        try KeychainService.storeSoftwareKey(
+            id: id,
+            seed: privateKey.rawRepresentation,
+            protection: .none
+        )
+        let record = KeyRecord(
+            id: id,
+            name: "p384-test",
+            kind: .softwareP384,
+            publicKeyBlob: SSHKeyFormat.ecdsa(
+                curve: .p384,
+                x963: privateKey.publicKey.x963Representation
+            ),
+            protection: .none
+        )
+        let message = Data("clavis p384 agent".utf8)
+        let blob = try await SigningService.shared.sign(
+            record: record,
+            data: message,
+            clientKey: "test",
+            pin: nil
+        )
+        var reader = SSHReader(blob)
+        XCTAssertEqual(try reader.readStringUTF8(), "ecdsa-sha2-nistp384")
+        let inner = try reader.readString()
+        var innerReader = SSHReader(inner)
+        let r = try Self.normalizedScalar(try innerReader.readString(), length: 48)
+        let s = try Self.normalizedScalar(try innerReader.readString(), length: 48)
+        let signature = try P384.Signing.ECDSASignature(rawRepresentation: r + s)
+        XCTAssertTrue(privateKey.publicKey.isValidSignature(signature, for: message))
+    }
+
+    func testSoftwareRSASigningUsesRequestedSHA2Algorithm() async throws {
+        let id = UUID()
+        defer { try? KeychainService.deleteSoftwareKey(id: id) }
+        let der = try KeychainService.generateRSAKey(bits: 2048)
+        try KeychainService.storeSoftwareKey(id: id, seed: der, protection: .none)
+        let privateKey = try KeychainService.rsaPrivateKey(fromPKCS1: der)
+        let record = KeyRecord(
+            id: id,
+            name: "rsa-test",
+            kind: .softwareRSA,
+            publicKeyBlob: try XCTUnwrap(KeychainService.rsaPublicKeyBlob(from: privateKey)),
+            protection: .none
+        )
+        let message = Data("clavis rsa agent".utf8)
+        let blob = try await SigningService.shared.sign(
+            record: record,
+            data: message,
+            clientKey: "test",
+            pin: nil,
+            flags: SigningService.rsaSHA2_512Flag
+        )
+        var reader = SSHReader(blob)
+        XCTAssertEqual(try reader.readStringUTF8(), "rsa-sha2-512")
+        let raw = try reader.readString()
+        let publicKey = try XCTUnwrap(SecKeyCopyPublicKey(privateKey))
+        XCTAssertTrue(SecKeyVerifySignature(
+            publicKey,
+            .rsaSignatureMessagePKCS1v15SHA512,
+            message as CFData,
+            raw as CFData,
+            nil
+        ))
+    }
+
+    func testRSAFlagsChooseSHA2Algorithms() {
+        XCTAssertEqual(SigningService.rsaSignatureAlgorithm(flags: 0).name, "ssh-rsa")
+        XCTAssertEqual(
+            SigningService.rsaSignatureAlgorithm(flags: SigningService.rsaSHA2_256Flag).name,
+            "rsa-sha2-256"
+        )
+        XCTAssertEqual(
+            SigningService.rsaSignatureAlgorithm(flags: SigningService.rsaSHA2_512Flag).name,
+            "rsa-sha2-512"
+        )
+        XCTAssertEqual(
+            SigningService.rsaSignatureAlgorithm(
+                flags: SigningService.rsaSHA2_256Flag | SigningService.rsaSHA2_512Flag
+            ).name,
+            "rsa-sha2-512"
+        )
+    }
+
     func testAuthorizedKeysLine() throws {
         let privateKey = Curve25519.Signing.PrivateKey()
         let blob = SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation)
@@ -83,12 +200,12 @@ final class SSHFormatTests: XCTestCase {
                        "ssh-ed25519 \(blob.base64EncodedString())")
     }
 
-    private static func normalizedScalar(_ data: Data) throws -> Data {
+    private static func normalizedScalar(_ data: Data, length: Int = 32) throws -> Data {
         var value = data
-        while value.count > 32, value.first == 0 { value.removeFirst() }
-        guard value.count <= 32 else { throw SSHWireError.stringTooLarge }
-        if value.count < 32 {
-            value = Data(repeating: 0, count: 32 - value.count) + value
+        while value.count > length, value.first == 0 { value.removeFirst() }
+        guard value.count <= length else { throw SSHWireError.stringTooLarge }
+        if value.count < length {
+            value = Data(repeating: 0, count: length - value.count) + value
         }
         return value
     }

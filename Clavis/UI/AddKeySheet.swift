@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 private enum AddMode: String, CaseIterable, Identifiable {
     case secureEnclave
     case ed25519
+    case ecdsa
+    case rsa
     case importKey
     case yubiKey
 
@@ -14,6 +16,8 @@ private enum AddMode: String, CaseIterable, Identifiable {
         switch self {
         case .secureEnclave: "Secure Enclave"
         case .ed25519: "Ed25519"
+        case .ecdsa: "ECDSA"
+        case .rsa: "RSA"
         case .importKey: L10n.t("导入")
         case .yubiKey: "YubiKey"
         }
@@ -26,6 +30,8 @@ struct AddKeySheet: View {
     @Environment(\.locale) private var locale
 
     @State private var mode: AddMode = KeychainService.usesDataProtectionKeychain ? .secureEnclave : .ed25519
+    @State private var ecdsaCurve: ECDSACurve = .p256
+    @State private var rsaBits = 3072
     @State private var name = ""
     @State private var autoName = ""
     @State private var comment = ""
@@ -65,12 +71,7 @@ struct AddKeySheet: View {
                     .id("add-type.\(locale.identifier)")
                     .onChange(of: mode) { _, _ in
                         errorMessage = nil
-                        // Keep a custom name, but refresh the suggestion when
-                        // the user has not edited the generated one.
-                        if name.isEmpty || name == autoName {
-                            name = suggestedName
-                            autoName = name
-                        }
+                        refreshSuggestedName()
                     }
                 }
 
@@ -172,6 +173,40 @@ struct AddKeySheet: View {
                             .foregroundStyle(.secondary)
                     }
 
+                case .ecdsa:
+                    Section("ECDSA") {
+                        Picker("曲线", selection: $ecdsaCurve) {
+                            Text("P-256").tag(ECDSACurve.p256)
+                            Text("P-384").tag(ECDSACurve.p384)
+                            Text("P-521").tag(ECDSACurve.p521)
+                        }
+                        .onChange(of: ecdsaCurve) { _, _ in
+                            refreshSuggestedName()
+                        }
+                        Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
+                            .font(.caption)
+                        Text("P-384 与 P-521 提供更高的安全强度；请确认服务器和客户端支持对应的 ecdsa-sha2 算法。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                case .rsa:
+                    Section("RSA") {
+                        Picker("密钥长度", selection: $rsaBits) {
+                            Text("2048 位").tag(2048)
+                            Text("3072 位").tag(3072)
+                            Text("4096 位").tag(4096)
+                        }
+                        .onChange(of: rsaBits) { _, _ in
+                            refreshSuggestedName()
+                        }
+                        Label("软件密钥保存在 Keychain 中，签名使用 rsa-sha2-256 或 rsa-sha2-512。", systemImage: "key.horizontal")
+                            .font(.caption)
+                        Text("2048 位兼容性最好；3072 位是 OpenSSH 当前推荐的默认强度。旧客户端若不支持 RSA-SHA2，将无法使用这个密钥。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
                 case .importKey:
                     Section("OpenSSH 私钥") {
                         Button {
@@ -193,7 +228,7 @@ struct AddKeySheet: View {
                                         .allowsHitTesting(false)
                                 }
                             }
-                        Text("支持未加密的 Ed25519 与 ECDSA P-256。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。RSA 暂不支持。")
+                        Text("支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -315,8 +350,19 @@ struct AddKeySheet: View {
         switch mode {
         case .secureEnclave: return "Secure Enclave \(formatter.string(from: Date()))"
         case .ed25519: return "Ed25519 \(formatter.string(from: Date()))"
+        case .ecdsa: return "\(ecdsaCurve.algorithm.displayName) \(formatter.string(from: Date()))"
+        case .rsa: return "RSA-\(rsaBits) \(formatter.string(from: Date()))"
         case .importKey: return ""
         case .yubiKey: return "YubiKey \(formatter.string(from: Date()))"
+        }
+    }
+
+    private func refreshSuggestedName() {
+        // Keep a custom name, but refresh the suggestion when the user has not
+        // edited the generated one.
+        if name.isEmpty || name == autoName {
+            name = suggestedName
+            autoName = name
         }
     }
 
@@ -352,6 +398,26 @@ struct AddKeySheet: View {
             case .ed25519:
                 try await model.addSoftwareKey(
                     kind: .softwareEd25519,
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: !readOnly
+                )
+            case .ecdsa:
+                try await model.addSoftwareKey(
+                    kind: ecdsaCurve.keyKind,
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: !readOnly
+                )
+            case .rsa:
+                try await model.addSoftwareRSAKey(
+                    bits: rsaBits,
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,

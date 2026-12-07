@@ -107,7 +107,9 @@ enum KeychainService {
     // MARK: - Software keys
 
     static func storeSoftwareKey(id: UUID, seed: Data, protection: KeyProtection) throws {
-        guard seed.count == 32 else { throw KeychainError.invalidSeed }
+        // Ed25519/P-256 seeds are 32 bytes, P-384 is 48, P-521 is 66, and RSA
+        // keys are stored as variable-length PKCS#1 DER.
+        guard !seed.isEmpty, seed.count <= 16 * 1024 else { throw KeychainError.invalidSeed }
         let control = supportsAccessControl
             ? try accessControl(for: protection, privateKey: false)
             : nil
@@ -283,7 +285,7 @@ enum KeychainService {
             if status == errSecItemNotFound { throw KeychainError.missingItem }
             throw KeychainError.status(status, L10n.t("读取软件密钥"))
         }
-        guard let data = result as? Data, data.count == 32 else { throw KeychainError.invalidSeed }
+        guard let data = result as? Data, !data.isEmpty else { throw KeychainError.invalidSeed }
         return data
     }
 
@@ -402,6 +404,61 @@ enum KeychainService {
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.status(status, L10n.t("删除 Secure Enclave 密钥"))
         }
+    }
+
+    // MARK: - RSA software keys
+
+    /// Generates an RSA key outside the Keychain and returns its PKCS#1 DER.
+    /// The caller stores the DER as a normal Keychain secret so the same
+    /// authentication and backup paths apply to every software key.
+    static func generateRSAKey(bits: Int) throws -> Data {
+        guard bits >= 2048, bits <= 8192, bits.isMultiple(of: 8) else {
+            throw KeychainError.invalidSeed
+        }
+        let attributes: [CFString: Any] = [
+            kSecAttrKeyType: kSecAttrKeyTypeRSA,
+            kSecAttrKeySizeInBits: bits,
+            kSecAttrIsPermanent: false
+        ]
+        var error: Unmanaged<CFError>?
+        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
+            let message = error?.takeRetainedValue() as Error?
+                ?? KeychainError.status(errSecParam, L10n.t("创建 RSA 密钥"))
+            throw message
+        }
+        guard let data = SecKeyCopyExternalRepresentation(key, &error) as Data? else {
+            let message = error?.takeRetainedValue() as Error?
+                ?? KeychainError.status(errSecParam, L10n.t("导出 RSA 私钥"))
+            throw message
+        }
+        return data
+    }
+
+    static func rsaPrivateKey(fromPKCS1 der: Data) throws -> SecKey {
+        guard let bits = SSHKeyFormat.rsaPKCS1ModulusBits(der) else {
+            throw KeychainError.invalidSeed
+        }
+        let attributes: [CFString: Any] = [
+            kSecAttrKeyType: kSecAttrKeyTypeRSA,
+            kSecAttrKeyClass: kSecAttrKeyClassPrivate,
+            kSecAttrKeySizeInBits: bits
+        ]
+        var error: Unmanaged<CFError>?
+        guard let key = SecKeyCreateWithData(der as CFData, attributes as CFDictionary, &error) else {
+            let message = error?.takeRetainedValue() as Error?
+                ?? KeychainError.status(errSecParam, L10n.t("读取 RSA 密钥"))
+            throw message
+        }
+        return key
+    }
+
+    static func rsaPublicKeyBlob(from key: SecKey) -> Data? {
+        guard let publicKey = SecKeyCopyPublicKey(key) else { return nil }
+        var error: Unmanaged<CFError>?
+        guard let der = SecKeyCopyExternalRepresentation(publicKey, &error) as Data? else {
+            return nil
+        }
+        return SSHKeyFormat.rsaPublicKeyBlob(pkcs1: der)
     }
 
     static func secureEnclavePublicKeyBlob(id: UUID) throws -> Data? {

@@ -24,7 +24,7 @@ Clavis 是一个本地优先的 macOS SSH Agent。私钥保存在 Secure Enclave
 
 ## 特点
 
-- **密钥留在该在的地方** —— Secure Enclave、Keychain（Ed25519 / P-256）或 YubiKey PIV，每个密钥独立隔离。
+- **密钥留在该在的地方** —— Secure Enclave、Keychain（Ed25519 / ECDSA / RSA）或 YubiKey PIV，每个密钥独立隔离。
 - **每次签名都确认** —— 窗口、通知按钮或菜单栏；按密钥要求 Touch ID / 登录密码。
 - **按密钥控制** —— 创建时选择访问策略和确认方式，默认创建后只读。
 - **常驻但不打扰** —— 独立后台 Agent 保持监听；界面可以隐藏或用完自动退出。
@@ -37,10 +37,11 @@ Clavis 是一个本地优先的 macOS SSH Agent。私钥保存在 Secure Enclave
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | 否 | 需要 provisioning profile；换 Mac 后需重新登记 |
 | 软件 Ed25519 | Keychain | 是 | 需要迁移时推荐 |
-| 软件 P-256 | Keychain | 是 | 与 Ed25519 相同的保护方式 |
+| 软件 P-256 / P-384 / P-521 | Keychain | 是 | 与 Ed25519 相同的保护方式 |
+| 软件 RSA 2048–4096 | Keychain | 是 | 使用 `rsa-sha2-256` / `rsa-sha2-512` 签名 |
 | YubiKey PIV P-256 | 硬件 | 公钥元数据 | 私钥不出卡 |
 
-暂不支持 RSA 和带口令的 OpenSSH 私钥。导入细节见 [使用指南](docs/GUIDE.zh-CN.md#密钥与导入)。
+带口令的 OpenSSH 私钥暂不支持。导入细节见 [使用指南](docs/GUIDE.zh-CN.md#密钥与导入)。
 
 ## 快速开始
 

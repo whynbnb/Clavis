@@ -39,12 +39,13 @@ boundary is per-signature approval plus LocalAuthentication, not the socket itse
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | No | Not exportable; requires a provisioning profile. After moving to a new Mac, generate a new key and update `authorized_keys`. |
 | Software Ed25519 | Keychain | Yes | Recommended when migration matters. |
-| Software P-256 | Keychain | Yes | Same protection as Ed25519. |
+| Software P-256 / P-384 / P-521 | Keychain | Yes | Same protection as Ed25519. |
+| Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512`. |
 | YubiKey PIV P-256 | Hardware | Public metadata only | The private key never leaves the card; the same card works on a new Mac. |
 
-RSA is not supported. Import accepts **unencrypted** OpenSSH `openssh-key-v1`
-Ed25519 / ECDSA P-256 private keys only. For a passphrase-protected key, remove the
-passphrase temporarily before importing:
+Import accepts **unencrypted** OpenSSH `openssh-key-v1`
+Ed25519, ECDSA P-256/P-384/P-521, and RSA 2048–4096 private keys. For a
+passphrase-protected key, remove the passphrase temporarily before importing:
 
 ```bash
 ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
