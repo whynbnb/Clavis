@@ -13,6 +13,11 @@ struct MenuBarView: View {
             header
             Divider()
 
+            if model.locked && model.agentRunning {
+                lockedBanner
+                Divider()
+            }
+
             if !approval.pendingList.isEmpty {
                 pendingSection
                 Divider()
@@ -47,7 +52,7 @@ struct MenuBarView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: model.locked ? "lock.shield.fill" : "key.horizontal.fill")
+            Image(systemName: model.locked ? "exclamationmark.lock.fill" : "key.horizontal.fill")
                 .font(.title2)
                 .foregroundStyle(model.locked ? .orange : Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
@@ -71,6 +76,30 @@ struct MenuBarView: View {
             .buttonStyle(.borderless)
             .font(.caption.weight(.medium))
         }
+    }
+
+    private var lockedBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.lock.fill")
+                .font(.callout)
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Agent 已锁定")
+                    .font(.callout.weight(.semibold))
+                Text("需要解锁后才能继续签名。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Button(L10n.t("解锁")) {
+                Task { await model.unlock() }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .disabled(model.isBusy)
+        }
+        .padding(10)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var pendingSection: some View {

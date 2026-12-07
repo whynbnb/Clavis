@@ -24,7 +24,12 @@ final class AppModel {
     var agentRunning = false
     var daemonConnected = false
     var usingDaemon = false
-    var locked = false
+    var locked = false {
+        didSet {
+            guard locked != oldValue else { return }
+            MenuBarState.shared.setLocked(locked)
+        }
+    }
     var socketPath = AppPaths.socketURL.path
     var agentError: String?
     var notificationStatus: UNAuthorizationStatus = .notDetermined
@@ -152,7 +157,8 @@ final class AppModel {
         }
         MenuBarState.shared.configure(
             mode: settings.menuBarMode,
-            duration: settings.menuBarDisplayDuration
+            duration: settings.menuBarDisplayDuration,
+            keepsVisibleWhenLocked: settings.showMenuBarWhenLocked
         )
         MenuBarState.shared.canQuit = { [weak self] in
             self?.canQuitUI() ?? true
@@ -547,7 +553,8 @@ final class AppModel {
         ApprovalCenter.shared.updateSettings(settings.snapshot)
         MenuBarState.shared.configure(
             mode: settings.menuBarMode,
-            duration: settings.menuBarDisplayDuration
+            duration: settings.menuBarDisplayDuration,
+            keepsVisibleWhenLocked: settings.showMenuBarWhenLocked
         )
 
         // Runtime-mode changes own the process lifecycle; do not let the

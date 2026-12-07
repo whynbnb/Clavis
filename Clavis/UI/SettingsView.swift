@@ -159,6 +159,11 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                Toggle("未解锁时显示菜单栏图标", isOn: $settings.showMenuBarWhenLocked)
+                Text("Agent 锁定期间保持菜单栏图标可见，提醒你需要解锁；解锁后按当前显示方式自动隐藏。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 if settings.menuBarMode.autoHides {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {

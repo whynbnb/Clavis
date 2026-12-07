@@ -201,7 +201,7 @@ struct RootView: View {
 
     private var statusIcon: String {
         if !model.agentRunning { return "circle.slash" }
-        return model.locked ? "lock.fill" : "lock.shield.fill"
+        return model.locked ? "exclamationmark.lock.fill" : "lock.shield.fill"
     }
 
     private var statusColor: Color {

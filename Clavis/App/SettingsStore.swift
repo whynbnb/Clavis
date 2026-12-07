@@ -153,7 +153,7 @@ final class SettingsStore {
     var menuBarMode: MenuBarMode {
         didSet {
             defaults.set(menuBarMode.rawValue, forKey: Keys.menuBarMode)
-            MenuBarState.shared.configure(mode: menuBarMode, duration: menuBarDisplayDuration)
+            applyMenuBarConfiguration()
             notifyChange()
         }
     }
@@ -165,9 +165,23 @@ final class SettingsStore {
                 return
             }
             defaults.set(menuBarDisplayDuration, forKey: Keys.menuBarDisplayDuration)
-            MenuBarState.shared.configure(mode: menuBarMode, duration: menuBarDisplayDuration)
+            applyMenuBarConfiguration()
             notifyChange()
         }
+    }
+    var showMenuBarWhenLocked: Bool {
+        didSet {
+            defaults.set(showMenuBarWhenLocked, forKey: Keys.showMenuBarWhenLocked)
+            applyMenuBarConfiguration()
+        }
+    }
+
+    private func applyMenuBarConfiguration() {
+        MenuBarState.shared.configure(
+            mode: menuBarMode,
+            duration: menuBarDisplayDuration,
+            keepsVisibleWhenLocked: showMenuBarWhenLocked
+        )
     }
 
     private enum Keys {
@@ -185,6 +199,7 @@ final class SettingsStore {
         static let lockOnSleep = "clavis.lockOnSleep"
         static let menuBarMode = "clavis.menuBarMode"
         static let menuBarDisplayDuration = "clavis.menuBarDisplayDuration"
+        static let showMenuBarWhenLocked = "clavis.showMenuBarWhenLocked"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -205,6 +220,7 @@ final class SettingsStore {
         lockOnSleep = defaults.object(forKey: Keys.lockOnSleep) as? Bool ?? true
         menuBarMode = MenuBarMode(rawValue: defaults.string(forKey: Keys.menuBarMode) ?? "") ?? .always
         menuBarDisplayDuration = defaults.object(forKey: Keys.menuBarDisplayDuration) as? Double ?? 15
+        showMenuBarWhenLocked = defaults.object(forKey: Keys.showMenuBarWhenLocked) as? Bool ?? true
     }
 
     private func notifyChange() {

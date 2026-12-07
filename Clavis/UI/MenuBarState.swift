@@ -16,6 +16,28 @@ final class MenuBarState {
     private(set) var mode: MenuBarMode = .always
     private(set) var duration: TimeInterval = 15
     private(set) var pendingCount = 0
+    /// While the agent is locked, keep the icon visible as a reminder even in
+    /// an auto-hiding mode. Controlled by Settings → Menu Bar.
+    private(set) var keepsVisibleWhenLocked = true
+    private(set) var isLocked = false
+
+    /// The icon is shown when the current mode wants it, or while the agent is
+    /// locked and the reminder setting is on.
+    var isVisible: Bool {
+        Self.isVisible(
+            inserted: isInserted,
+            locked: isLocked,
+            keepsVisibleWhenLocked: keepsVisibleWhenLocked
+        )
+    }
+
+    nonisolated static func isVisible(
+        inserted: Bool,
+        locked: Bool,
+        keepsVisibleWhenLocked: Bool
+    ) -> Bool {
+        inserted || (locked && keepsVisibleWhenLocked)
+    }
 
     /// Supplied by AppModel: true when it is safe to terminate the UI process.
     @ObservationIgnored var canQuit: (() -> Bool)?
@@ -25,20 +47,35 @@ final class MenuBarState {
 
     private init() {}
 
-    func configure(mode: MenuBarMode, duration: TimeInterval) {
+    func configure(
+        mode: MenuBarMode,
+        duration: TimeInterval,
+        keepsVisibleWhenLocked: Bool = true
+    ) {
         let modeChanged = self.mode != mode
         let durationChanged = abs(self.duration - duration) > 0.01
+        let reminderChanged = self.keepsVisibleWhenLocked != keepsVisibleWhenLocked
         self.mode = mode
         self.duration = min(max(duration, 5), 300)
+        self.keepsVisibleWhenLocked = keepsVisibleWhenLocked
         if mode == .always {
             hideTask?.cancel()
             hideTask = nil
             isInserted = true
             return
         }
-        // Modes 2/3 show a short status window on launch/activity. Keep an
-        // already visible icon visible, but (re)arm the hide timer whenever the
-        // mode or duration changes.
+        // Changing the lock reminder while the agent is locked takes effect
+        // immediately: pin the icon without inserting it, or restore the
+        // normal hide/quit timer when the reminder is turned off.
+        if reminderChanged, isLocked {
+            if keepsVisibleWhenLocked {
+                hideTask?.cancel()
+                hideTask = nil
+            } else {
+                scheduleIdle()
+            }
+            return
+        }
         guard !isInserted else {
             if Self.shouldScheduleIdle(
                 modeChanged: modeChanged,
@@ -50,6 +87,22 @@ final class MenuBarState {
             return
         }
         reveal()
+    }
+
+    /// Called by AppModel whenever the agent lock state changes.
+    func setLocked(_ locked: Bool) {
+        guard isLocked != locked else { return }
+        isLocked = locked
+        guard keepsVisibleWhenLocked else { return }
+        if locked {
+            // Pause any pending hide or auto-quit so the reminder cannot
+            // disappear (or terminate the interface) while locked.
+            hideTask?.cancel()
+            hideTask = nil
+        } else {
+            // Resume the normal auto-hide/auto-quit schedule from unlock.
+            scheduleIdle()
+        }
     }
 
     /// Pure decision used by `configure`; kept separate so the transition from
@@ -104,6 +157,9 @@ final class MenuBarState {
         hideTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
+            // The lock reminder owns visibility now; setLocked(false) resumes
+            // this schedule after the user unlocks.
+            guard !(self.isLocked && self.keepsVisibleWhenLocked) else { return }
             guard !self.menuOpen, self.pendingCount == 0 else {
                 self.scheduleIdle()
                 return

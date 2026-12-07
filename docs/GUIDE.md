@@ -107,6 +107,7 @@ The **General** tab contains:
 | Language | Follow System / 简体中文 / English | Switches immediately, no restart; UI, date formatting, notification actions, and approval panels update together |
 | Theme | Follow System / Light / Dark | Applies immediately to the main window, Settings, the menu bar panel, and signature approval windows |
 | Menu bar | Always in Menu Bar / Hidden Until Needed / Quit After Use | Controls whether the icon is permanent, appears only for activity, or also ends the interface process |
+| Lock reminder | On by default | Keeps the icon visible while the agent is locked, even in an auto-hiding mode |
 | Display duration | 5–120 seconds (default 15) | How long the icon stays visible in the two non-permanent modes |
 
 - Language and theme default to **Follow System**.
@@ -155,6 +156,9 @@ the socket open, answers `ssh-add -l`, and performs signing after approval.
 - **Always in Menu Bar** keeps the UI process and icon alive.
 - **Hidden Until Needed** hides the icon after the display duration; the UI process stays available.
 - **Quit After Use** (Background mode only) hides the icon and ends the UI process after the duration when the background agent is connected. If the background agent is not available, the UI process stays alive so signing keeps working.
+- **Lock reminder** (enabled by default) keeps the icon visible while the agent is locked, so the
+  padlock stays in the menu bar even in an auto-hiding mode. Auto-hide and auto-quit resume after
+  you unlock, and turning the setting off restores the normal behavior.
 - **Background** mode registers Clavis's own LaunchAgent automatically; macOS may ask you to
   allow it under Login Items. Opening Clavis immediately restarts the background agent when
   it is not running. The right-click **Launch at Login** item toggles the main app at login instead.

@@ -32,7 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NotificationService.shared.registerCategories()
         MenuBarState.shared.configure(
             mode: model.settings.menuBarMode,
-            duration: model.settings.menuBarDisplayDuration
+            duration: model.settings.menuBarDisplayDuration,
+            keepsVisibleWhenLocked: model.settings.showMenuBarWhenLocked
         )
         MenuBarController.shared.install()
         Task { await model.start() }

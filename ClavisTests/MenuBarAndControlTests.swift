@@ -12,14 +12,17 @@ final class MenuBarAndControlTests: XCTestCase {
         let store = SettingsStore(defaults: defaults)
         XCTAssertEqual(store.menuBarMode, .always)
         XCTAssertEqual(store.menuBarDisplayDuration, 15)
+        XCTAssertTrue(store.showMenuBarWhenLocked)
 
         store.menuBarMode = .onDemand
         store.menuBarDisplayDuration = 30
+        store.showMenuBarWhenLocked = false
         store.menuBarMode = .always
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.menuBarMode, .always)
         XCTAssertEqual(reloaded.menuBarDisplayDuration, 30)
+        XCTAssertFalse(reloaded.showMenuBarWhenLocked)
     }
 
     @MainActor
@@ -97,6 +100,29 @@ final class MenuBarAndControlTests: XCTestCase {
             modeChanged: true,
             durationChanged: true,
             isInserted: false
+        ))
+    }
+
+    func testLockedReminderKeepsMenuBarVisible() {
+        XCTAssertTrue(MenuBarState.isVisible(
+            inserted: false,
+            locked: true,
+            keepsVisibleWhenLocked: true
+        ))
+        XCTAssertFalse(MenuBarState.isVisible(
+            inserted: false,
+            locked: true,
+            keepsVisibleWhenLocked: false
+        ))
+        XCTAssertTrue(MenuBarState.isVisible(
+            inserted: true,
+            locked: false,
+            keepsVisibleWhenLocked: true
+        ))
+        XCTAssertFalse(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: true
         ))
     }
 

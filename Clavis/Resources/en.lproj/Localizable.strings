@@ -28,6 +28,7 @@
 "Agent 运行中" = "Agent Running";
 "Agent 运行中（后台重连中）" = "Agent Running (Reconnecting)";
 "Agent 运行中（应用内）" = "Agent Running (In-App)";
+"Agent 锁定期间保持菜单栏图标可见，提醒你需要解锁；解锁后按当前显示方式自动隐藏。" = "Keep the menu bar icon visible while the agent is locked, as a reminder to unlock it. After unlocking, the icon follows the display style again.";
 "Clavis 不会把备份上传到网络。应用没有网络权限，备份只写入你选择的文件。" = "Clavis never uploads backups. The app has no network access; backups are written only to the file you choose.";
 "Clavis 仍会显示确认窗口，但无法通过通知的“允许/拒绝”按钮操作。" = "Clavis still shows the approval panel, but notification Allow/Deny buttons will not work.";
 "Clavis 只读取公钥，签名在 YubiKey 内完成。PIN 不会保存；触摸策略由 YubiKey 自身决定。请在 YubiKey Manager 中先创建 9A / 9C / 9D / 9E 槽位的 P-256、P-384 或 P-521 密钥。" = "Clavis reads only the public key; signing happens inside the YubiKey. PINs are never stored, and touch policy is enforced by the YubiKey itself. Create a P-256, P-384, or P-521 key in slot 9A / 9C / 9D / 9E with YubiKey Manager first.";
@@ -36,6 +37,7 @@
 "Clavis 是一个本地优先的 SSH agent。它不包含遥测、更新检查或任何网络请求。" = "Clavis is a local-first SSH agent. It contains no telemetry, update checks, or network requests.";
 "Clavis 硬件密钥请求" = "Clavis Hardware Key Request";
 "Clavis 签名请求" = "Clavis Signature Request";
+"Clavis：Agent 已锁定，需要解锁" = "Clavis: Agent locked, unlock required";
 "Data Protection Keychain：ACL 生效，支持 Secure Enclave。" = "Data Protection Keychain: ACLs are enforced and Secure Enclave is supported.";
 "ECDSA P-256（加密存储）" = "ECDSA P-256 (Encrypted)";
 "ECDSA P-384（加密存储）" = "ECDSA P-384 (Encrypted)";
@@ -451,6 +453,7 @@
 "未知" = "Unknown";
 "未知通知操作" = "Unknown notification action";
 "未知错误" = "Unknown error";
+"未解锁时显示菜单栏图标" = "Show Menu Bar Icon While Locked";
 "未请求" = "Not Requested";
 "本地优先" = "Local-first";
 "本地优先的 macOS SSH Agent" = "A local-first SSH agent for macOS";
@@ -691,6 +694,7 @@
 "需要 YubiKey PIN。" = "YubiKey PIN required.";
 "需要先完成认证。" = "Authentication is required first.";
 "需要在系统设置中允许 Clavis 的登录项。" = "Allow Clavis in System Settings → Login Items.";
+"需要解锁后才能继续签名。" = "Unlock to continue signing.";
 "需重新登记" = "Needs Re-enrollment";
 "面板" = "Panel";
 "首次询问，本次运行允许" = "Ask Once, Allow for This Run";

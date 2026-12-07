@@ -53,7 +53,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     /// the first mutation per arm, so the loop keeps the item current.
     private func observeState() {
         withObservationTracking {
-            apply(isInserted: MenuBarState.shared.isInserted,
+            apply(isVisible: MenuBarState.shared.isVisible,
                   pending: MenuBarState.shared.pendingCount,
                   agentRunning: model.agentRunning,
                   locked: model.locked)
@@ -62,9 +62,12 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         }
     }
 
-    private func apply(isInserted: Bool, pending: Int, agentRunning: Bool, locked: Bool) {
-        statusItem.isVisible = isInserted
-        guard isInserted else {
+    private func apply(isVisible: Bool, pending: Int, agentRunning: Bool, locked: Bool) {
+        statusItem.isVisible = isVisible
+        statusItem.button?.toolTip = locked
+            ? L10n.t("Clavis：Agent 已锁定，需要解锁")
+            : "Clavis"
+        guard isVisible else {
             closePopover()
             return
         }
@@ -80,12 +83,15 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         if !agentRunning {
             symbolName = "circle.slash"
         } else if locked {
-            symbolName = "lock.shield.fill"
+            // A padlock with an exclamation mark is visually distinct from the
+            // unlocked key at menu bar size and says “unlock required”.
+            symbolName = "exclamationmark.lock.fill"
         } else {
             symbolName = "key.horizontal.fill"
         }
 
-        let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Clavis")
+        let description = locked ? L10n.t("Clavis：Agent 已锁定，需要解锁") : "Clavis"
+        let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: description)
             ?? NSImage(size: NSSize(width: 18, height: 18))
         symbol.isTemplate = true
 
@@ -179,7 +185,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         menu.appearance = model.settings.appTheme.appearance
 
         menu.addItem(stateItem(
-            L10n.t("解锁"),
+            model.locked ? L10n.t("Agent 已锁定") : L10n.t("Agent 已解锁"),
             on: !model.locked,
             action: #selector(toggleUnlocked),
             enabled: model.agentRunning && !model.isBusy
