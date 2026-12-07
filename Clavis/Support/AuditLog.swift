@@ -95,10 +95,14 @@ actor AuditLog {
     private var lastLoadedModificationDate: Date?
     private let maximumInMemory = 2_000
     private let maximumFileSize = 2 * 1024 * 1024
+    private let storageURL: URL
 
-    init() {
-        events = Self.loadRecent()
-        lastLoadedModificationDate = Self.modificationDate()
+    /// `storageURL` is injectable so tests can use a temporary audit log and
+    /// avoid writing synthetic events into the user's activity history.
+    init(storageURL: URL = AppPaths.auditFile) {
+        self.storageURL = storageURL
+        events = Self.loadRecent(from: storageURL)
+        lastLoadedModificationDate = Self.modificationDate(at: storageURL)
     }
 
     func append(_ event: AuditEvent) {
@@ -107,7 +111,7 @@ actor AuditLog {
             events.removeFirst(events.count - maximumInMemory)
         }
         appendToDisk(event)
-        lastLoadedModificationDate = Self.modificationDate()
+        lastLoadedModificationDate = Self.modificationDate(at: storageURL)
     }
 
     func snapshot() -> [AuditEvent] {
@@ -117,8 +121,8 @@ actor AuditLog {
 
     func clear() {
         events.removeAll()
-        Self.withFileLock {
-            try? FileManager.default.removeItem(at: AppPaths.auditFile)
+        Self.withFileLock(at: storageURL) {
+            try? FileManager.default.removeItem(at: storageURL)
         }
         lastLoadedModificationDate = nil
     }
@@ -126,21 +130,21 @@ actor AuditLog {
     /// Both the UI and the background agent append to the same file. Refresh
     /// when the other process wrote something.
     private func reloadIfChanged() {
-        guard let date = Self.modificationDate(),
+        guard let date = Self.modificationDate(at: storageURL),
               date != lastLoadedModificationDate else { return }
-        events = Self.loadRecent()
+        events = Self.loadRecent(from: storageURL)
         lastLoadedModificationDate = date
     }
 
-    private static func modificationDate() -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: AppPaths.auditFile.path))?[.modificationDate] as? Date
+    private static func modificationDate(at url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
     private func appendToDisk(_ event: AuditEvent) {
         // Rotating or appending while the other process appends must not
         // replace a file an O_APPEND write is still targeting.
-        Self.withFileLock {
-            let url = AppPaths.auditFile
+        Self.withFileLock(at: storageURL) {
+            let url = storageURL
             if !FileManager.default.fileExists(atPath: url.path) {
                 FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
             }
@@ -177,26 +181,25 @@ actor AuditLog {
     private func rotateLocked() {
         // Read the shared file again: the other process may have appended
         // events this instance has not seen yet.
-        let recent = Array(Self.loadRecent().suffix(1_000))
+        let recent = Array(Self.loadRecent(from: storageURL).suffix(1_000))
         let lines = recent.compactMap { event -> String? in
             guard let data = try? JSONEncoder.clavis.encode(event),
                   var line = String(data: data, encoding: .utf8) else { return nil }
             line = line.replacingOccurrences(of: "\n", with: " ")
             return line
         }
-        try? (lines.joined(separator: "\n") + "\n").write(to: AppPaths.auditFile, atomically: true, encoding: .utf8)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: AppPaths.auditFile.path)
+        try? (lines.joined(separator: "\n") + "\n").write(to: storageURL, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: storageURL.path)
         if !recent.isEmpty {
             events = recent
         }
-        lastLoadedModificationDate = Self.modificationDate()
+        lastLoadedModificationDate = Self.modificationDate(at: storageURL)
     }
 
     /// Cross-process `flock` for the audit file. The UI and the background
     /// agent both append; without it a rotation in one process can drop the
     /// other process's events.
-    private static func withFileLock<T>(_ body: () throws -> T) rethrows -> T {
-        let url = AppPaths.auditFile
+    private static func withFileLock<T>(at url: URL, _ body: () throws -> T) rethrows -> T {
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
@@ -215,8 +218,8 @@ actor AuditLog {
         return try body()
     }
 
-    private static func loadRecent() -> [AuditEvent] {
-        guard let data = try? Data(contentsOf: AppPaths.auditFile),
+    private static func loadRecent(from url: URL) -> [AuditEvent] {
+        guard let data = try? Data(contentsOf: url),
               let text = String(data: data, encoding: .utf8) else { return [] }
         let decoder = JSONDecoder.clavis
         return text

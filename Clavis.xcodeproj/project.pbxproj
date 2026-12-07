@@ -51,6 +51,7 @@
 		998BC5CDAE89ED8576D76FC0 /* SSHFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF7475C1630601764E518AF /* SSHFormatTests.swift */; };
 		9E23645F1CBE76C5E3D3D054 /* IntegrationSnippets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02874EDA2CA55C0F41264821 /* IntegrationSnippets.swift */; };
 		A5D9AEB2C943ACECE2045B50 /* AgentDaemon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64CDD60432A72E7C9469CAF5 /* AgentDaemon.swift */; };
+		AB5AE6A9A6D304132D713630 /* BackupRoundTripTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197DE98D33244D9E10460C4D /* BackupRoundTripTests.swift */; };
 		AC5CE32EAB931BC15FAEE790 /* SSHKeyFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB1774A1A4ABB2A206E123D /* SSHKeyFormat.swift */; };
 		B288C1564FD3A5CA715AEE40 /* ClavisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80F8C63EDE5E09B0FB7067F /* ClavisApp.swift */; };
 		B9E44CB25B9AE98C83FBA6E7 /* SigningService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B104AF5551959772DFFAD4 /* SigningService.swift */; };
@@ -97,6 +98,7 @@
 		128B63307B68E2E88D7B2E7C /* SSHWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHWire.swift; sourceTree = "<group>"; };
 		1560E137329ED12ACFFB2477 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		1946D25803713D8345C18184 /* MenuBarState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarState.swift; sourceTree = "<group>"; };
+		197DE98D33244D9E10460C4D /* BackupRoundTripTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupRoundTripTests.swift; sourceTree = "<group>"; };
 		1B1EA9080D6259C6FA8E845A /* KeyMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMigration.swift; sourceTree = "<group>"; };
 		1E27EDA6B17DF09D84025DAB /* SingleInstanceGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleInstanceGuard.swift; sourceTree = "<group>"; };
 		244193ABE79DF685C41565AF /* ControlProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlProtocol.swift; sourceTree = "<group>"; };
@@ -275,6 +277,7 @@
 				BCA39E13AFF1247E9EE9AD45 /* ApprovalPanelPolicyTests.swift */,
 				5DD6EBCC54308939056F3F9E /* ApprovalPolicyTests.swift */,
 				084B6C84513275AAA525B03F /* BackupCryptoTests.swift */,
+				197DE98D33244D9E10460C4D /* BackupRoundTripTests.swift */,
 				114B8A42F86101960B391588 /* IntegrationSnippetsTests.swift */,
 				3965487706D0CA69D8843646 /* KeychainServiceTests.swift */,
 				6E8552FA0DA2CB7F1F74FDD9 /* KeyMigrationTests.swift */,
@@ -494,6 +497,7 @@
 				3D61FBC5040BDEF74198878C /* ApprovalPanelPolicyTests.swift in Sources */,
 				8CF064FEBB4D68C67E11C8A3 /* ApprovalPolicyTests.swift in Sources */,
 				8196823167A96412544EA86E /* BackupCryptoTests.swift in Sources */,
+				AB5AE6A9A6D304132D713630 /* BackupRoundTripTests.swift in Sources */,
 				0DCB09FEDBFF0E8F0061B823 /* IntegrationSnippetsTests.swift in Sources */,
 				F615250269B6512ED8C53FD3 /* KeyMigrationTests.swift in Sources */,
 				F49BD3F8B9E906D8D70A382F /* KeyStorePolicyTests.swift in Sources */,

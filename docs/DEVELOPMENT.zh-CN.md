@@ -114,11 +114,12 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - 单密钥导出权限的默认值与不可变性
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
 - PBKDF2 已知向量、AES-GCM 备份 round-trip
+- 加密备份端到端导出 → 删除源密钥 → 恢复 → 实际签名/导出
 - 访问策略授权、只读策略、备份策略恢复
 - 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
 
-当前 50 个测试通过。
+当前 87 个测试通过。
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
