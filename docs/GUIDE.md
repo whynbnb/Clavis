@@ -7,7 +7,7 @@ Detailed usage for Clavis 1.2. For the overview, see the [README](../README.md).
 ## First use
 
 1. Launch Clavis.
-2. Open **Keys**, click `+`, and create an Ed25519 key or import an OpenSSH private key.
+2. Open **Keys**, click `+`, and create an ECDSA P-384 key or import an OpenSSH private key.
    Secure Enclave requires a provisioning profile and is disabled in the default ad-hoc build.
 3. Copy the public key to the server:
 
@@ -38,14 +38,22 @@ boundary is per-signature approval plus LocalAuthentication, not the socket itse
 | Type | Private key location | Exportable | Notes |
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | No | Not exportable; requires a provisioning profile. After moving to a new Mac, generate a new key and update `authorized_keys`. |
-| Software Ed25519 | Keychain | Yes | Recommended when migration matters. |
-| Software P-256 / P-384 / P-521 | Keychain | Yes | Same protection as Ed25519. |
+| Software Ed25519 | Keychain | Yes | Compatibility; existing keys keep working, but new keys should move on. |
+| Software P-256 | Keychain | Yes | Compatibility with older servers and clients. |
+| Software P-384 / P-521 | Keychain | Yes | Recommended for new keys. |
 | Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512`. |
 | YubiKey PIV P-256 | Hardware | Public metadata only | The private key never leaves the card; the same card works on a new Mac. |
 
-New keys should use **Ed25519** or **ECDSA P-384/P-521**. RSA (3072 bits or more)
-and P-256 remain fully supported for compatibility with older servers and clients,
-but they are not the default choice.
+New keys should use **ECDSA P-384/P-521**. The
+[NSA advisory of 2026-12-01](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF)
+lists Ed25519 and 256-bit elliptic curves for replacement, and upstream OpenSSH has
+switched its default `ssh-keygen` key to P-384. Ed25519, P-256, and RSA (3072 bits
+or more) remain fully supported for compatibility and transition, but they are not
+the default choice for new deployments.
+
+OpenSSH 10.6 already ships the hybrid `ssh-mldsa44-ed25519` key type. Clavis does not
+yet import or sign with that format, so P-384/P-521 is the recommended interim choice
+until ML-DSA hybrid support lands.
 
 Import accepts **unencrypted** OpenSSH `openssh-key-v1`
 Ed25519, ECDSA P-256/P-384/P-521, and RSA 2048–4096 private keys. For a

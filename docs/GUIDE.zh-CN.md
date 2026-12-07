@@ -7,7 +7,7 @@
 ## 第一次使用
 
 1. 启动 Clavis。
-2. 打开「密钥」，点击 `+`，创建 Ed25519 密钥或导入 OpenSSH 私钥。
+2. 打开「密钥」，点击 `+`，创建 ECDSA P-384 密钥或导入 OpenSSH 私钥。
    Secure Enclave 需要 provisioning profile，默认 ad-hoc 构建中不可用。
 3. 把公钥复制到服务器：
 
@@ -37,13 +37,20 @@ Socket 位于 App Sandbox 容器内，权限为 `0600`。同一用户的其他�
 | 类型 | 私钥位置 | 可导出 | 说明 |
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | 否 | 不可导出；需要 provisioning profile。换 Mac 后需重新生成并更新 `authorized_keys`。 |
-| 软件 Ed25519 | Keychain | 是 | 需要迁移时推荐。 |
-| 软件 P-256 / P-384 / P-521 | Keychain | 是 | 与 Ed25519 相同的保护方式。 |
+| 软件 Ed25519 | Keychain | 是 | 兼容；已有密钥继续可用，但新密钥应迁移。 |
+| 软件 P-256 | Keychain | 是 | 兼容旧服务器和旧客户端。 |
+| 软件 P-384 / P-521 | Keychain | 是 | 新密钥推荐。 |
 | 软件 RSA 2048–4096 | Keychain | 是 | 使用 `rsa-sha2-256` / `rsa-sha2-512` 签名。 |
 | YubiKey PIV P-256 | 硬件 | 公钥元数据 | 私钥不出卡；同一张卡可在新 Mac 上继续使用。 |
 
-新密钥优先选择 **Ed25519** 或 **ECDSA P-384/P-521**。RSA（建议 3072 位以上）和
-P-256 仍完整支持，用于兼容旧服务器和旧客户端，但不再是默认选择。
+新密钥优先选择 **ECDSA P-384/P-521**。
+[NSA 2026-12-01 建议](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF)
+已将 Ed25519 与 256 位椭圆曲线列入需替换清单，OpenSSH 上游也已把默认 `ssh-keygen`
+密钥改为 P-384。Ed25519、P-256 和 RSA（建议 3072 位以上）仍完整支持，用于兼容和
+过渡，但不再是新部署的默认选择。
+
+OpenSSH 10.6 已提供混合密钥 `ssh-mldsa44-ed25519`。Clavis 暂不支持导入或使用该格式，
+因此在 ML-DSA 混合支持落地前，P-384/P-521 是推荐的过渡选择。
 
 导入接受**未加密**的 OpenSSH `openssh-key-v1` Ed25519、ECDSA P-256/P-384/P-521 和
 RSA 2048–4096 私钥。带口令的私钥请先临时移除口令再导入：

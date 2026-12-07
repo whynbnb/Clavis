@@ -36,18 +36,23 @@ Clavis 是一个本地优先的 macOS SSH Agent。私钥保存在 Secure Enclave
 | 类型 | 私钥位置 | 可备份 | 说明 |
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | 否 | 需要 provisioning profile；换 Mac 后需重新登记 |
-| 软件 Ed25519 | Keychain | 是 | 需要迁移时推荐 |
-| 软件 P-256 / P-384 / P-521 | Keychain | 是 | 与 Ed25519 相同的保护方式 |
+| 软件 Ed25519 | Keychain | 是 | 兼容；已有密钥继续可用，但新密钥应迁移 |
+| 软件 P-256 | Keychain | 是 | 兼容旧服务器和旧客户端 |
+| 软件 P-384 / P-521 | Keychain | 是 | 新密钥推荐 |
 | 软件 RSA 2048–4096 | Keychain | 是 | 使用 `rsa-sha2-256` / `rsa-sha2-512` 签名 |
 | YubiKey PIV P-256 | 硬件 | 公钥元数据 | 私钥不出卡 |
 
-新密钥优先选择 Ed25519 或 ECDSA P-384/P-521。RSA 与 P-256 仍完整支持，用于兼容
-旧服务器和旧客户端，但不再是新部署的默认选择。带口令的 OpenSSH 私钥暂不支持。
-导入细节见 [使用指南](docs/GUIDE.zh-CN.md#密钥与导入)。
+新密钥优先选择 **ECDSA P-384/P-521**。根据
+[NSA 2026-12-01 建议](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF)，
+Ed25519 与 256 位椭圆曲线已被列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。
+Ed25519、P-256 与 RSA 仍完整支持，用于兼容和过渡，但不再是新部署的默认选择。
+OpenSSH 10.6 的混合密钥 `ssh-mldsa44-ed25519` 暂不支持；过渡期推荐 P-384/P-521。
+带口令的 OpenSSH 私钥暂不支持。导入细节见
+[使用指南](docs/GUIDE.zh-CN.md#密钥与导入)。
 
 ## 快速开始
 
-1. 启动 Clavis，在「密钥」中添加一个 Ed25519 密钥。
+1. 启动 Clavis，在「密钥」中添加一个 ECDSA P-384 密钥。
 2. 把公钥加入目标服务器的 `~/.ssh/authorized_keys`，或使用 `ssh-copy-id`。
 3. 让终端连到 Agent socket：
 

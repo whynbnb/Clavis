@@ -3,10 +3,10 @@ import CryptoKit
 import UniformTypeIdentifiers
 
 private enum AddMode: String, CaseIterable, Identifiable {
-    case secureEnclave
-    case ed25519
     case ecdsa
+    case ed25519
     case rsa
+    case secureEnclave
     case importKey
     case yubiKey
 
@@ -14,10 +14,10 @@ private enum AddMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .secureEnclave: "Secure Enclave"
-        case .ed25519: "Ed25519"
         case .ecdsa: "ECDSA"
+        case .ed25519: "Ed25519"
         case .rsa: "RSA"
+        case .secureEnclave: "Secure Enclave"
         case .importKey: L10n.t("导入")
         case .yubiKey: "YubiKey"
         }
@@ -29,7 +29,7 @@ struct AddKeySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
-    @State private var mode: AddMode = KeychainService.usesDataProtectionKeychain ? .secureEnclave : .ed25519
+    @State private var mode: AddMode = .ecdsa
     @State private var ecdsaCurve: ECDSACurve = .p384
     @State private var rsaBits = 3072
     @State private var name = ""
@@ -73,7 +73,7 @@ struct AddKeySheet: View {
                         errorMessage = nil
                         refreshSuggestedName()
                     }
-                    Text("新密钥优先 Ed25519 或 ECDSA P-384/P-521；RSA 与 P-256 仅为兼容旧系统保留，仍可正常使用。")
+                    Text("新密钥优先 ECDSA P-384/P-521。2026-12-01 NSA 建议已将 Ed25519 与 256 位椭圆曲线列入需替换清单；Ed25519、P-256 与 RSA 仅作兼容或过渡。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -155,13 +155,13 @@ struct AddKeySheet: View {
                         } else if !secureEnclavePersistable {
                             Label("当前构建无法持久化 Secure Enclave 密钥。", systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
-                            Text("Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。")
+                            Text("Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 ECDSA P-384 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
                             Label("私钥在本机安全隔区生成，永不以明文离开硬件。", systemImage: "cpu")
                                 .font(.caption)
-                            Text("Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件，仍适合高价值密钥。")
+                            Text("Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件。若需要更长周期，请同时规划 P-384/P-521 或后续 ML-DSA。")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Text("Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。")
@@ -171,14 +171,15 @@ struct AddKeySheet: View {
                     }
 
                 case .ed25519:
-                    Section("Ed25519") {
-                        Label("新密钥首选：现代签名算法，密钥短、速度快、兼容性好。", systemImage: "checkmark.seal")
+                    Section(L10n.t("Ed25519（兼容）")) {
+                        Label("兼容旧系统：仍可正常使用，但不再作为新密钥首选。", systemImage: "exclamationmark.triangle")
                             .font(.caption)
-                        Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
-                            .font(.caption)
-                        Text("适合需要加密备份和跨 Mac 迁移的场景。")
+                            .foregroundStyle(.orange)
+                        Text("NSA 2026-12-01 建议将 Ed25519 与 256 位椭圆曲线列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。新部署请选择 P-384/P-521，或等待 Clavis 支持 ML-DSA 混合密钥。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
+                            .font(.caption)
                     }
 
                 case .ecdsa:
@@ -210,7 +211,7 @@ struct AddKeySheet: View {
                         }
                         Label("软件密钥保存在 Keychain 中，签名使用 rsa-sha2-256 或 rsa-sha2-512。", systemImage: "key.horizontal")
                             .font(.caption)
-                        Text("RSA 仅用于兼容不支持 Ed25519 或 ECDSA 的旧系统。新密钥建议 3072 位以上；2048 位只用于必须兼容的旧客户端。")
+                        Text("RSA 3072 位以上可作为过渡，仅用于尚不支持 ECDSA P-384/P-521 或 ML-DSA 的旧系统；2048 位只用于必须兼容的旧客户端。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

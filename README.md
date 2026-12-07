@@ -36,19 +36,25 @@ Clavis is a local-first SSH agent for macOS. Private keys stay in the Secure Enc
 | Type | Private key | Backup | Notes |
 | --- | --- | --- | --- |
 | Secure Enclave P-256 | Secure Enclave | No | Requires a provisioning profile; re-enroll on a new Mac |
-| Software Ed25519 | Keychain | Yes | Recommended when migration matters |
-| Software P-256 / P-384 / P-521 | Keychain | Yes | Same protection as Ed25519 |
+| Software Ed25519 | Keychain | Yes | Compatibility; existing keys keep working, but new keys should move on |
+| Software P-256 | Keychain | Yes | Compatibility with older servers and clients |
+| Software P-384 / P-521 | Keychain | Yes | Recommended for new keys |
 | Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512` |
 | YubiKey PIV P-256 | Hardware | Public metadata only | Private key never leaves the card |
 
-New keys should use Ed25519 or ECDSA P-384/P-521. RSA and P-256 remain fully
-supported for compatibility with older servers and clients, but are not the default
-choice for new deployments. Encrypted OpenSSH private keys are not supported yet.
-See [Guide](docs/GUIDE.md#keys-and-import) for import details.
+New keys should use **ECDSA P-384/P-521**. Following the
+[NSA advisory of 2026-12-01](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF),
+Ed25519 and 256-bit elliptic curves are listed for replacement; upstream OpenSSH
+has also switched its default key generation to P-384. Ed25519, P-256, and RSA
+remain fully supported for compatibility and transition, but are not the default
+choice. OpenSSH 10.6's hybrid `ssh-mldsa44-ed25519` key type is not supported yet;
+P-384/P-521 is the interim recommendation. Encrypted OpenSSH private keys are not
+supported yet. See
+[Guide](docs/GUIDE.md#keys-and-import) for import details.
 
 ## Quick start
 
-1. Launch Clavis and add an Ed25519 key under **Keys**.
+1. Launch Clavis and add an ECDSA P-384 key under **Keys**.
 2. Add the public key to the target server (`~/.ssh/authorized_keys` or `ssh-copy-id`).
 3. Point your shell at the agent socket:
 

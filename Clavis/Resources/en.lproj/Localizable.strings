@@ -45,6 +45,7 @@
 "Ed25519 公钥与私钥不匹配。" = "The Ed25519 public and private keys do not match.";
 "Ed25519 字段长度不正确。" = "Invalid Ed25519 field length.";
 "Ed25519 私钥与公钥不匹配。" = "The Ed25519 private key does not match the public key.";
+"Ed25519（兼容）" = "Ed25519 (Compatibility)";
 "Ed25519（加密存储）" = "Ed25519 (Encrypted)";
 "GUI 应用" = "GUI Apps";
 "GUI 应用（如 VS Code）需要：" = "GUI apps (such as VS Code) also need:";
@@ -54,6 +55,7 @@
 "Keychain / 可加密备份" = "Keychain / Encrypted Backup";
 "Keychain 模式" = "Keychain Mode";
 "MIT 开源" = "MIT";
+"NSA 2026-12-01 建议将 Ed25519 与 256 位椭圆曲线列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。新部署请选择 P-384/P-521，或等待 Clavis 支持 ML-DSA 混合密钥。" = "The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; upstream OpenSSH has also switched its default key to P-384. For new deployments, choose P-384/P-521, or wait for Clavis to support ML-DSA hybrid keys.";
 "OpenSSH 私钥" = "OpenSSH Private Key";
 "P-256 · 可加密备份" = "P-256 · Encrypted backup";
 "P-256 · 私钥不可导出" = "P-256 · Private key not exportable";
@@ -79,8 +81,8 @@
 "PIV 槽位 %@ · 私钥在硬件中" = "PIV slot %@ · Private key in hardware";
 "PIV 槽位 %@ 没有密钥。" = "PIV slot %@ has no key.";
 "PIV 每次签名都需要 PIN，访问策略固定为每次询问。" = "Every PIV signature requires a PIN; the access policy is fixed to ask every time.";
+"RSA 3072 位以上可作为过渡，仅用于尚不支持 ECDSA P-384/P-521 或 ML-DSA 的旧系统；2048 位只用于必须兼容的旧客户端。" = "RSA at 3072 bits or more can serve as a transition, only for older systems that do not yet support ECDSA P-384/P-521 or ML-DSA; 2048 bits is only for legacy clients that require it.";
 "RSA · 可加密备份" = "RSA · Encrypted backup";
-"RSA 仅用于兼容不支持 Ed25519 或 ECDSA 的旧系统。新密钥建议 3072 位以上；2048 位只用于必须兼容的旧客户端。" = "RSA is only for compatibility with older systems that do not support Ed25519 or ECDSA. Use at least 3072 bits for new keys; 2048 bits is only for legacy clients that require it.";
 "RSA 密钥长度不足。" = "The RSA key is too short.";
 "RSA 私钥与公钥不匹配。" = "The RSA private key does not match the public key.";
 "RSA-%@ · 可加密备份" = "RSA-%@ · Encrypted backup";
@@ -89,8 +91,8 @@
 "SSH 签名请求" = "SSH Signature Request";
 "SSH 配置" = "SSH Config";
 "SSH 配置（~/.ssh/config）" = "SSH Config (~/.ssh/config)";
-"Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件，仍适合高价值密钥。" = "The Secure Enclave uses P-256. The algorithm is a compatibility choice, but the private key cannot be exported and is bound to the hardware, so it still suits high-value keys.";
-"Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave keys can only be stored in the Data Protection Keychain, which requires a provisioning profile containing com.apple.application-identifier. This is a manually signed development build; use Ed25519 or import an OpenSSH private key, and switch to Secure Enclave with a properly signed build.";
+"Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件。若需要更长周期，请同时规划 P-384/P-521 或后续 ML-DSA。" = "The Secure Enclave uses P-256. The algorithm is a compatibility choice, but the private key cannot be exported and is bound to the hardware. For a longer horizon, also plan for P-384/P-521 or ML-DSA.";
+"Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 ECDSA P-384 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave keys can only be stored in the Data Protection Keychain, which requires a provisioning profile containing com.apple.application-identifier. This is a manually signed development build; use ECDSA P-384 or import an OpenSSH private key, and switch to Secure Enclave with a properly signed build.";
 "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。" = "Secure Enclave keys cannot be exported. Backups contain only the public key; moving to a new Mac requires generating a new key and updating authorized_keys.";
 "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。" = "Secure Enclave keys need the Data Protection Keychain; use a signing configuration with a provisioning profile.";
 "Secure Enclave 密钥需要在新 Mac 重新生成；把新公钥更新到服务器。" = "Secure Enclave keys must be regenerated on the new Mac; update the server with the new public key.";
@@ -178,6 +180,7 @@
 "关于 Clavis" = "About Clavis";
 "关闭" = "Off";
 "关闭后，客户端看不到这个密钥，请求也会被拒绝。适合只偶尔使用的密钥。" = "When off, clients cannot see this key and requests are denied. Ideal for keys you rarely use.";
+"兼容旧系统：仍可正常使用，但不再作为新密钥首选。" = "Compatible with older systems: still works, but no longer preferred for new keys.";
 "再次输入" = "Enter again";
 "写入备份失败：%@" = "Failed to write the backup: %@";
 "写入软件密钥" = "Write software key";
@@ -356,8 +359,7 @@
 "操作未生效，请稍后重试。" = "The action did not take effect. Try again in a moment.";
 "支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。" = "Supports unencrypted Ed25519, ECDSA P-256/P-384/P-521, and RSA private keys. If the key has a passphrase, run ssh-keygen -p -f <private key> -N \"\" to remove it temporarily, then import and delete the temporary file.";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
-"新密钥优先 Ed25519 或 ECDSA P-384/P-521；RSA 与 P-256 仅为兼容旧系统保留，仍可正常使用。" = "Prefer Ed25519 or ECDSA P-384/P-521 for new keys; RSA and P-256 remain available for compatibility with older systems.";
-"新密钥首选：现代签名算法，密钥短、速度快、兼容性好。" = "Preferred for new keys: a modern signature algorithm with short keys, fast signing, and wide compatibility.";
+"新密钥优先 ECDSA P-384/P-521。2026-12-01 NSA 建议已将 Ed25519 与 256 位椭圆曲线列入需替换清单；Ed25519、P-256 与 RSA 仅作兼容或过渡。" = "Prefer ECDSA P-384/P-521 for new keys. The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; Ed25519, P-256, and RSA remain only for compatibility or transition.";
 "无法保存密钥" = "Unable to Save Key";
 "无法保存密钥设置" = "Unable to Save Key Settings";
 "无法删除密钥" = "Unable to Delete Key";
@@ -433,7 +435,7 @@
 "测试签名" = "Test Signature";
 "深色" = "Dark";
 "添加" = "Add";
-"添加 Secure Enclave、Ed25519 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。" = "Add a Secure Enclave, Ed25519, or YubiKey PIV key and let Clavis replace ssh-agent.";
+"添加 ECDSA P-384、Ed25519 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。" = "Add an ECDSA P-384, Ed25519, or YubiKey PIV key and let Clavis replace ssh-agent.";
 "添加密钥" = "Add Key";
 "清空" = "Clear";
 "清空全部活动记录？" = "Clear all activity?";
