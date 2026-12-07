@@ -41,7 +41,10 @@ Clavis is a local-first SSH agent for macOS. Private keys stay in the Secure Enc
 | Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512` |
 | YubiKey PIV P-256 | Hardware | Public metadata only | Private key never leaves the card |
 
-Encrypted OpenSSH private keys are not supported yet. See [Guide](docs/GUIDE.md#keys-and-import) for import details.
+New keys should use Ed25519 or ECDSA P-384/P-521. RSA and P-256 remain fully
+supported for compatibility with older servers and clients, but are not the default
+choice for new deployments. Encrypted OpenSSH private keys are not supported yet.
+See [Guide](docs/GUIDE.md#keys-and-import) for import details.
 
 ## Quick start
 

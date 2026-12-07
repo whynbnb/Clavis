@@ -10,8 +10,9 @@
 "%@：%@" = "%@: %@";
 "%@：%@ (%@)" = "%@: %@ (%@)";
 "2048 位" = "2048 bits";
-"2048 位兼容性最好；3072 位是 OpenSSH 当前推荐的默认强度。旧客户端若不支持 RSA-SHA2，将无法使用这个密钥。" = "2048-bit offers the widest compatibility; 3072-bit is OpenSSH's current recommended default. Old clients without RSA-SHA2 support cannot use this key.";
+"2048 位（兼容）" = "2048 bits (Compatibility)";
 "3072 位" = "3072 bits";
+"3072 位（推荐）" = "3072 bits (Recommended)";
 "4096 位" = "4096 bits";
 "Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。" = "The agent runs only while Clavis is running. Quitting Clavis stops signing; this mode cannot keep running after the app closes and does not support “Quit After Use”.";
 "Agent 已停止" = "Agent Stopped";
@@ -57,11 +58,14 @@
 "P-256 · 可加密备份" = "P-256 · Encrypted backup";
 "P-256 · 私钥不可导出" = "P-256 · Private key not exportable";
 "P-256 私钥与公钥不匹配。" = "The P-256 private key does not match the public key.";
+"P-256（兼容）" = "P-256 (Compatibility)";
 "P-384 · 可加密备份" = "P-384 · Encrypted backup";
-"P-384 与 P-521 提供更高的安全强度；请确认服务器和客户端支持对应的 ecdsa-sha2 算法。" = "P-384 and P-521 provide higher security margins; make sure the server and client support the matching ecdsa-sha2 algorithm.";
+"P-384 与 P-521 提供更高的安全强度；P-256 仅为兼容旧服务器或旧客户端保留。请确认服务器支持对应的 ecdsa-sha2 算法。" = "P-384 and P-521 provide higher security margins; P-256 is kept only for compatibility with older servers or clients. Make sure the server supports the matching ecdsa-sha2 algorithm.";
 "P-384 私钥与公钥不匹配。" = "The P-384 private key does not match the public key.";
+"P-384（推荐）" = "P-384 (Recommended)";
 "P-521 · 可加密备份" = "P-521 · Encrypted backup";
 "P-521 私钥与公钥不匹配。" = "The P-521 private key does not match the public key.";
+"P-521（推荐）" = "P-521 (Recommended)";
 "PEM 内容不是有效的 Base64。" = "The PEM content is not valid Base64.";
 "PIN" = "PIN";
 "PIN 已锁定，请使用 YubiKey Manager 解锁。" = "The PIN is locked. Unlock it with YubiKey Manager.";
@@ -76,6 +80,7 @@
 "PIV 槽位 %@ 没有密钥。" = "PIV slot %@ has no key.";
 "PIV 每次签名都需要 PIN，访问策略固定为每次询问。" = "Every PIV signature requires a PIN; the access policy is fixed to ask every time.";
 "RSA · 可加密备份" = "RSA · Encrypted backup";
+"RSA 仅用于兼容不支持 Ed25519 或 ECDSA 的旧系统。新密钥建议 3072 位以上；2048 位只用于必须兼容的旧客户端。" = "RSA is only for compatibility with older systems that do not support Ed25519 or ECDSA. Use at least 3072 bits for new keys; 2048 bits is only for legacy clients that require it.";
 "RSA 密钥长度不足。" = "The RSA key is too short.";
 "RSA 私钥与公钥不匹配。" = "The RSA private key does not match the public key.";
 "RSA-%@ · 可加密备份" = "RSA-%@ · Encrypted backup";
@@ -84,6 +89,7 @@
 "SSH 签名请求" = "SSH Signature Request";
 "SSH 配置" = "SSH Config";
 "SSH 配置（~/.ssh/config）" = "SSH Config (~/.ssh/config)";
+"Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件，仍适合高价值密钥。" = "The Secure Enclave uses P-256. The algorithm is a compatibility choice, but the private key cannot be exported and is bound to the hardware, so it still suits high-value keys.";
 "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave keys can only be stored in the Data Protection Keychain, which requires a provisioning profile containing com.apple.application-identifier. This is a manually signed development build; use Ed25519 or import an OpenSSH private key, and switch to Secure Enclave with a properly signed build.";
 "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。" = "Secure Enclave keys cannot be exported. Backups contain only the public key; moving to a new Mac requires generating a new key and updating authorized_keys.";
 "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。" = "Secure Enclave keys need the Data Protection Keychain; use a signing configuration with a provisioning profile.";
@@ -350,6 +356,8 @@
 "操作未生效，请稍后重试。" = "The action did not take effect. Try again in a moment.";
 "支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。" = "Supports unencrypted Ed25519, ECDSA P-256/P-384/P-521, and RSA private keys. If the key has a passphrase, run ssh-keygen -p -f <private key> -N \"\" to remove it temporarily, then import and delete the temporary file.";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
+"新密钥优先 Ed25519 或 ECDSA P-384/P-521；RSA 与 P-256 仅为兼容旧系统保留，仍可正常使用。" = "Prefer Ed25519 or ECDSA P-384/P-521 for new keys; RSA and P-256 remain available for compatibility with older systems.";
+"新密钥首选：现代签名算法，密钥短、速度快、兼容性好。" = "Preferred for new keys: a modern signature algorithm with short keys, fast signing, and wide compatibility.";
 "无法保存密钥" = "Unable to Save Key";
 "无法保存密钥设置" = "Unable to Save Key Settings";
 "无法删除密钥" = "Unable to Delete Key";

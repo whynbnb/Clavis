@@ -49,6 +49,10 @@ The SSH socket is a transport, not the security boundary.
   only and never stored. Every signature requires the PIN, so PIV keys always use
   **Ask Every Time**.
 
+New keys should prefer **Ed25519** or **ECDSA P-384/P-521**. RSA (3072 bits or more)
+and P-256 remain supported for compatibility with older servers and clients, but are
+not the default choice.
+
 ## Sandbox and entitlements
 
 ```

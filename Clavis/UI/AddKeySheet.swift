@@ -30,7 +30,7 @@ struct AddKeySheet: View {
     @Environment(\.locale) private var locale
 
     @State private var mode: AddMode = KeychainService.usesDataProtectionKeychain ? .secureEnclave : .ed25519
-    @State private var ecdsaCurve: ECDSACurve = .p256
+    @State private var ecdsaCurve: ECDSACurve = .p384
     @State private var rsaBits = 3072
     @State private var name = ""
     @State private var autoName = ""
@@ -73,6 +73,9 @@ struct AddKeySheet: View {
                         errorMessage = nil
                         refreshSuggestedName()
                     }
+                    Text("新密钥优先 Ed25519 或 ECDSA P-384/P-521；RSA 与 P-256 仅为兼容旧系统保留，仍可正常使用。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("名称") {
@@ -158,6 +161,9 @@ struct AddKeySheet: View {
                         } else {
                             Label("私钥在本机安全隔区生成，永不以明文离开硬件。", systemImage: "cpu")
                                 .font(.caption)
+                            Text("Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件，仍适合高价值密钥。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                             Text("Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -166,6 +172,8 @@ struct AddKeySheet: View {
 
                 case .ed25519:
                     Section("Ed25519") {
+                        Label("新密钥首选：现代签名算法，密钥短、速度快、兼容性好。", systemImage: "checkmark.seal")
+                            .font(.caption)
                         Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
                             .font(.caption)
                         Text("适合需要加密备份和跨 Mac 迁移的场景。")
@@ -176,16 +184,16 @@ struct AddKeySheet: View {
                 case .ecdsa:
                     Section("ECDSA") {
                         Picker("曲线", selection: $ecdsaCurve) {
-                            Text("P-256").tag(ECDSACurve.p256)
-                            Text("P-384").tag(ECDSACurve.p384)
-                            Text("P-521").tag(ECDSACurve.p521)
+                            Text("P-384（推荐）").tag(ECDSACurve.p384)
+                            Text("P-521（推荐）").tag(ECDSACurve.p521)
+                            Text("P-256（兼容）").tag(ECDSACurve.p256)
                         }
                         .onChange(of: ecdsaCurve) { _, _ in
                             refreshSuggestedName()
                         }
                         Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
                             .font(.caption)
-                        Text("P-384 与 P-521 提供更高的安全强度；请确认服务器和客户端支持对应的 ecdsa-sha2 算法。")
+                        Text("P-384 与 P-521 提供更高的安全强度；P-256 仅为兼容旧服务器或旧客户端保留。请确认服务器支持对应的 ecdsa-sha2 算法。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -193,16 +201,16 @@ struct AddKeySheet: View {
                 case .rsa:
                     Section("RSA") {
                         Picker("密钥长度", selection: $rsaBits) {
-                            Text("2048 位").tag(2048)
-                            Text("3072 位").tag(3072)
+                            Text("3072 位（推荐）").tag(3072)
                             Text("4096 位").tag(4096)
+                            Text("2048 位（兼容）").tag(2048)
                         }
                         .onChange(of: rsaBits) { _, _ in
                             refreshSuggestedName()
                         }
                         Label("软件密钥保存在 Keychain 中，签名使用 rsa-sha2-256 或 rsa-sha2-512。", systemImage: "key.horizontal")
                             .font(.caption)
-                        Text("2048 位兼容性最好；3072 位是 OpenSSH 当前推荐的默认强度。旧客户端若不支持 RSA-SHA2，将无法使用这个密钥。")
+                        Text("RSA 仅用于兼容不支持 Ed25519 或 ECDSA 的旧系统。新密钥建议 3072 位以上；2048 位只用于必须兼容的旧客户端。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

@@ -43,6 +43,10 @@ boundary is per-signature approval plus LocalAuthentication, not the socket itse
 | Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512`. |
 | YubiKey PIV P-256 | Hardware | Public metadata only | The private key never leaves the card; the same card works on a new Mac. |
 
+New keys should use **Ed25519** or **ECDSA P-384/P-521**. RSA (3072 bits or more)
+and P-256 remain fully supported for compatibility with older servers and clients,
+but they are not the default choice.
+
 Import accepts **unencrypted** OpenSSH `openssh-key-v1`
 Ed25519, ECDSA P-256/P-384/P-521, and RSA 2048–4096 private keys. For a
 passphrase-protected key, remove the passphrase temporarily before importing:

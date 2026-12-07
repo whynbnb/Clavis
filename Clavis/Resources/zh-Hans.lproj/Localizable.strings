@@ -10,8 +10,9 @@
 "%@：%@" = "%@：%@";
 "%@：%@ (%@)" = "%@：%@ (%@)";
 "2048 位" = "2048 位";
-"2048 位兼容性最好；3072 位是 OpenSSH 当前推荐的默认强度。旧客户端若不支持 RSA-SHA2，将无法使用这个密钥。" = "2048 位兼容性最好；3072 位是 OpenSSH 当前推荐的默认强度。旧客户端若不支持 RSA-SHA2，将无法使用这个密钥。";
+"2048 位（兼容）" = "2048 位（兼容）";
 "3072 位" = "3072 位";
+"3072 位（推荐）" = "3072 位（推荐）";
 "4096 位" = "4096 位";
 "Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。" = "Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。";
 "Agent 已停止" = "Agent 已停止";
@@ -57,11 +58,14 @@
 "P-256 · 可加密备份" = "P-256 · 可加密备份";
 "P-256 · 私钥不可导出" = "P-256 · 私钥不可导出";
 "P-256 私钥与公钥不匹配。" = "P-256 私钥与公钥不匹配。";
+"P-256（兼容）" = "P-256（兼容）";
 "P-384 · 可加密备份" = "P-384 · 可加密备份";
-"P-384 与 P-521 提供更高的安全强度；请确认服务器和客户端支持对应的 ecdsa-sha2 算法。" = "P-384 与 P-521 提供更高的安全强度；请确认服务器和客户端支持对应的 ecdsa-sha2 算法。";
+"P-384 与 P-521 提供更高的安全强度；P-256 仅为兼容旧服务器或旧客户端保留。请确认服务器支持对应的 ecdsa-sha2 算法。" = "P-384 与 P-521 提供更高的安全强度；P-256 仅为兼容旧服务器或旧客户端保留。请确认服务器支持对应的 ecdsa-sha2 算法。";
 "P-384 私钥与公钥不匹配。" = "P-384 私钥与公钥不匹配。";
+"P-384（推荐）" = "P-384（推荐）";
 "P-521 · 可加密备份" = "P-521 · 可加密备份";
 "P-521 私钥与公钥不匹配。" = "P-521 私钥与公钥不匹配。";
+"P-521（推荐）" = "P-521（推荐）";
 "PEM 内容不是有效的 Base64。" = "PEM 内容不是有效的 Base64。";
 "PIN" = "PIN";
 "PIN 已锁定，请使用 YubiKey Manager 解锁。" = "PIN 已锁定，请使用 YubiKey Manager 解锁。";
@@ -76,6 +80,7 @@
 "PIV 槽位 %@ 没有密钥。" = "PIV 槽位 %@ 没有密钥。";
 "PIV 每次签名都需要 PIN，访问策略固定为每次询问。" = "PIV 每次签名都需要 PIN，访问策略固定为每次询问。";
 "RSA · 可加密备份" = "RSA · 可加密备份";
+"RSA 仅用于兼容不支持 Ed25519 或 ECDSA 的旧系统。新密钥建议 3072 位以上；2048 位只用于必须兼容的旧客户端。" = "RSA 仅用于兼容不支持 Ed25519 或 ECDSA 的旧系统。新密钥建议 3072 位以上；2048 位只用于必须兼容的旧客户端。";
 "RSA 密钥长度不足。" = "RSA 密钥长度不足。";
 "RSA 私钥与公钥不匹配。" = "RSA 私钥与公钥不匹配。";
 "RSA-%@ · 可加密备份" = "RSA-%@ · 可加密备份";
@@ -84,6 +89,7 @@
 "SSH 签名请求" = "SSH 签名请求";
 "SSH 配置" = "SSH 配置";
 "SSH 配置（~/.ssh/config）" = "SSH 配置（~/.ssh/config）";
+"Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件，仍适合高价值密钥。" = "Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件，仍适合高价值密钥。";
 "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 Ed25519 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。";
 "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。" = "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。";
 "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。" = "Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。";
@@ -350,6 +356,8 @@
 "操作未生效，请稍后重试。" = "操作未生效，请稍后重试。";
 "支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。" = "支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。";
+"新密钥优先 Ed25519 或 ECDSA P-384/P-521；RSA 与 P-256 仅为兼容旧系统保留，仍可正常使用。" = "新密钥优先 Ed25519 或 ECDSA P-384/P-521；RSA 与 P-256 仅为兼容旧系统保留，仍可正常使用。";
+"新密钥首选：现代签名算法，密钥短、速度快、兼容性好。" = "新密钥首选：现代签名算法，密钥短、速度快、兼容性好。";
 "无法保存密钥" = "无法保存密钥";
 "无法保存密钥设置" = "无法保存密钥设置";
 "无法删除密钥" = "无法删除密钥";

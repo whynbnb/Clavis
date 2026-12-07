@@ -41,7 +41,9 @@ Clavis 是一个本地优先的 macOS SSH Agent。私钥保存在 Secure Enclave
 | 软件 RSA 2048–4096 | Keychain | 是 | 使用 `rsa-sha2-256` / `rsa-sha2-512` 签名 |
 | YubiKey PIV P-256 | 硬件 | 公钥元数据 | 私钥不出卡 |
 
-带口令的 OpenSSH 私钥暂不支持。导入细节见 [使用指南](docs/GUIDE.zh-CN.md#密钥与导入)。
+新密钥优先选择 Ed25519 或 ECDSA P-384/P-521。RSA 与 P-256 仍完整支持，用于兼容
+旧服务器和旧客户端，但不再是新部署的默认选择。带口令的 OpenSSH 私钥暂不支持。
+导入细节见 [使用指南](docs/GUIDE.zh-CN.md#密钥与导入)。
 
 ## 快速开始
 
