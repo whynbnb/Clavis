@@ -166,6 +166,7 @@
 "允许一次" = "Allow Once";
 "允许之后修改策略" = "Allow Editing Policy Later";
 "允许使用登录密码代替 Touch ID" = "Allow the login password instead of Touch ID";
+"允许导出此密钥用于迁移" = "Allow exporting this key for migration";
 "允许并在 %@ 秒内复用" = "Allowed and reused for %@ seconds";
 "允许并复用" = "Allow & Reuse";
 "允许并复用（%@）" = "Allow & Reuse (%@)";
@@ -188,6 +189,9 @@
 "创建 RSA 密钥" = "Create RSA key";
 "创建 Secure Enclave 密钥" = "Create Secure Enclave key";
 "创建后只读" = "Read-only After Creation";
+"创建后可在密钥详情中导出 OpenSSH 私钥，并包含在加密备份的私钥材料中。导出前需要本机认证；此设置创建后不可更改。" = "After creation, the OpenSSH private key can be exported from the key details and is included in encrypted backups. Export requires local authentication; this setting cannot be changed later.";
+"创建时已允许" = "Allowed at creation";
+"创建时未允许" = "Not allowed at creation";
 "创建时间" = "Created";
 "创建访问控制" = "Create access control";
 "删除 Secure Enclave 密钥" = "Delete Secure Enclave key";
@@ -242,7 +246,7 @@
 "备份中缺少私钥材料。" = "The backup is missing private key material.";
 "备份使用了不安全的密钥派生参数，已拒绝。" = "The backup uses unsafe key-derivation parameters and was rejected.";
 "备份内容损坏或口令错误。" = "The backup is corrupt or the passphrase is wrong.";
-"备份包含所有密钥元数据、访问策略，以及软件密钥的私钥。Secure Enclave 私钥不可导出；YubiKey 私钥始终留在卡片中。文件使用 PBKDF2-HMAC-SHA256（600,000 次）派生密钥，并用 AES-256-GCM 加密。" = "The backup contains all key metadata, access policies, and the private keys of software keys. Secure Enclave private keys cannot be exported; YubiKey private keys always stay on the card. Files derive keys with PBKDF2-HMAC-SHA256 (600,000 iterations) and are encrypted with AES-256-GCM.";
+"备份包含所有密钥元数据和访问策略，以及创建时允许导出的软件密钥私钥。未开启导出的软件密钥只保存公钥和元数据；Secure Enclave 私钥不可导出；YubiKey 私钥始终留在卡片中。文件使用 PBKDF2-HMAC-SHA256（600,000 次）派生密钥，并用 AES-256-GCM 加密。" = "The backup contains all key metadata and access policies, plus the private keys of software keys that were created with export allowed. Software keys without export permission contribute only their public key and metadata; Secure Enclave private keys cannot be exported, and YubiKey private keys always stay on the card. Files derive keys with PBKDF2-HMAC-SHA256 (600,000 iterations) and are encrypted with AES-256-GCM.";
 "备份口令" = "Backup Passphrase";
 "备份口令至少需要 10 个字符。" = "The backup passphrase must be at least 10 characters.";
 "备份口令（至少 10 个字符）" = "Backup passphrase (at least 10 characters)";
@@ -289,6 +293,7 @@
 "导入备份" = "Import Backup";
 "导入的 %@ 密钥" = "Imported %@ key";
 "导入结果" = "Import Results";
+"导出 OpenSSH 私钥…" = "Export OpenSSH Private Key…";
 "导出 RSA 私钥" = "Export RSA private key";
 "导出 authorized_keys" = "Export authorized_keys";
 "导出…" = "Export…";
@@ -297,7 +302,9 @@
 "导出加密备份，并把文件和口令分开保存。" = "Export an encrypted backup and keep the file and passphrase separate.";
 "导出加密备份：%@" = "Export encrypted backup: %@";
 "导出失败" = "Export Failed";
-"导出时可能为每个软件密钥触发一次 Touch ID / 密码验证。" = "Export may trigger one Touch ID / password prompt per software key.";
+"导出文件是明文私钥，权限会设为 0600。仅用于迁移；使用后请妥善保管或删除。" = "The exported file is a plaintext private key with permissions set to 0600. Use it only for migration; store it securely or delete it afterwards.";
+"导出时可能为每个允许导出的软件密钥触发一次 Touch ID / 密码验证。" = "Export may trigger one Touch ID / password prompt per exportable software key.";
+"导出私钥：%@" = "Export private key: %@";
 "屏幕已锁定" = "Screen Locked";
 "屏幕已锁定，agent 已暂停" = "Screen locked; agent paused";
 "屏幕锁定时锁定 Agent" = "Lock the agent when the screen locks";
@@ -359,6 +366,7 @@
 "操作未生效，请稍后重试。" = "The action did not take effect. Try again in a moment.";
 "支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。" = "Supports unencrypted Ed25519, ECDSA P-256/P-384/P-521, and RSA private keys. If the key has a passphrase, run ssh-keygen -p -f <private key> -N \"\" to remove it temporarily, then import and delete the temporary file.";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
+"文件权限已设为 0600。请立即移动到安全位置，迁移完成后删除。" = "File permissions were set to 0600. Move it to a secure location immediately and delete it after migration.";
 "新密钥优先 ECDSA P-384/P-521。2026-12-01 NSA 建议已将 Ed25519 与 256 位椭圆曲线列入需替换清单；Ed25519、P-256 与 RSA 仅作兼容或过渡。" = "Prefer ECDSA P-384/P-521 for new keys. The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; Ed25519, P-256, and RSA remain only for compatibility or transition.";
 "无法保存密钥" = "Unable to Save Key";
 "无法保存密钥设置" = "Unable to Save Key Settings";
@@ -366,7 +374,9 @@
 "无法启动 Agent" = "Unable to Start Agent";
 "无法启动 Clavis 界面，签名请求已拒绝" = "Could not launch the Clavis interface; the signature request was denied";
 "无法导入密钥：%@" = "Unable to import key: %@";
+"无法导出私钥" = "Unable to Export Private Key";
 "无法打开 PIV 应用：%@" = "Unable to open the PIV application: %@";
+"无法生成 OpenSSH 私钥，密钥数据可能已损坏。" = "Could not generate the OpenSSH private key; the key data may be damaged.";
 "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "Could not register the background agent (%@). Allow Clavis in System Settings → Login Items & Extensions.";
 "无法解锁" = "Unable to Unlock";
 "无法解锁，请稍后重试。" = "Could not unlock the agent. Try again in a moment.";
@@ -411,8 +421,11 @@
 "此 Mac 未配置可用的认证方式" = "No usable authentication method is configured on this Mac";
 "此密钥允许修改策略；点击「修改」调整，改动会记录到活动日志。" = "This key's policy can be edited; click Edit to change it. Changes are written to the activity log.";
 "此密钥允许修改访问策略与确认方式；点击「修改」调整，改动会记录到活动日志。" = "This key allows editing its access policy and approval mode; click Edit to change them. Changes are written to the activity log.";
+"此密钥创建时未开启导出，之后不能更改；只能导出公钥和元数据。" = "Export was not enabled when this key was created and cannot be changed later; only the public key and metadata can be exported.";
+"此密钥创建时未开启导出，无法导出私钥。" = "Export was not enabled when this key was created, so its private key cannot be exported.";
 "此密钥的策略在创建时设为只读，之后不能修改。" = "This key's policy was set to read-only at creation and cannot be changed.";
 "此密钥的访问策略与确认方式在创建时设为只读，之后不能修改。" = "This key's access policy and approval mode were set to read-only at creation and cannot be changed.";
+"此密钥类型不能导出为 OpenSSH 私钥。" = "This key type cannot be exported as an OpenSSH private key.";
 "每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。" = "Ask once per client, then allow until Clavis quits or the agent locks.";
 "每个客户端首次询问一次；之后一直允许，直到后台 Agent 停止或锁定。" = "Ask once per client, then allow until the background agent stops or locks.";
 "每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知 / 菜单栏），可在密钥详情中查看。只读密钥不能修改。" = "Each key chooses its approval mode at creation (Panel + Notification / Panel Only / Notification Only / Menu Bar); view it in the key details. Read-only keys cannot change it.";
@@ -466,10 +479,16 @@
 "确认方式" = "Approval Mode";
 "确认方式与访问策略在创建后不可修改。" = "Approval mode and access policy cannot be changed after creation.";
 "确认超时" = "Approval Timeout";
+"私钥不在本机，或创建时未允许导出。备份只恢复了公钥和元数据；请生成新密钥并更新服务器。" = "The private key is not on this Mac, or export was not allowed at creation. The backup restored only the public key and metadata; generate a new key and update the server.";
+"私钥不在本机，无法导出。" = "The private key is not on this Mac, so it cannot be exported.";
+"私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时已允许导出，可导出 OpenSSH 私钥并包含在加密备份中。" = "The private key is stored in the Keychain with WhenUnlockedThisDeviceOnly protection and requires local authentication before each use. Export was allowed at creation, so the OpenSSH private key can be exported and is included in encrypted backups.";
+"私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时未允许导出，备份只包含公钥和元数据。" = "The private key is stored in the Keychain with WhenUnlockedThisDeviceOnly protection and requires local authentication before each use. Export was not allowed at creation, so backups contain only the public key and metadata.";
 "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。" = "The private key is stored in the Keychain with the WhenUnlockedThisDeviceOnly protection level and requires local authentication before each use. Encrypted backups can migrate it to another Mac.";
 "私钥只在签名期间短暂解锁，缓冲区主动清零。" = "Private keys are unlocked only briefly while signing and buffers are actively zeroed.";
 "私钥在本机安全隔区生成，永不以明文离开硬件。" = "The private key is generated in this Mac's Secure Enclave and never leaves the hardware in plaintext.";
 "私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。" = "The private key always stays inside the YubiKey; Clavis stores only the public key and PIV slot. Plug the same YubiKey into a new Mac and import the backup to keep using it.";
+"私钥导出" = "Private Key Export";
+"私钥已导出" = "Private Key Exported";
 "私钥校验码不一致。" = "Private key checksum mismatch.";
 "私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。" = "The private key is generated by the Secure Enclave and bound to this Mac; Clavis cannot read or export it. Encrypted backups contain only the public key and metadata. Moving to a new Mac requires generating a new key and updating the server.";
 "窗口 + 通知" = "Panel + Notification";
@@ -557,6 +576,7 @@
 "软件密钥保存在 Keychain 中，签名使用 rsa-sha2-256 或 rsa-sha2-512。" = "The software key is stored in the Keychain and signs with rsa-sha2-256 or rsa-sha2-512.";
 "输入 PIV PIN" = "Enter PIV PIN";
 "输入备份口令" = "Enter Backup Passphrase";
+"迁移与导出" = "Migration & Export";
 "迁移检查清单" = "Migration Checklist";
 "运行" = "Runtime";
 "运行 launchctl 命令后完全重启应用。" = "Run the launchctl command and fully restart the app.";
@@ -580,7 +600,7 @@
 "退出界面并停止后台 Agent" = "Quit the UI and stop the background agent";
 "退出界面（后台继续）" = "Quit Interface (Keep Background Running)";
 "适合需要加密备份和跨 Mac 迁移的场景。" = "Best for encrypted backups and migration between Macs.";
-"选择 .clavisbackup 文件并输入备份口令。重复的密钥会跳过；Secure Enclave 记录会标记为需要重新登记。" = "Choose a .clavisbackup file and enter its passphrase. Duplicate keys are skipped; Secure Enclave records are marked for re-enrollment.";
+"选择 .clavisbackup 文件并输入备份口令。重复的密钥会跳过；Secure Enclave 和未允许导出的软件密钥会标记为需要重新登记。" = "Choose a .clavisbackup file and enter its passphrase. Duplicate keys are skipped; Secure Enclave keys and software keys without export permission are marked for re-enrollment.";
 "选择 Clavis 备份" = "Choose a Clavis Backup";
 "选择一个密钥" = "Select a Key";
 "选择备份文件…" = "Choose Backup File…";
@@ -613,4 +633,5 @@
 "首次询问，本次运行允许" = "Ask Once, Allow for This Run";
 "首次询问；之后同一客户端在「会话复用」设定时长内自动允许。" = "Ask once; the same client is then allowed automatically for the configured session duration.";
 "验证" = "Verify";
+"默认不可导出。创建后只能导出公钥和元数据，不能导出私钥。此设置创建后不可更改。" = "Not exportable by default. After creation, only the public key and metadata can be exported, not the private key. This setting cannot be changed later.";
 "默认策略" = "Default Policy";

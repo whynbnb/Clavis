@@ -44,7 +44,7 @@ struct BackupView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label("导出加密备份", systemImage: "lock.doc")
                     .font(.headline)
-                Text("备份包含所有密钥元数据、访问策略，以及软件密钥的私钥。Secure Enclave 私钥不可导出；YubiKey 私钥始终留在卡片中。文件使用 PBKDF2-HMAC-SHA256（600,000 次）派生密钥，并用 AES-256-GCM 加密。")
+                Text("备份包含所有密钥元数据和访问策略，以及创建时允许导出的软件密钥私钥。未开启导出的软件密钥只保存公钥和元数据；Secure Enclave 私钥不可导出；YubiKey 私钥始终留在卡片中。文件使用 PBKDF2-HMAC-SHA256（600,000 次）派生密钥，并用 AES-256-GCM 加密。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -72,7 +72,7 @@ struct BackupView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!passphraseValid || isExporting)
                 }
-                Label("导出时可能为每个软件密钥触发一次 Touch ID / 密码验证。", systemImage: "touchid")
+                Label("导出时可能为每个允许导出的软件密钥触发一次 Touch ID / 密码验证。", systemImage: "touchid")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -84,7 +84,7 @@ struct BackupView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("导入备份", systemImage: "square.and.arrow.down")
                     .font(.headline)
-                Text("选择 .clavisbackup 文件并输入备份口令。重复的密钥会跳过；Secure Enclave 记录会标记为需要重新登记。")
+                Text("选择 .clavisbackup 文件并输入备份口令。重复的密钥会跳过；Secure Enclave 和未允许导出的软件密钥会标记为需要重新登记。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -69,6 +69,16 @@ Each key is created with an access policy and an approval mode. By default the k
 when adding the key to allow edits in the key details; changes are written to the
 activity log.
 
+Software keys are **not exportable by default**. Enable **Allow exporting this key for
+migration** when adding the key if you need to move its private key later. This choice
+is fixed at creation:
+
+- On: the key details show **Export OpenSSH Private Key…**, and encrypted backups include
+  its private material.
+- Off: only the public key and metadata can be exported. Encrypted backups restore the
+  record but not the private key, so it is marked for re-enrollment.
+- Keys created before this option existed keep their previous exportable behaviour.
+
 ## Settings
 
 Settings is a tabbed window with **General**, **Agent**, **Approval**, **Security**, and
@@ -227,8 +237,12 @@ The backup file is a JSON envelope:
 
 - Key derivation: PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte random salt.
 - Encryption: AES-256-GCM (CryptoKit).
-- Backups include each key's access policy, approval mode, and read-only flag.
-- Software keys export their 32-byte seed; each export triggers one local authentication.
+- Backups include each key's access policy, approval mode, read-only flag, and export flag.
+- Only software keys created with **Allow exporting this key for migration** include
+  private material; each such export triggers one local authentication. Other software
+  keys contribute only their public key and metadata.
+- Exporting a single key from its details writes a plaintext `openssh-key-v1` private key
+  with `0600` permissions. Delete the file after migration.
 - Secure Enclave private keys are **not** exported; only the public key and metadata are
   backed up, and the record is marked "needs re-enrollment" after import.
 - For YubiKey, only the public key, slot, and comment are backed up; the same card works on

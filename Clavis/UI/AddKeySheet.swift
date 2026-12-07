@@ -39,6 +39,7 @@ struct AddKeySheet: View {
     @State private var accessPolicy: KeyAccessPolicy = .ask
     @State private var approvalMode: NotificationMode = .panelAndNotification
     @State private var readOnly = true
+    @State private var allowsExport = false
     @State private var silentRiskAccepted = false
     @State private var importText = ""
     @State private var importFileName = ""
@@ -143,6 +144,17 @@ struct AddKeySheet: View {
                                 .font(.caption)
                         }
 
+                    }
+                }
+
+                if mode != .yubiKey, mode != .secureEnclave {
+                    Section("迁移与导出") {
+                        Toggle("允许导出此密钥用于迁移", isOn: $allowsExport)
+                        Text(allowsExport
+                             ? L10n.t("创建后可在密钥详情中导出 OpenSSH 私钥，并包含在加密备份的私钥材料中。导出前需要本机认证；此设置创建后不可更改。")
+                             : L10n.t("默认不可导出。创建后只能导出公钥和元数据，不能导出私钥。此设置创建后不可更改。"))
+                            .font(.caption)
+                            .foregroundStyle(allowsExport ? Color.secondary : Color.orange)
                     }
                 }
 
@@ -412,7 +424,8 @@ struct AddKeySheet: View {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: !readOnly
+                    policyEditable: !readOnly,
+                    allowsExport: allowsExport
                 )
             case .ecdsa:
                 try await model.addSoftwareKey(
@@ -422,7 +435,8 @@ struct AddKeySheet: View {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: !readOnly
+                    policyEditable: !readOnly,
+                    allowsExport: allowsExport
                 )
             case .rsa:
                 try await model.addSoftwareRSAKey(
@@ -432,7 +446,8 @@ struct AddKeySheet: View {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: !readOnly
+                    policyEditable: !readOnly,
+                    allowsExport: allowsExport
                 )
             case .importKey:
                 try await model.importKey(
@@ -441,7 +456,8 @@ struct AddKeySheet: View {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: !readOnly
+                    policyEditable: !readOnly,
+                    allowsExport: allowsExport
                 )
             case .yubiKey:
                 return

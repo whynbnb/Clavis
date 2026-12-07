@@ -102,7 +102,8 @@ actor KeyStore {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: policyEditable
+                    policyEditable: policyEditable,
+                    allowsExport: false
                 )
                 records.append(record)
                 return (record, true)
@@ -120,7 +121,8 @@ actor KeyStore {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode? = nil,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
         do {
@@ -138,7 +140,8 @@ actor KeyStore {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: policyEditable
+                    policyEditable: policyEditable,
+                    allowsExport: allowsExport
                 )
                 records.append(record)
                 return (record, true)
@@ -156,7 +159,8 @@ actor KeyStore {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode? = nil,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) throws -> KeyRecord {
         try addSoftwareECDSAKey(
             curve: .p256,
@@ -165,7 +169,8 @@ actor KeyStore {
             protection: protection,
             accessPolicy: accessPolicy,
             approvalMode: approvalMode,
-            policyEditable: policyEditable
+            policyEditable: policyEditable,
+            allowsExport: allowsExport
         )
     }
 
@@ -177,7 +182,8 @@ actor KeyStore {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode? = nil,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
         do {
@@ -209,7 +215,8 @@ actor KeyStore {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: policyEditable
+                    policyEditable: policyEditable,
+                    allowsExport: allowsExport
                 )
                 records.append(record)
                 return (record, true)
@@ -228,7 +235,8 @@ actor KeyStore {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode? = nil,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
         do {
@@ -247,7 +255,8 @@ actor KeyStore {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: policyEditable
+                    policyEditable: policyEditable,
+                    allowsExport: allowsExport
                 )
                 records.append(record)
                 return (record, true)
@@ -265,7 +274,8 @@ actor KeyStore {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode? = nil,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
         do {
@@ -283,7 +293,8 @@ actor KeyStore {
                     protection: protection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
-                    policyEditable: policyEditable
+                    policyEditable: policyEditable,
+                    allowsExport: allowsExport
                 )
                 records.append(record)
                 return (record, true)
@@ -320,6 +331,7 @@ actor KeyStore {
                 accessPolicy: accessPolicy,
                 approvalMode: approvalMode,
                 policyEditable: policyEditable,
+                allowsExport: false,
                 pivSlot: slot
             )
             records.append(record)
@@ -334,6 +346,7 @@ actor KeyStore {
         sanitized.accessPolicy = existing.accessPolicy
         sanitized.approvalMode = existing.approvalMode
         sanitized.policyEditable = existing.policyEditable
+        sanitized.allowsExport = existing.allowsExport
         return sanitized
     }
 
@@ -447,53 +460,58 @@ actor KeyStore {
             var needsReenrollment = false
             switch key.kind {
             case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
-                guard let seed = key.seed, !seed.isEmpty else {
+                if let seed = key.seed, !seed.isEmpty {
+                    switch key.kind {
+                    case .softwareEd25519:
+                        guard seed.count == 32,
+                              SSHKeyFormat.ed25519(
+                                publicKey: try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
+                                    .publicKey.rawRepresentation
+                              ) == key.publicKeyBlob else {
+                            throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
+                        }
+                    case .softwareP256:
+                        guard seed.count == 32,
+                              SSHKeyFormat.ecdsaP256(
+                                x963: try P256.Signing.PrivateKey(rawRepresentation: seed)
+                                    .publicKey.x963Representation
+                              ) == key.publicKeyBlob else {
+                            throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
+                        }
+                    case .softwareP384:
+                        guard seed.count == 48,
+                              SSHKeyFormat.ecdsa(
+                                curve: .p384,
+                                x963: try P384.Signing.PrivateKey(rawRepresentation: seed)
+                                    .publicKey.x963Representation
+                              ) == key.publicKeyBlob else {
+                            throw KeychainError.invalidImportedKey(L10n.t("P-384 私钥与公钥不匹配。"))
+                        }
+                    case .softwareP521:
+                        guard seed.count == 66,
+                              SSHKeyFormat.ecdsa(
+                                curve: .p521,
+                                x963: try P521.Signing.PrivateKey(rawRepresentation: seed)
+                                    .publicKey.x963Representation
+                              ) == key.publicKeyBlob else {
+                            throw KeychainError.invalidImportedKey(L10n.t("P-521 私钥与公钥不匹配。"))
+                        }
+                    case .softwareRSA:
+                        guard let privateKey = try? KeychainService.rsaPrivateKey(fromPKCS1: seed),
+                              KeychainService.rsaPublicKeyBlob(from: privateKey) == key.publicKeyBlob else {
+                            throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥与公钥不匹配。"))
+                        }
+                    default:
+                        break
+                    }
+                    try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: key.protection)
+                } else if key.resolvedAllowsExport {
                     throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
+                } else {
+                    // The key was created without export permission, so the
+                    // backup intentionally contains only public metadata.
+                    needsReenrollment = true
                 }
-                switch key.kind {
-                case .softwareEd25519:
-                    guard seed.count == 32,
-                          SSHKeyFormat.ed25519(
-                            publicKey: try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
-                                .publicKey.rawRepresentation
-                          ) == key.publicKeyBlob else {
-                        throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
-                    }
-                case .softwareP256:
-                    guard seed.count == 32,
-                          SSHKeyFormat.ecdsaP256(
-                            x963: try P256.Signing.PrivateKey(rawRepresentation: seed)
-                                .publicKey.x963Representation
-                          ) == key.publicKeyBlob else {
-                        throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
-                    }
-                case .softwareP384:
-                    guard seed.count == 48,
-                          SSHKeyFormat.ecdsa(
-                            curve: .p384,
-                            x963: try P384.Signing.PrivateKey(rawRepresentation: seed)
-                                .publicKey.x963Representation
-                          ) == key.publicKeyBlob else {
-                        throw KeychainError.invalidImportedKey(L10n.t("P-384 私钥与公钥不匹配。"))
-                    }
-                case .softwareP521:
-                    guard seed.count == 66,
-                          SSHKeyFormat.ecdsa(
-                            curve: .p521,
-                            x963: try P521.Signing.PrivateKey(rawRepresentation: seed)
-                                .publicKey.x963Representation
-                          ) == key.publicKeyBlob else {
-                        throw KeychainError.invalidImportedKey(L10n.t("P-521 私钥与公钥不匹配。"))
-                    }
-                case .softwareRSA:
-                    guard let privateKey = try? KeychainService.rsaPrivateKey(fromPKCS1: seed),
-                          KeychainService.rsaPublicKeyBlob(from: privateKey) == key.publicKeyBlob else {
-                        throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥与公钥不匹配。"))
-                    }
-                default:
-                    break
-                }
-                try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: key.protection)
             case .secureEnclaveP256:
                 let present = (try? KeychainService.secureEnclavePublicKeyBlob(id: id)) ?? nil
                 needsReenrollment = present != key.publicKeyBlob
@@ -512,6 +530,7 @@ actor KeyStore {
                 accessPolicy: key.accessPolicy,
                 approvalMode: key.approvalMode,
                 policyEditable: key.policyEditable,
+                allowsExport: key.allowsExport,
                 isListedInAgent: key.isListedInAgent,
                 pivSlot: key.pivSlot,
                 needsReenrollment: needsReenrollment

@@ -179,3 +179,130 @@ enum OpenSSHKeyParser {
         return L10n.t("导入的 %@ 密钥", type)
     }
 }
+
+enum OpenSSHExportError: LocalizedError {
+    case unsupportedKind
+    case invalidKey
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupportedKind: return L10n.t("此密钥类型不能导出为 OpenSSH 私钥。")
+        case .invalidKey: return L10n.t("无法生成 OpenSSH 私钥，密钥数据可能已损坏。")
+        }
+    }
+}
+
+/// Writes a single unencrypted `openssh-key-v1` private key. The file is
+/// equivalent to what `ssh-keygen` produces and can be imported by OpenSSH
+/// clients. Callers must treat the result as plaintext secret material.
+enum OpenSSHKeyExporter {
+    static func pem(
+        kind: KeyKind,
+        publicKeyBlob: Data,
+        secret: Data,
+        comment: String
+    ) throws -> String {
+        let block = try privateBlock(
+            kind: kind,
+            publicKeyBlob: publicKeyBlob,
+            secret: secret,
+            comment: comment
+        )
+        let base64 = block.base64EncodedString()
+        var lines: [String] = []
+        var index = base64.startIndex
+        while index < base64.endIndex {
+            let next = base64.index(index, offsetBy: 70, limitedBy: base64.endIndex) ?? base64.endIndex
+            lines.append(String(base64[index..<next]))
+            index = next
+        }
+        return "-----BEGIN OPENSSH PRIVATE KEY-----\n"
+            + lines.joined(separator: "\n")
+            + "\n-----END OPENSSH PRIVATE KEY-----\n"
+    }
+
+    private static func privateBlock(
+        kind: KeyKind,
+        publicKeyBlob: Data,
+        secret: Data,
+        comment: String
+    ) throws -> Data {
+        var writer = SSHWriter()
+        let check = UInt32.random(in: UInt32.min...UInt32.max)
+        writer.write(uint32: check)
+        writer.write(uint32: check)
+
+        switch kind {
+        case .softwareEd25519:
+            var reader = SSHReader(publicKeyBlob)
+            guard let type = try? reader.readStringUTF8(),
+                  type == SSHKeyAlgorithm.ed25519.rawValue,
+                  let publicKey = try? reader.readString(),
+                  publicKey.count == 32,
+                  secret.count == 32,
+                  SSHKeyFormat.ed25519(publicKey: publicKey) == publicKeyBlob else {
+                throw OpenSSHExportError.invalidKey
+            }
+            writer.write(string: SSHKeyAlgorithm.ed25519.rawValue)
+            writer.write(string: publicKey)
+            writer.write(string: secret + publicKey)
+
+        case .softwareP256, .softwareP384, .softwareP521:
+            guard let curve = kind.algorithm.ecdsaCurve,
+                  secret.count == curve.coordinateLength else {
+                throw OpenSSHExportError.invalidKey
+            }
+            var reader = SSHReader(publicKeyBlob)
+            guard let type = try? reader.readStringUTF8(),
+                  type == curve.algorithm.rawValue,
+                  let curveName = try? reader.readStringUTF8(),
+                  curveName == curve.curveName,
+                  let point = try? reader.readString(),
+                  point.count == curve.x963Length,
+                  SSHKeyFormat.ecdsa(curve: curve, x963: point) == publicKeyBlob else {
+                throw OpenSSHExportError.invalidKey
+            }
+            writer.write(string: curve.algorithm.rawValue)
+            writer.write(string: curve.curveName)
+            writer.write(string: point)
+            writer.write(mpint: secret)
+
+        case .softwareRSA:
+            guard let components = SSHKeyFormat.rsaOpenSSHComponents(fromPKCS1: secret),
+                  SSHKeyFormat.rsa(n: components.n, e: components.e) == publicKeyBlob else {
+                throw OpenSSHExportError.invalidKey
+            }
+            writer.write(string: SSHKeyAlgorithm.rsa.rawValue)
+            writer.write(mpint: components.n)
+            writer.write(mpint: components.e)
+            writer.write(mpint: components.d)
+            writer.write(mpint: components.iqmp)
+            writer.write(mpint: components.p)
+            writer.write(mpint: components.q)
+
+        default:
+            throw OpenSSHExportError.unsupportedKind
+        }
+
+        writer.write(string: comment)
+
+        // The private section is padded to the cipher block size. With
+        // `cipher=none` OpenSSH uses 8-byte blocks.
+        var pad: UInt8 = 1
+        while writer.data.count % 8 != 0 {
+            writer.write(byte: pad)
+            pad = pad == .max ? 1 : pad + 1
+        }
+
+        var container = Data("openssh-key-v1\0".utf8)
+        var body = SSHWriter()
+        body.write(string: "none")
+        body.write(string: "none")
+        body.write(string: Data())
+        body.write(uint32: 1)
+        body.write(string: publicKeyBlob)
+        body.write(string: writer.data)
+        container.append(body.data)
+        return container
+    }
+}

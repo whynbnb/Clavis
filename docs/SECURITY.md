@@ -49,6 +49,12 @@ The SSH socket is a transport, not the security boundary.
   only and never stored. Every signature requires the PIN, so PIV keys always use
   **Ask Every Time**.
 
+Private-key export is opt-in per key at creation and immutable. A new software key is
+non-exportable by default; enabling export includes it in single-key OpenSSH export and
+encrypted backups. Single-key export writes a plaintext `openssh-key-v1` file with `0600`
+permissions after local authentication. Backups of non-exportable keys contain only the
+public key and metadata.
+
 New keys should prefer **ECDSA P-384/P-521**. The NSA advisory of 2026-12-01 lists
 Ed25519 and 256-bit elliptic curves for replacement, and upstream OpenSSH has moved
 its default key generation to P-384. Ed25519, P-256, and RSA (3072 bits or more)

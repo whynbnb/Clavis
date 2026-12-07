@@ -11,6 +11,7 @@ enum SigningError: LocalizedError, Equatable {
     case missingPIN
     case pivFailure(String)
     case invalidSignature
+    case exportNotAllowed
 
     var errorDescription: String? {
         switch self {
@@ -21,6 +22,7 @@ enum SigningError: LocalizedError, Equatable {
         case .missingPIN: return L10n.t("需要 YubiKey PIN。")
         case let .pivFailure(reason): return L10n.t("YubiKey 签名失败：%@", reason)
         case .invalidSignature: return L10n.t("签名结果无效。")
+        case .exportNotAllowed: return L10n.t("此密钥创建时未开启导出，无法导出私钥。")
         }
     }
 }
@@ -239,7 +241,7 @@ actor SigningService {
     }
 
     func readSeedForBackup(record: KeyRecord, reason: String) async throws -> Data {
-        guard record.kind.canExportPrivateKey else { throw SigningError.unsupportedKey }
+        guard record.canExportPrivateKeyNow else { throw SigningError.exportNotAllowed }
         try await authorize(
             record: record,
             clientKey: "backup",
@@ -255,6 +257,17 @@ actor SigningService {
             }
         }
         return try KeychainService.readSoftwareKey(id: record.id, context: active?.session.context)
+    }
+
+    func exportOpenSSHPrivateKey(record: KeyRecord, reason: String) async throws -> String {
+        var secret = try await readSeedForBackup(record: record, reason: reason)
+        defer { secret.wipe() }
+        return try OpenSSHKeyExporter.pem(
+            kind: record.kind,
+            publicKeyBlob: record.publicKeyBlob,
+            secret: secret,
+            comment: record.comment.isEmpty ? record.name : record.comment
+        )
     }
 
     func clearSessions() {

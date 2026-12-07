@@ -225,6 +225,22 @@ enum SSHKeyFormat {
         return rsa(n: integers[0], e: integers[1])
     }
 
+    /// Extracts the OpenSSH private-key components from PKCS#1 DER.
+    /// Returns n, e, d, p, q and iqmp.
+    static func rsaOpenSSHComponents(
+        fromPKCS1 der: Data
+    ) -> (n: Data, e: Data, d: Data, p: Data, q: Data, iqmp: Data)? {
+        guard let integers = DER.integers(in: der), integers.count >= 9 else { return nil }
+        return (
+            n: integers[1],
+            e: integers[2],
+            d: integers[3],
+            p: integers[4],
+            q: integers[5],
+            iqmp: integers[8]
+        )
+    }
+
     static func rsaPKCS1ModulusBits(_ der: Data) -> Int? {
         guard let integers = DER.integers(in: der), integers.count >= 2 else { return nil }
         let modulus = integers.count >= 3 && isSmallInteger(integers[0]) ? integers[1] : integers[0]

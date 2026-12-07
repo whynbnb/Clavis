@@ -826,7 +826,8 @@ final class AppModel {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode = .panelAndNotification,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) async throws {
         let record: KeyRecord
         switch kind {
@@ -837,7 +838,8 @@ final class AppModel {
                 protection: protection,
                 accessPolicy: accessPolicy,
                 approvalMode: approvalMode,
-                policyEditable: policyEditable
+                policyEditable: policyEditable,
+                allowsExport: allowsExport
             )
         case .softwareP256:
             record = try await keyStore.addSoftwareP256Key(
@@ -846,7 +848,8 @@ final class AppModel {
                 protection: protection,
                 accessPolicy: accessPolicy,
                 approvalMode: approvalMode,
-                policyEditable: policyEditable
+                policyEditable: policyEditable,
+                allowsExport: allowsExport
             )
         case .softwareP384:
             record = try await keyStore.addSoftwareECDSAKey(
@@ -856,7 +859,8 @@ final class AppModel {
                 protection: protection,
                 accessPolicy: accessPolicy,
                 approvalMode: approvalMode,
-                policyEditable: policyEditable
+                policyEditable: policyEditable,
+                allowsExport: allowsExport
             )
         case .softwareP521:
             record = try await keyStore.addSoftwareECDSAKey(
@@ -866,7 +870,8 @@ final class AppModel {
                 protection: protection,
                 accessPolicy: accessPolicy,
                 approvalMode: approvalMode,
-                policyEditable: policyEditable
+                policyEditable: policyEditable,
+                allowsExport: allowsExport
             )
         default:
             throw KeychainError.invalidImportedKey(L10n.t("不支持的软件密钥类型。"))
@@ -883,7 +888,8 @@ final class AppModel {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode = .panelAndNotification,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) async throws {
         let record = try await keyStore.addSoftwareRSAKey(
             bits: bits,
@@ -892,7 +898,8 @@ final class AppModel {
             protection: protection,
             accessPolicy: accessPolicy,
             approvalMode: approvalMode,
-            policyEditable: policyEditable
+            policyEditable: policyEditable,
+            allowsExport: allowsExport
         )
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
@@ -905,7 +912,8 @@ final class AppModel {
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode = .panelAndNotification,
-        policyEditable: Bool = false
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
     ) async throws {
         let imported = try OpenSSHKeyParser.parse(pem: pem)
         let record = try await keyStore.addImportedKey(
@@ -914,7 +922,8 @@ final class AppModel {
             protection: protection,
             accessPolicy: accessPolicy,
             approvalMode: approvalMode,
-            policyEditable: policyEditable
+            policyEditable: policyEditable,
+            allowsExport: allowsExport
         )
         await audit.append(AuditEvent(kind: .keyImported, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
@@ -1028,6 +1037,47 @@ final class AppModel {
         }
     }
 
+    func exportPrivateKey(_ record: KeyRecord) async {
+        guard record.canExportPrivateKeyNow else {
+            report(L10n.t("无法导出私钥"), SigningError.exportNotAllowed.localizedDescription)
+            return
+        }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let pem = try await signer.exportOpenSSHPrivateKey(
+                record: record,
+                reason: L10n.t("导出私钥：%@", record.name)
+            )
+            guard try save(data: Data(pem.utf8), suggestedName: exportFileName(record)) else {
+                return
+            }
+            report(
+                L10n.t("私钥已导出"),
+                L10n.t("文件权限已设为 0600。请立即移动到安全位置，迁移完成后删除。")
+            )
+        } catch {
+            report(L10n.t("导出失败"), error.localizedDescription)
+        }
+    }
+
+    private func exportFileName(_ record: KeyRecord) -> String {
+        let prefix: String
+        switch record.kind {
+        case .softwareEd25519: prefix = "id_ed25519"
+        case .softwareP256: prefix = "id_ecdsa_p256"
+        case .softwareP384: prefix = "id_ecdsa_p384"
+        case .softwareP521: prefix = "id_ecdsa_p521"
+        case .softwareRSA: prefix = "id_rsa"
+        default: prefix = "id_key"
+        }
+        let safeName = record.name
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return safeName.isEmpty ? prefix : "\(prefix)_\(safeName)"
+    }
+
     // MARK: - Backup
 
     func exportBackup(passphrase: String) async throws {
@@ -1037,7 +1087,7 @@ final class AppModel {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmm"
         let name = "Clavis-\(formatter.string(from: Date())).clavisbackup"
-        try save(data: data, suggestedName: name)
+        _ = try save(data: data, suggestedName: name)
     }
 
     func importBackup(data: Data, passphrase: String) async throws -> BackupImportSummary {
@@ -1052,7 +1102,7 @@ final class AppModel {
     func exportAuthorizedKeys() async throws {
         let text = await backup.authorizedKeysFile()
         guard let data = text.data(using: .utf8) else { return }
-        try save(data: data, suggestedName: "authorized_keys")
+        _ = try save(data: data, suggestedName: "authorized_keys")
     }
 
     func chooseBackupFile() -> Data? {
@@ -1072,17 +1122,19 @@ final class AppModel {
         }
     }
 
-    private func save(data: Data, suggestedName: String) throws {
+    @discardableResult
+    private func save(data: Data, suggestedName: String) throws -> Bool {
         let panel = NSSavePanel()
         panel.title = L10n.t("保存")
         panel.nameFieldStringValue = suggestedName
         panel.allowedContentTypes = [.data]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         do {
             try data.write(to: url, options: [.atomic])
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            return true
         } catch {
             throw BackupError.writeFailed(error.localizedDescription)
         }

@@ -30,6 +30,41 @@ final class KeyStorePolicyTests: XCTestCase {
         XCTAssertEqual(saved?.isPolicyEditable, true)
     }
 
+    func testExportPermissionIsImmutableAndLegacyRecordsStayExportable() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("keys.json")
+        let record = KeyRecord(
+            name: "No export",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data([5, 6, 7]),
+            protection: .none,
+            allowsExport: false
+        )
+        try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: url)
+
+        let legacy = KeyRecord(
+            name: "Legacy",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data([8, 9]),
+            protection: .none
+        )
+        XCTAssertTrue(legacy.resolvedAllowsExport)
+
+        let store = KeyStore(storageURL: url)
+        var update = record
+        update.allowsExport = true
+        try await store.update(update)
+
+        let reloaded = KeyStore(storageURL: url)
+        let saved = await reloaded.record(id: record.id)
+        XCTAssertEqual(saved?.allowsExport, false)
+        XCTAssertEqual(saved?.canExportPrivateKeyNow, false)
+    }
+
     func testReadOnlyPolicyCannotBeUpdated() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)

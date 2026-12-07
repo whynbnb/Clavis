@@ -108,7 +108,9 @@ struct KeyDetailView: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 4) {
                 Text("这个密钥需要重新登记").font(.subheadline.weight(.semibold))
-                Text("Secure Enclave 私钥无法导出。备份只恢复了公钥记录；请在当前 Mac 上生成一个新密钥，并把新的公钥更新到服务器。")
+                Text(record.kind == .secureEnclaveP256
+                     ? L10n.t("Secure Enclave 私钥无法导出。备份只恢复了公钥记录；请在当前 Mac 上生成一个新密钥，并把新的公钥更新到服务器。")
+                     : L10n.t("私钥不在本机，或创建时未允许导出。备份只恢复了公钥和元数据；请生成新密钥并更新服务器。"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -341,6 +343,36 @@ struct KeyDetailView: View {
                     LabeledContent("PIV 槽位", value: slot)
                     LabeledContent("PIN", value: L10n.t("每次签名时输入，不保存"))
                 }
+                if record.kind.canExportPrivateKey {
+                    Divider()
+                    HStack {
+                        Label("私钥导出", systemImage: "square.and.arrow.up")
+                        Spacer()
+                        Text(record.resolvedAllowsExport
+                             ? L10n.t("创建时已允许")
+                             : L10n.t("创建时未允许"))
+                            .foregroundStyle(record.resolvedAllowsExport ? Color.secondary : Color.orange)
+                    }
+                    if record.canExportPrivateKeyNow {
+                        Button {
+                            Task { await model.exportPrivateKey(record) }
+                        } label: {
+                            Label("导出 OpenSSH 私钥…", systemImage: "square.and.arrow.up")
+                        }
+                        .disabled(model.isBusy)
+                        Text("导出文件是明文私钥，权限会设为 0600。仅用于迁移；使用后请妥善保管或删除。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if record.needsReenrollment {
+                        Text("私钥不在本机，无法导出。")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    } else {
+                        Text("此密钥创建时未开启导出，之后不能更改；只能导出公钥和元数据。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }
@@ -378,7 +410,10 @@ struct KeyDetailView: View {
         case .secureEnclaveP256:
             return L10n.t("私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。")
         case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
-            return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。")
+            if record.resolvedAllowsExport {
+                return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时已允许导出，可导出 OpenSSH 私钥并包含在加密备份中。")
+            }
+            return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时未允许导出，备份只包含公钥和元数据。")
         case .yubikeyPIV:
             return L10n.t("私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。")
         }

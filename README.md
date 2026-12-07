@@ -28,6 +28,7 @@ Clavis is a local-first SSH agent for macOS. Private keys stay in the Secure Enc
 - **Confirm every signature** — panel, notification actions, or the menu bar; Touch ID / login password enforced per key.
 - **Per-key control** — access policy and approval mode are chosen at creation and read-only by default.
 - **Always available, never intrusive** — a separate background agent keeps the socket open; the UI can hide or quit after use.
+- **Export is opt-in** — new software keys cannot export private material by default; enable migration export when creating the key. The choice is fixed and applies to single-key export and encrypted backups.
 - **Local-only data** — encrypted backup, local JSONL audit log, no network entitlement.
 - **Clean menu bar workflow** — left-click for status and switches, right-click for settings, states, restart, and quit.
 

@@ -52,6 +52,31 @@ final class BackupCryptoTests: XCTestCase {
         XCTAssertEqual(decoded.keys.first?.seed, Data(repeating: 4, count: 32))
     }
 
+    func testBackupKeyPreservesExportPermission() throws {
+        let denied = KeyRecord(
+            name: "denied",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data(repeating: 1, count: 51),
+            protection: .none,
+            allowsExport: false
+        )
+        let encoded = try JSONEncoder.clavis.encode(BackupKey(record: denied, seed: nil))
+        let decoded = try JSONDecoder.clavis.decode(BackupKey.self, from: encoded)
+        XCTAssertEqual(decoded.allowsExport, false)
+        XCTAssertFalse(decoded.resolvedAllowsExport)
+
+        let legacy = KeyRecord(
+            name: "legacy",
+            kind: .softwareEd25519,
+            publicKeyBlob: Data(repeating: 2, count: 51),
+            protection: .none
+        )
+        let legacyEncoded = try JSONEncoder.clavis.encode(BackupKey(record: legacy, seed: nil))
+        let legacyDecoded = try JSONDecoder.clavis.decode(BackupKey.self, from: legacyEncoded)
+        XCTAssertNil(legacyDecoded.allowsExport)
+        XCTAssertTrue(legacyDecoded.resolvedAllowsExport)
+    }
+
     func testBackupFormatRejectsShortPassphrase() async throws {
         let store = KeyStore()
         let service = BackupService(

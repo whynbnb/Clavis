@@ -119,6 +119,10 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     /// creation. Old records and backups omit this field, which means
     /// read-only.
     var policyEditable: Bool?
+    /// Whether the private key may be exported for migration. New keys
+    /// default to `false`; the choice is fixed at creation. Old records omit
+    /// this field and keep the previous export behaviour.
+    var allowsExport: Bool?
     var isListedInAgent: Bool
     var pivSlot: String?
     /// Imported metadata without private material (for example a Secure
@@ -137,6 +141,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         accessPolicy: KeyAccessPolicy = .ask,
         approvalMode: NotificationMode? = nil,
         policyEditable: Bool? = false,
+        allowsExport: Bool? = nil,
         isListedInAgent: Bool = true,
         pivSlot: String? = nil,
         needsReenrollment: Bool = false,
@@ -152,6 +157,7 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         self.accessPolicy = accessPolicy
         self.approvalMode = approvalMode
         self.policyEditable = policyEditable
+        self.allowsExport = allowsExport
         self.isListedInAgent = isListedInAgent
         self.pivSlot = pivSlot
         self.needsReenrollment = needsReenrollment
@@ -163,10 +169,15 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     var fingerprint: String { SSHKeyFormat.fingerprint(publicKeyBlob) }
     var algorithm: SSHKeyAlgorithm { kind.algorithm }
     var isUsable: Bool { !needsReenrollment }
-    var isExportable: Bool { kind.canExportPrivateKey && !needsReenrollment }
+    /// Missing values come from records created before per-key export was
+    /// introduced; preserve their previous behaviour.
+    var resolvedAllowsExport: Bool { allowsExport ?? true }
+    var canExportPrivateKeyNow: Bool {
+        kind.canExportPrivateKey && !needsReenrollment && resolvedAllowsExport
+    }
+    var isExportable: Bool { canExportPrivateKeyNow }
 
     var keychainTag: String { "me.whynbnb.Clavis.key.\(id.uuidString.lowercased())" }
-
 
     var authorizedKeysLine: String {
         SSHKeyFormat.authorizedKeysLine(keyBlob: publicKeyBlob, comment: comment.isEmpty ? name : comment)

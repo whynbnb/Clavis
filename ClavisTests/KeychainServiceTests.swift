@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import Clavis
 
 final class KeychainServiceTests: XCTestCase {
@@ -43,6 +44,47 @@ final class KeychainServiceTests: XCTestCase {
                 protection: .none
             )
         )
+    }
+
+    func testPrivateKeyExportRequiresCreationPermission() async throws {
+        let id = UUID()
+        defer { try? KeychainService.deleteSoftwareKey(id: id) }
+        let privateKey = P384.Signing.PrivateKey()
+        try KeychainService.storeSoftwareKey(
+            id: id,
+            seed: privateKey.rawRepresentation,
+            protection: .none
+        )
+        let denied = KeyRecord(
+            id: id,
+            name: "denied",
+            kind: .softwareP384,
+            publicKeyBlob: SSHKeyFormat.ecdsa(
+                curve: .p384,
+                x963: privateKey.publicKey.x963Representation
+            ),
+            protection: .none,
+            allowsExport: false
+        )
+        do {
+            _ = try await SigningService.shared.exportOpenSSHPrivateKey(
+                record: denied,
+                reason: "test"
+            )
+            XCTFail("Expected export to be denied")
+        } catch let error as SigningError {
+            XCTAssertEqual(error, .exportNotAllowed)
+        }
+
+        var allowed = denied
+        allowed.allowsExport = true
+        let pem = try await SigningService.shared.exportOpenSSHPrivateKey(
+            record: allowed,
+            reason: "test"
+        )
+        let parsed = try OpenSSHKeyParser.parse(pem: pem)
+        XCTAssertEqual(parsed.publicKeyBlob, denied.publicKeyBlob)
+        XCTAssertEqual(parsed.secret.data, privateKey.rawRepresentation)
     }
 
     func testSoftwareKeyAcceptsP384Length() throws {

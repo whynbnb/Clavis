@@ -28,6 +28,7 @@ struct BackupKey: Codable, Sendable {
     var accessPolicy: KeyAccessPolicy
     var approvalMode: NotificationMode?
     var policyEditable: Bool?
+    var allowsExport: Bool?
     var isListedInAgent: Bool
     var pivSlot: String?
     var seed: Data?
@@ -43,10 +44,13 @@ struct BackupKey: Codable, Sendable {
         accessPolicy = record.accessPolicy
         approvalMode = record.approvalMode
         policyEditable = record.policyEditable
+        allowsExport = record.allowsExport
         isListedInAgent = record.isListedInAgent
         pivSlot = record.pivSlot
         self.seed = seed
     }
+
+    var resolvedAllowsExport: Bool { allowsExport ?? true }
 }
 
 struct BackupPayload: Codable, Sendable {
@@ -138,7 +142,7 @@ actor BackupService {
         var exportKeys: [BackupKey] = []
         for record in records {
             var seed: Data?
-            if record.kind.canExportPrivateKey && !record.needsReenrollment {
+            if record.canExportPrivateKeyNow {
                 seed = try await signer.readSeedForBackup(
                     record: record,
                     reason: L10n.t("导出加密备份：%@", record.name)

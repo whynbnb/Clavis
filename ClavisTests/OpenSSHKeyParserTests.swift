@@ -157,6 +157,88 @@ final class OpenSSHKeyParserTests: XCTestCase {
         ))
     }
 
+    func testExportedOpenSSHKeysParseBack() throws {
+        let fixtures = [
+            try OpenSSHKeyParser.parse(pem: ed25519PEM),
+            try OpenSSHKeyParser.parse(pem: ecdsaPEM),
+            try OpenSSHKeyParser.parse(pem: ecdsaP384PEM),
+            try OpenSSHKeyParser.parse(pem: ecdsaP521PEM),
+            try OpenSSHKeyParser.parse(pem: rsaPEM)
+        ]
+
+        for fixture in fixtures {
+            let pem = try OpenSSHKeyExporter.pem(
+                kind: fixture.kind,
+                publicKeyBlob: fixture.publicKeyBlob,
+                secret: fixture.secret.data,
+                comment: fixture.comment
+            )
+            XCTAssertTrue(pem.hasPrefix("-----BEGIN OPENSSH PRIVATE KEY-----"))
+            let parsed = try OpenSSHKeyParser.parse(pem: pem)
+            XCTAssertEqual(parsed.kind, fixture.kind)
+            XCTAssertEqual(parsed.publicKeyBlob, fixture.publicKeyBlob)
+            XCTAssertEqual(parsed.secret.data, fixture.secret.data)
+            XCTAssertEqual(parsed.comment, fixture.comment)
+        }
+    }
+
+    func testExportedKeysAreAcceptedBySystemSSHKeygen() throws {
+        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/ssh-keygen") else {
+            throw XCTSkip("ssh-keygen is not available")
+        }
+        let fixtures = [
+            try OpenSSHKeyParser.parse(pem: ed25519PEM),
+            try OpenSSHKeyParser.parse(pem: ecdsaP384PEM),
+            try OpenSSHKeyParser.parse(pem: rsaPEM)
+        ]
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisExportTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        for (index, fixture) in fixtures.enumerated() {
+            let url = directory.appendingPathComponent("key-\(index)")
+            let pem = try OpenSSHKeyExporter.pem(
+                kind: fixture.kind,
+                publicKeyBlob: fixture.publicKeyBlob,
+                secret: fixture.secret.data,
+                comment: fixture.comment
+            )
+            try Data(pem.utf8).write(to: url)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o600],
+                ofItemAtPath: url.path
+            )
+
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen")
+            process.arguments = ["-y", "-P", "", "-f", url.path]
+            let stdout = Pipe()
+            let stderr = Pipe()
+            process.standardOutput = stdout
+            process.standardError = stderr
+            try process.run()
+            process.waitUntilExit()
+            let output = String(
+                data: stdout.fileHandleForReading.readDataToEndOfFile(),
+                encoding: .utf8
+            ) ?? ""
+            XCTAssertEqual(
+                process.terminationStatus,
+                0,
+                "ssh-keygen rejected \(fixture.kind): \(String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "")"
+            )
+            let expected = SSHKeyFormat.authorizedKeysLine(
+                keyBlob: fixture.publicKeyBlob,
+                comment: fixture.comment
+            )
+            XCTAssertEqual(
+                output.trimmingCharacters(in: .whitespacesAndNewlines),
+                expected
+            )
+        }
+    }
+
     func testRejectsEncryptedKey() throws {
         let encrypted = """
         -----BEGIN OPENSSH PRIVATE KEY-----
