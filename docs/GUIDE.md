@@ -2,7 +2,7 @@
 
 **English** · [简体中文](GUIDE.zh-CN.md)
 
-Detailed usage for Clavis 1.2. For the overview, see the [README](../README.md).
+Detailed usage for Clavis 1.3. For the overview, see the [README](../README.md).
 
 ## First use
 
@@ -143,7 +143,7 @@ the socket open, answers `ssh-add -l`, and performs signing after approval.
 - **Left-click** the icon opens the panel: **Open Clavis** is in the top-right corner,
   followed by two switches — lock/unlock and stop/start — plus any pending requests.
 - **Right-click** opens the menu: **Unlock**, **Start**, **Launch at Login** (checkmarks
-  show the active states), then **Settings**, **About 1.2 (3)**, **Restart**, **Quit App**,
+  show the active states), then **Settings**, **About 1.3 (4)**, **Restart**, **Quit App**,
   and **Quit Completely**.
 - **Restart** restarts the UI and, in Background mode, the background agent too. With no
   external agent it restarts the UI only.
