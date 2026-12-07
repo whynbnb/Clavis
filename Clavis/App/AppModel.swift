@@ -919,6 +919,7 @@ final class AppModel {
                 detail: L10n.t("替代 %@（%@）", source.name, source.fingerprint)
             )
         )
+        await refresh()
     }
 
     func importKey(
