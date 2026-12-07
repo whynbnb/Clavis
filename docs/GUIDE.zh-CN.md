@@ -52,12 +52,12 @@ Socket 位于 App Sandbox 容器内，权限为 `0600`。同一用户的其他�
 OpenSSH 10.6 已提供混合密钥 `ssh-mldsa44-ed25519`。Clavis 暂不支持导入或使用该格式，
 因此在 ML-DSA 混合支持落地前，P-384/P-521 是推荐的过渡选择。
 
-导入接受**未加密**的 OpenSSH `openssh-key-v1` Ed25519、ECDSA P-256/P-384/P-521 和
-RSA 2048–4096 私钥。带口令的私钥请先临时移除口令再导入：
+导入接受带口令或未加密的 OpenSSH `openssh-key-v1` Ed25519、ECDSA P-256/P-384/P-521 和
+RSA 2048–4096 私钥。在导入窗口中输入口令；口令只用于本次解密，不会保存。支持
+AES-CTR 与 AES-CBC 容器。AES-GCM 或 ChaCha20-Poly1305 加密的私钥需先重新加密：
 
 ```bash
-ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
-# 导入后删除临时文件，并重新设置口令（如果需要）
+ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519
 ```
 
 每个密钥在创建时选择访问策略和确认方式。默认创建后只读，两者都不能再修改；创建时

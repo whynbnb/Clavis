@@ -98,7 +98,8 @@ YubiKey.
 
 ## Known limitations
 
-- Encrypted OpenSSH private keys are not supported yet.
+- OpenSSH private keys encrypted with AES-GCM or ChaCha20-Poly1305 are not supported;
+  re-encrypt them with `ssh-keygen -p -Z aes256-ctr` before importing.
 - Secure Enclave private keys cannot be backed up; this is a hardware design constraint.
 - There is no remote approval; Clavis has no network access.
 - `ssh-add -x` can lock the agent; unlocking must be authenticated inside Clavis, and

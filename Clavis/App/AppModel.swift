@@ -908,6 +908,7 @@ final class AppModel {
 
     func importKey(
         pem: String,
+        passphrase: String? = nil,
         name: String?,
         protection: KeyProtection,
         accessPolicy: KeyAccessPolicy = .ask,
@@ -915,7 +916,7 @@ final class AppModel {
         policyEditable: Bool = false,
         allowsExport: Bool = false
     ) async throws {
-        let imported = try OpenSSHKeyParser.parse(pem: pem)
+        let imported = try OpenSSHKeyParser.parse(pem: pem, passphrase: passphrase)
         let record = try await keyStore.addImportedKey(
             imported,
             name: name,

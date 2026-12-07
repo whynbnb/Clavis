@@ -48,7 +48,8 @@ Clavis 是一个本地优先的 macOS SSH Agent。私钥保存在 Secure Enclave
 Ed25519 与 256 位椭圆曲线已被列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。
 Ed25519、P-256 与 RSA 仍完整支持，用于兼容和过渡，但不再是新部署的默认选择。
 OpenSSH 10.6 的混合密钥 `ssh-mldsa44-ed25519` 暂不支持；过渡期推荐 P-384/P-521。
-带口令的 OpenSSH 私钥暂不支持。导入细节见
+支持带口令的 OpenSSH 私钥（AES-CTR / AES-CBC）；AES-GCM 或 ChaCha20-Poly1305
+加密的私钥需先用 `ssh-keygen -p -Z aes256-ctr` 重新加密。导入细节见
 [使用指南](docs/GUIDE.zh-CN.md#密钥与导入)。
 
 ## 快速开始

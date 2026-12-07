@@ -9,10 +9,11 @@ struct ImportedPrivateKey: Sendable {
     let suggestedName: String
 }
 
-/// Parses the modern `openssh-key-v1` container. Only unencrypted ed25519 and
-/// ECDSA P-256 keys are supported; encrypted containers get a clear error.
+/// Parses the modern `openssh-key-v1` container for Ed25519, ECDSA
+/// P-256/P-384/P-521, and RSA keys. Encrypted containers are unlocked with the
+/// optional passphrase; the passphrase is never stored.
 enum OpenSSHKeyParser {
-    static func parse(pem: String) throws -> ImportedPrivateKey {
+    static func parse(pem: String, passphrase: String? = nil) throws -> ImportedPrivateKey {
         let body = pem
             .components(separatedBy: .newlines)
             .filter { !$0.hasPrefix("-----") }
@@ -22,10 +23,10 @@ enum OpenSSHKeyParser {
             throw KeychainError.invalidImportedKey(L10n.t("PEM 内容不是有效的 Base64。"))
         }
         defer { blob.wipe() }
-        return try parse(blob: blob)
+        return try parse(blob: blob, passphrase: passphrase)
     }
 
-    static func parse(blob: Data) throws -> ImportedPrivateKey {
+    static func parse(blob: Data, passphrase: String? = nil) throws -> ImportedPrivateKey {
         let magic = Data("openssh-key-v1\0".utf8)
         guard blob.starts(with: magic) else {
             throw KeychainError.invalidImportedKey(L10n.t("不是 OpenSSH 私钥格式。"))
@@ -34,18 +35,70 @@ enum OpenSSHKeyParser {
         defer { reader.wipe() }
         let cipher = try reader.readStringUTF8()
         let kdf = try reader.readStringUTF8()
-        _ = try reader.readString() // kdf options
+        var kdfOptions = try reader.readString()
+        defer { kdfOptions.wipe() }
         let keyCount = try reader.readUInt32()
         guard keyCount == 1 else {
             throw KeychainError.invalidImportedKey(L10n.t("一个文件里包含 %@ 个密钥，请拆分为单个密钥。", String(keyCount)))
         }
         let publicBlob = try reader.readString()
         var privateBlock = try reader.readString()
+        let isEncrypted = cipher != "none"
 
-        guard cipher == "none", kdf == "none" else {
-            throw KeychainError.invalidImportedKey(
-                L10n.t("密钥带有口令加密。请先在终端运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除口令，再导入并删除临时文件。")
-            )
+        if isEncrypted {
+            guard kdf == "bcrypt" else {
+                throw KeychainError.invalidImportedKey(
+                    L10n.t("暂不支持 %@ 密钥派生方式。", kdf)
+                )
+            }
+            guard let passphrase, !passphrase.isEmpty else {
+                throw KeychainError.invalidImportedKey(L10n.t("此私钥已加密，请输入口令。"))
+            }
+            guard let spec = OpenSSHCipherSpec(cipher) else {
+                throw KeychainError.invalidImportedKey(
+                    L10n.t("暂不支持 %@ 加密方式。请用 ssh-keygen -Z aes256-ctr 重新加密后再导入。", cipher)
+                )
+            }
+
+            var optionsReader = SSHReader(kdfOptions)
+            defer { optionsReader.wipe() }
+            let salt = try optionsReader.readString()
+            let rounds = try optionsReader.readUInt32()
+
+            let derived: SecureBytes
+            do {
+                derived = try BcryptPBKDF.deriveKey(
+                    passphrase: passphrase,
+                    salt: salt,
+                    rounds: rounds,
+                    length: spec.keyLength + spec.ivLength
+                )
+            } catch {
+                throw KeychainError.invalidImportedKey(
+                    L10n.t("无法解密私钥：口令派生参数无效。")
+                )
+            }
+
+            var material = derived.data
+            defer { material.wipe() }
+            guard material.count == spec.keyLength + spec.ivLength else {
+                throw KeychainError.invalidImportedKey(L10n.t("无法解密私钥：派生密钥长度不正确。"))
+            }
+            let key = Data(material.prefix(spec.keyLength))
+            let iv = Data(material.suffix(spec.ivLength))
+
+            let decrypted: Data
+            do {
+                decrypted = try spec.decrypt(ciphertext: privateBlock, key: key, iv: iv)
+            } catch {
+                throw KeychainError.invalidImportedKey(L10n.t("口令不正确，或私钥数据已损坏。"))
+            }
+            privateBlock.wipe()
+            privateBlock = decrypted
+        } else {
+            guard kdf == "none" else {
+                throw KeychainError.invalidImportedKey(L10n.t("未加密私钥的 KDF 应为 none。"))
+            }
         }
 
         var privateReader = SSHReader(privateBlock)
@@ -56,7 +109,10 @@ enum OpenSSHKeyParser {
         let check1 = try privateReader.readUInt32()
         let check2 = try privateReader.readUInt32()
         guard check1 == check2 else {
-            throw KeychainError.invalidImportedKey(L10n.t("私钥校验码不一致。"))
+            let message = isEncrypted
+                ? L10n.t("口令不正确，或私钥数据已损坏。")
+                : L10n.t("私钥校验码不一致。")
+            throw KeychainError.invalidImportedKey(message)
         }
         let type = try privateReader.readStringUTF8()
 

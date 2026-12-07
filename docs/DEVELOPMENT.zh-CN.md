@@ -108,7 +108,8 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - Ed25519 / ECDSA P-256/P-384/P-521 / RSA 密钥 blob、指纹、signature blob
 - ECDSA DER → SSH `r || s` 转换（含验签）
 - Agent 协议解析与响应封装（防止重复 length prefix）
-- OpenSSH 私钥解析（Ed25519、ECDSA P-256/P-384/P-521、RSA、加密密钥拒绝）
+- OpenSSH 私钥解析（Ed25519、ECDSA P-256/P-384/P-521、RSA）
+- 带口令的 `openssh-key-v1` 导入（bcrypt_pbkdf + AES-CTR/AES-CBC）
 - OpenSSH 私钥导出 round-trip，并用系统 `ssh-keygen` 校验
 - 单密钥导出权限的默认值与不可变性
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）

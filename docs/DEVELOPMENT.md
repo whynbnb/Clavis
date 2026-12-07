@@ -111,7 +111,8 @@ Unit tests cover:
 - Ed25519 / ECDSA P-256/P-384/P-521 / RSA key blobs, fingerprints, signature blobs
 - ECDSA DER → SSH `r || s` conversion (including verification)
 - Agent protocol parsing and response framing (avoiding duplicate length prefixes)
-- OpenSSH private key parsing (Ed25519, ECDSA P-256/P-384/P-521, RSA, rejecting encrypted keys)
+- OpenSSH private key parsing (Ed25519, ECDSA P-256/P-384/P-521, RSA)
+- Encrypted `openssh-key-v1` import with bcrypt_pbkdf and AES-CTR/AES-CBC
 - OpenSSH private key export round-trip, including validation with system `ssh-keygen`
 - Per-key export permission defaults and immutability
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)

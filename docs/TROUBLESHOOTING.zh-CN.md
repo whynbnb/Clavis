@@ -30,6 +30,13 @@
 - 首次访问可能需要允许 smartcard 权限。
 - PIN / PUK 由 YubiKey 管理，不保存在 Clavis。
 
+## 导入 OpenSSH 私钥失败
+
+- **口令不正确** —— 重新输入即可；口令不会保存，输错只影响本次导入。
+- **加密方式不支持** —— AES-GCM 或 ChaCha20-Poly1305 加密的私钥需先重新加密：
+  `ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519`。
+- 只接受 `openssh-key-v1` 格式；其他工具导出的 PEM/PKCS#1 私钥不能直接导入。
+
 ## 重新构建后要求重新授权 Keychain
 
 ad-hoc 签名的 designated requirement 是二进制 cdhash，每次重建都会变化。首次读取密钥时

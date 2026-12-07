@@ -204,6 +204,7 @@
 "取消" = "Cancel";
 "受保护" = "Protected";
 "口令一致。" = "Passphrases match.";
+"口令不正确，或私钥数据已损坏。" = "Incorrect passphrase, or the private key data is damaged.";
 "口令太短。" = "Passphrase is too short.";
 "另一个 Clavis agent 正在使用这个 socket。" = "Another Clavis agent is already using this socket.";
 "只发送带操作按钮的系统通知；通知不可用时会回退到确认窗口。" = "Send only system notifications with action buttons; if notifications are unavailable, fall back to the approval panel.";
@@ -283,7 +284,6 @@
 "密钥列表保存失败：%@" = "Could not save the key list: %@";
 "密钥列表文件无法读取，已停止写入以免覆盖原有内容。" = "The key list file could not be read. Writes are paused so its contents are not overwritten.";
 "密钥名称" = "Key name";
-"密钥带有口令加密。请先在终端运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除口令，再导入并删除临时文件。" = "The key is passphrase-protected. Run ssh-keygen -p -f <private key> -N \"\" in a terminal to remove the passphrase temporarily, then import and delete the temporary file.";
 "密钥数据无效。" = "Invalid key data.";
 "密钥文件中的公钥部分不一致。" = "The public key in the key file is inconsistent.";
 "密钥策略拒绝" = "Denied by key policy";
@@ -364,7 +364,7 @@
 "搜索名称、注释或指纹" = "Search name, comment, or fingerprint";
 "搜索密钥、客户端或事件" = "Search keys, clients, or events";
 "操作未生效，请稍后重试。" = "The action did not take effect. Try again in a moment.";
-"支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。" = "Supports unencrypted Ed25519, ECDSA P-256/P-384/P-521, and RSA private keys. If the key has a passphrase, run ssh-keygen -p -f <private key> -N \"\" to remove it temporarily, then import and delete the temporary file.";
+"支持带口令的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥（openssh-key-v1）。口令只用于本次解密，不会保存。" = "Supports passphrase-protected Ed25519, ECDSA P-256/P-384/P-521, and RSA private keys (openssh-key-v1). The passphrase is used only for this decryption and is not stored.";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
 "文件权限已设为 0600。请立即移动到安全位置，迁移完成后删除。" = "File permissions were set to 0600. Move it to a secure location immediately and delete it after migration.";
 "新密钥优先 ECDSA P-384/P-521。2026-12-01 NSA 建议已将 Ed25519 与 256 位椭圆曲线列入需替换清单；Ed25519、P-256 与 RSA 仅作兼容或过渡。" = "Prefer ECDSA P-384/P-521 for new keys. The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; Ed25519, P-256, and RSA remain only for compatibility or transition.";
@@ -378,6 +378,8 @@
 "无法打开 PIV 应用：%@" = "Unable to open the PIV application: %@";
 "无法生成 OpenSSH 私钥，密钥数据可能已损坏。" = "Could not generate the OpenSSH private key; the key data may be damaged.";
 "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "Could not register the background agent (%@). Allow Clavis in System Settings → Login Items & Extensions.";
+"无法解密私钥：口令派生参数无效。" = "Could not decrypt the private key: invalid passphrase derivation parameters.";
+"无法解密私钥：派生密钥长度不正确。" = "Could not decrypt the private key: derived key length is invalid.";
 "无法解锁" = "Unable to Unlock";
 "无法解锁，请稍后重试。" = "Could not unlock the agent. Try again in a moment.";
 "无法读取备份" = "Unable to Read Backup";
@@ -388,6 +390,8 @@
 "智能卡响应无效：%@" = "Invalid smart card response: %@";
 "智能卡没有返回签名。" = "The smart card did not return a signature.";
 "智能卡返回错误 0x%04X" = "Smart card returned error 0x%04X";
+"暂不支持 %@ 加密方式。请用 ssh-keygen -Z aes256-ctr 重新加密后再导入。" = "Unsupported cipher: %@. Re-encrypt with ssh-keygen -Z aes256-ctr and import again.";
+"暂不支持 %@ 密钥派生方式。" = "Unsupported key derivation method: %@.";
 "暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521 与 RSA。" = "%@ is not supported yet. Ed25519, ECDSA P-256/P-384/P-521, and RSA are supported.";
 "曲线" = "Curve";
 "更多" = "More";
@@ -398,6 +402,7 @@
 "有 %@ 个签名请求等待确认。" = "%@ signature request(s) waiting for approval.";
 "有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 未连接时会保留界面进程，避免中断签名。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while. If the background agent is not connected, the interface process stays alive so signing is not interrupted.";
 "有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。" = "Show the menu bar icon for signature requests or actions, then hide it automatically after a while.";
+"未加密私钥的 KDF 应为 none。" = "An unencrypted private key must use the none KDF.";
 "未找到后台 Agent 登录项，请把 Clavis 放在「应用程序」文件夹后重试。" = "The background agent login item was not found. Move Clavis to the Applications folder and try again.";
 "未知" = "Unknown";
 "未知通知操作" = "Unknown notification action";
@@ -426,6 +431,7 @@
 "此密钥的策略在创建时设为只读，之后不能修改。" = "This key's policy was set to read-only at creation and cannot be changed.";
 "此密钥的访问策略与确认方式在创建时设为只读，之后不能修改。" = "This key's access policy and approval mode were set to read-only at creation and cannot be changed.";
 "此密钥类型不能导出为 OpenSSH 私钥。" = "This key type cannot be exported as an OpenSSH private key.";
+"此私钥已加密，请输入口令。" = "This private key is encrypted. Enter its passphrase.";
 "每个客户端首次询问一次；之后一直允许，直到 Clavis 退出或 Agent 锁定。" = "Ask once per client, then allow until Clavis quits or the agent locks.";
 "每个客户端首次询问一次；之后一直允许，直到后台 Agent 停止或锁定。" = "Ask once per client, then allow until the background agent stops or locks.";
 "每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知 / 菜单栏），可在密钥详情中查看。只读密钥不能修改。" = "Each key chooses its approval mode at creation (Panel + Notification / Panel Only / Notification Only / Menu Bar); view it in the key details. Read-only keys cannot change it.";
@@ -484,6 +490,7 @@
 "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时已允许导出，可导出 OpenSSH 私钥并包含在加密备份中。" = "The private key is stored in the Keychain with WhenUnlockedThisDeviceOnly protection and requires local authentication before each use. Export was allowed at creation, so the OpenSSH private key can be exported and is included in encrypted backups.";
 "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时未允许导出，备份只包含公钥和元数据。" = "The private key is stored in the Keychain with WhenUnlockedThisDeviceOnly protection and requires local authentication before each use. Export was not allowed at creation, so backups contain only the public key and metadata.";
 "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。" = "The private key is stored in the Keychain with the WhenUnlockedThisDeviceOnly protection level and requires local authentication before each use. Encrypted backups can migrate it to another Mac.";
+"私钥口令（未加密则留空）" = "Private key passphrase (leave blank if unencrypted)";
 "私钥只在签名期间短暂解锁，缓冲区主动清零。" = "Private keys are unlocked only briefly while signing and buffers are actively zeroed.";
 "私钥在本机安全隔区生成，永不以明文离开硬件。" = "The private key is generated in this Mac's Secure Enclave and never leaves the hardware in plaintext.";
 "私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。" = "The private key always stays inside the YubiKey; Clavis stores only the public key and PIV slot. Plug the same YubiKey into a new Mac and import the backup to keep using it.";

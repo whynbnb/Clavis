@@ -55,13 +55,14 @@ OpenSSH 10.6 already ships the hybrid `ssh-mldsa44-ed25519` key type. Clavis doe
 yet import or sign with that format, so P-384/P-521 is the recommended interim choice
 until ML-DSA hybrid support lands.
 
-Import accepts **unencrypted** OpenSSH `openssh-key-v1`
-Ed25519, ECDSA P-256/P-384/P-521, and RSA 2048–4096 private keys. For a
-passphrase-protected key, remove the passphrase temporarily before importing:
+Import accepts passphrase-protected and unencrypted OpenSSH `openssh-key-v1`
+Ed25519, ECDSA P-256/P-384/P-521, and RSA 2048–4096 private keys. Enter the passphrase
+in the import sheet; it is used only for that decryption and is not stored. AES-CTR and
+AES-CBC containers are supported. Keys encrypted with AES-GCM or ChaCha20-Poly1305 must
+be re-encrypted first:
 
 ```bash
-ssh-keygen -p -f ~/.ssh/id_ed25519 -N ""
-# Import, delete the temporary file, then set a passphrase again if needed
+ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519
 ```
 
 Each key is created with an access policy and an approval mode. By default the key is

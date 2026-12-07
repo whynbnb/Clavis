@@ -49,8 +49,9 @@ Ed25519 and 256-bit elliptic curves are listed for replacement; upstream OpenSSH
 has also switched its default key generation to P-384. Ed25519, P-256, and RSA
 remain fully supported for compatibility and transition, but are not the default
 choice. OpenSSH 10.6's hybrid `ssh-mldsa44-ed25519` key type is not supported yet;
-P-384/P-521 is the interim recommendation. Encrypted OpenSSH private keys are not
-supported yet. See
+P-384/P-521 is the interim recommendation. Passphrase-protected OpenSSH keys are
+supported for AES-CTR and AES-CBC containers; keys encrypted with AES-GCM or
+ChaCha20-Poly1305 must be re-encrypted with `ssh-keygen -p -Z aes256-ctr` first. See
 [Guide](docs/GUIDE.md#keys-and-import) for import details.
 
 ## Quick start

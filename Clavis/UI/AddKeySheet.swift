@@ -43,6 +43,7 @@ struct AddKeySheet: View {
     @State private var silentRiskAccepted = false
     @State private var importText = ""
     @State private var importFileName = ""
+    @State private var importPassphrase = ""
     @State private var showImporter = false
     @State private var isBusy = false
     @State private var errorMessage: String?
@@ -249,9 +250,11 @@ struct AddKeySheet: View {
                                         .allowsHitTesting(false)
                                 }
                             }
-                        Text("支持未加密的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥。若密钥有口令，请先运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除，再导入并删除临时文件。")
+                        Text("支持带口令的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥（openssh-key-v1）。口令只用于本次解密，不会保存。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        SecureField("私钥口令（未加密则留空）", text: $importPassphrase)
+                            .textContentType(.password)
                     }
 
                 case .yubiKey:
@@ -452,6 +455,7 @@ struct AddKeySheet: View {
             case .importKey:
                 try await model.importKey(
                     pem: importText,
+                    passphrase: importPassphrase.isEmpty ? nil : importPassphrase,
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,
                     accessPolicy: accessPolicy,
@@ -475,6 +479,7 @@ struct AddKeySheet: View {
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             importText = try String(contentsOf: url, encoding: .utf8)
             importFileName = url.lastPathComponent
+            importPassphrase = ""
             if name.isEmpty {
                 name = url.deletingPathExtension().lastPathComponent
             }

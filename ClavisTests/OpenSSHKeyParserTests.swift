@@ -94,6 +94,94 @@ final class OpenSSHKeyParserTests: XCTestCase {
     -----END OPENSSH PRIVATE KEY-----
     """
 
+    private let encryptedEd25519PEM = """
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABDY53uVEE
+    hagyWeQ+QERYkAAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIHMY5qfFauv5WDIm
+    qdU+msEYKtNz8Ybwtimdyt96dHgtAAAAoHpbMfEpMHA9sI62qDmZbMIWjkA/AJcfwocwY+
+    KcNKCWDJck6BpzcS16SIdXbEDVDaGNXj2Ii/L+CGUXYV+n2ulYDINKEPBfHTSNWjCBiKwD
+    f2WQbeizhBbLINSlh6IDmKcqzbNldRnCc3DE19NQhf45DGcIajhOFDf8z1vGGfII189jYF
+    Fbbze58ey2+g7ksIFcUFq/d6jZJRl+LuG7qO8=
+    -----END OPENSSH PRIVATE KEY-----
+    """
+
+    private let encryptedP384PEM = """
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABDo3CU6TG
+    8QrRFAdXYQDKzoAAAABAAAAAEAAACIAAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlz
+    dHAzODQAAABhBNWebyS6CRIE6z42tk4UC2Ul5IIUN+yu9LbHXFQs1gE6zpyXQirzGcN5Uu
+    YVTYMy2AP/FB4slxWzA8Ov6MUoU6IvhdqKakGiNwRItJuOfr6awfjUCvwR2ueUMTgB1QNX
+    6wAAAOCZpD2bXnWHWIPdiaWM+W/ucHfXhLg9UpcODWVs+oy5ZXcv9I7QFiBuLORN5R32Iv
+    ClOhnPRW7alqoEtssnMJzFpXHBFIWPGuWuFvBZZ1GyQBg2amEcvzQXqjbZa9/B0kGA95Tn
+    gh1zrXznMnQn/OIOWhNz4jNAtN7SlmngLDYG4hSh4pbasS/ruu4qaSRyeMCfujFi7pGWzg
+    AZj6QU5hwUeuNcarnpMSMvL3xkTu1xr8kVsj3xqv070Mq3lX6QD6e5KGEfnnmdbCafoB2r
+    j4i/6wJYohZnUFmCotQgZk/9yQ==
+    -----END OPENSSH PRIVATE KEY-----
+    """
+
+    private let encryptedRSAPEM = """
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABBwMSRrlz
+    NlLZxpi0Gm463DAAAABAAAAAEAAAEXAAAAB3NzaC1yc2EAAAADAQABAAABAQDkaGxwBkjU
+    oZnoNzpqlRI9kw6ZgNGcZ//RgFqwJTTr18nu+lAJSA55sURamNmoaAwMjVRaG0Y/64k5s0
+    BgodxGZxVl37ExZiBhbb26q/a18a9aft+LGPH+NUMRoj/5ngZsEs71uWidqJrHtbaPDkfp
+    zYPmmgycYstmHAynX3uBCf1d1NXlvegSa2aFcOvfuR97d6hDl+9J3MirGvbyIRlAC8Q+Vt
+    bwXxQhYExSGquJNm6VBGdlu+x+2B/sqlrZNbRGqe4mrdsiNQ6Er/1Wy/SUVi46ozcdHeeO
+    SfdRBV1Dgryi1DFg8LbJdn0lvK2Xaeu318/Zt7zHybfw++mtn0WJAAAD0Dl9jXNr7rSmB3
+    tBwzl8bk3YKx/q4aflTY6Vee5nHjrQZ8SWmxN7OsNhcdXe6DX8Qd0aiqYNMA3z8PFIyPPt
+    UmYd9sL9rq5Nk0+kMecIisOhSaOt8zubNXThQ02A1JGWc4Tc3025xwP7F6N9aZtZrLbOtk
+    v/ILwOcRDOB1tw1FxSOrZ8+YJLnyWHUbV8EuWj7UMVR5v96moesKiFgzOpsAGM8uu36cW7
+    qeEmNGUnssgjfVkdYI3myxmomxF6+mfPj4EIZw0dFUpX+AuiybpNq/2wxd89Ard8C+9Sy8
+    XpmlNiEEcHSKHnI9vBKhNJHgKFXgFvdmii+/1rP8e/1TuSof+cH9zUHBcxNrTUaAaAWekE
+    ry3fdQO3hUKikJ7an0s+ctHr4OixHBO1oc+L5xY4AKslyQUKc1NzBTS1ATHZkCm3FyLzPt
+    q3VxD4qhH3LKSpCRz2Opy0ys+JphkLaOArnyCKOvq76osc6IjkBzGdoqA4NDAmIb/i8mzG
+    U514RfMqFVrl+IEZmxAuyw6J3xnH89X098hoMlUAZSlqlX8TteaxN+7Vxi73LL+dVXk21b
+    mfODmjmVVqhJRYRODlVbx5E3aKKYY1JK2Bwma8pwqJFynjs2/H/jmKD/abThcbFrHwG1oz
+    bikgp4RFE8Gy2y7i7SLdAPDN1YMaXJJhy98GZhfz4uvuvMSlD8Z8S8XIME3RAiBUN1Mvrh
+    GSMMAyk6SsS5ex+uF2gm43t2tcCJdni0c3Egg8NRWeM1phHGh7GRCFaPP1FUcejh2Nggyi
+    AWjl4RhXG/l45Z+P21hIEZvMZHwmwfIcYhWEcYrNf7skEhBcqm3Jho/BW9E0M+hfCM1JGq
+    k9EUecsJ8oLNkSgCEjT4D2C+omShwr7tq0qEOVvr5fXiwQhSjVXqZAP3Qj00SFZXB2wQN+
+    1tCjgdLYVeOoCssSmVwyG2ges0xFD4dpMZpC5qk55+AJfu2rKTW9a7S6YfzD+41IdZ2X9S
+    QHKY6GdYqkDSMnKsOPBgXzT7lkZZ92ejKhPGcssbrnqr/3HGaWFo89jOwGJ0qGQ/1F+iFW
+    vdeiVXNRSq5zJjppz+AERW25WDM9uqp/Hvrl2E4ubwvKTZ01gL0rkApu6OvEn0lyRazkE0
+    biSlOCOGDCAstFJQ7lDAFFH6IHQz4HJwFdGLZQpBDfH6Xo5j/WNHrv6ug6JGLeZBJVrp67
+    9IMgIAJrX/hkvGSwaR6rJmuY/th9BnXq2RwNgYm9RGsS9k83vJGiYffd62LxNodOpfVrUD
+    hIm/IKl/3gcTTkNfBY1GqQ73rYJZA=
+    -----END OPENSSH PRIVATE KEY-----
+    """
+
+    private let encryptedCBCPEM = """
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jYmMAAAAGYmNyeXB0AAAAGAAAABD0aiVPVE
+    TkskDR1R56TpZ6AAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIOoGBWLgg67Piqti
+    Q0srWqD8XkMYBUqrxfu1+4C2O4izAAAAoIxrjFDS/ZaUQQDFbGh2ow4c24hQMCt0Zv4/yS
+    zC+3Y2/1WifLP7ro4+2WKeI3IzUYYWZGouGxHvudACW+sCH5Kx92TTDiM6ssCKjrNB5EKN
+    AW4t7kQ/ud6D0lEw2pOUMyzl9CLKUxkZSl9nwmjhKUNSsTvmKYvuHPu1sNEk4BSJ1b37ZE
+    adPTeq7fpI3D+2XGUpyOaUTNaRk0bGLGKzttE=
+    -----END OPENSSH PRIVATE KEY-----
+    """
+
+    private let encryptedGCMPEM = """
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    b3BlbnNzaC1rZXktdjEAAAAAFmFlczI1Ni1nY21Ab3BlbnNzaC5jb20AAAAGYmNyeXB0AA
+    AAGAAAABCeChaQXL0I63A4xR5ddw1sAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAA
+    IL7u/cGbi09KRzHo57puJRFXvyUmSS/H7Y0ixnwKrvy9AAAAoMqRHulbNVm2lbHXy/wRCr
+    4K5zlAjHrxMosDxpGrNIzT3SpKHusnVI30bEKP1fOTpwpY9f9P875WWRDFqTIyfQq+5kDm
+    8Obpy+bVK2fp+Gyp3q7Oh2//dMxMS01wZ1j2uohv5Y4dZXYhnYeGeze6eoBsOmd2o/MAw1
+    Bp6SJHu/sdNGkXgg+9A9a9tr7l0LLaz2MjDSbjUpkSTBScC0dUVEsyeyPgW1fw4gU7NGQk
+    SALA
+    -----END OPENSSH PRIVATE KEY-----
+    """
+
+    private var encryptedFixtures: [(String, String, KeyKind, String)] {
+        [
+        ("encryptedEd25519PEM", encryptedEd25519PEM, .softwareEd25519, "SHA256:4anYGVa8QX5cyzjmBt3u6Q4OGKI9N+rTNamZsT5yJdE"),
+        ("encryptedP384PEM", encryptedP384PEM, .softwareP384, "SHA256:tPm9Z4UH577vhUNWgNtnVJIlXCMYNdpRSeWgshHmqeg"),
+        ("encryptedRSAPEM", encryptedRSAPEM, .softwareRSA, "SHA256:jqMK/skWRxk7sbZuSdrL2xtqBmBn+FxwBeUs8gumI5Q"),
+        ("encryptedCBCPEM", encryptedCBCPEM, .softwareEd25519, "SHA256:JY9dp7e43YklD6Yz7ONEXvUkeVAIFtbLIzKUlKbqQHU"),
+        ]
+    }
+
     func testParsesEd25519() throws {
         let key = try OpenSSHKeyParser.parse(pem: ed25519PEM)
         XCTAssertEqual(key.kind, .softwareEd25519)
@@ -239,19 +327,53 @@ final class OpenSSHKeyParserTests: XCTestCase {
         }
     }
 
-    func testRejectsEncryptedKey() throws {
-        let encrypted = """
-        -----BEGIN OPENSSH PRIVATE KEY-----
-        b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABD05QgGsN
-        oVT1GPyhXx57b2AAAAGAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIPHtSjhNeYADr7oq
-        A0RUgOveywCGuDApeSpY1ikPVm5hAAAAoOBXD1ECvGf7xmyUYixN3kpnCovQfdFRe5jtzl
-        wJ5gQMeHReEnH9upuihi2QlK0d4D4M7UcMwX7drkkaTQ3EF1Kw5yrbA5w1WTENl/ufoazE
-        1eZijYq5PkxeLAU0l8fywSmnC0yc77Fj4zrGtSVe5ofMwjmzNWOqASZJ4CITHZ3V4ErUHQ
-        uV0GeGCpGJEteJSBEJ1TRzIcZ24OJFVLg4iao=
-        -----END OPENSSH PRIVATE KEY-----
-        """
-        XCTAssertThrowsError(try OpenSSHKeyParser.parse(pem: encrypted)) { error in
-            let reason = L10n.t("密钥带有口令加密。请先在终端运行 ssh-keygen -p -f <私钥> -N \"\" 临时移除口令，再导入并删除临时文件。")
+    func testImportsEncryptedKeys() throws {
+        for (label, pem, kind, fingerprint) in encryptedFixtures {
+            let key = try OpenSSHKeyParser.parse(pem: pem, passphrase: "clavis-test-pass")
+            XCTAssertEqual(key.kind, kind, label)
+            XCTAssertEqual(SSHKeyFormat.fingerprint(key.publicKeyBlob), fingerprint, label)
+            XCTAssertFalse(key.comment.isEmpty, label)
+            XCTAssertFalse(key.secret.data.isEmpty, label)
+        }
+
+        let p384 = try OpenSSHKeyParser.parse(pem: encryptedP384PEM, passphrase: "clavis-test-pass")
+        XCTAssertEqual(p384.secret.data.count, 48)
+        let rsa = try OpenSSHKeyParser.parse(pem: encryptedRSAPEM, passphrase: "clavis-test-pass")
+        XCTAssertGreaterThan(rsa.secret.data.count, 1000)
+    }
+
+    func testEncryptedKeyRequiresPassphrase() {
+        XCTAssertThrowsError(try OpenSSHKeyParser.parse(pem: encryptedEd25519PEM)) { error in
+            XCTAssertEqual(
+                error.localizedDescription,
+                L10n.t("无法导入密钥：%@", L10n.t("此私钥已加密，请输入口令。"))
+            )
+        }
+    }
+
+    func testWrongPassphraseIsRejected() {
+        for (label, pem, _, _) in encryptedFixtures {
+            XCTAssertThrowsError(
+                try OpenSSHKeyParser.parse(pem: pem, passphrase: "wrong-passphrase"),
+                label
+            ) { error in
+                XCTAssertEqual(
+                    error.localizedDescription,
+                    L10n.t("无法导入密钥：%@", L10n.t("口令不正确，或私钥数据已损坏。")),
+                    label
+                )
+            }
+        }
+    }
+
+    func testUnsupportedCipherIsReportedClearly() {
+        XCTAssertThrowsError(
+            try OpenSSHKeyParser.parse(pem: encryptedGCMPEM, passphrase: "clavis-test-pass")
+        ) { error in
+            let reason = L10n.t(
+                "暂不支持 %@ 加密方式。请用 ssh-keygen -Z aes256-ctr 重新加密后再导入。",
+                "aes256-gcm@openssh.com"
+            )
             XCTAssertEqual(error.localizedDescription, L10n.t("无法导入密钥：%@", reason))
         }
     }

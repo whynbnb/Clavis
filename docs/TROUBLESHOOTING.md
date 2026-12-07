@@ -31,6 +31,14 @@ the panel. If the panel is closed, the request is treated as denied.
 - The first access may require allowing smartcard permission.
 - PIN / PUK are managed by the YubiKey and never stored by Clavis.
 
+## Importing an OpenSSH private key fails
+
+- **Incorrect passphrase** — re-enter it; the passphrase is never stored, so a typo only
+  affects the current import.
+- **Unsupported cipher** — keys encrypted with AES-GCM or ChaCha20-Poly1305 must be
+  re-encrypted first: `ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519`.
+- Only the `openssh-key-v1` format is accepted. PEM/PKCS#1 keys from other tools are not.
+
 ## Keychain asks for authorization after a rebuild
 
 Ad-hoc designated requirements use the binary cdhash, which changes on every rebuild.
