@@ -14,6 +14,7 @@ enum AuditKind: String, Codable, Sendable {
     case keyAdded
     case keyRemoved
     case keyImported
+    case keyRotated
     case keyPolicyChanged
     case backupExported
     case backupImported
@@ -64,6 +65,7 @@ struct AuditEvent: Identifiable, Codable, Hashable, Sendable {
         case .keyAdded: L10n.t("已添加密钥")
         case .keyRemoved: L10n.t("已删除密钥")
         case .keyImported: L10n.t("已导入密钥")
+        case .keyRotated: L10n.t("已生成替代密钥")
         case .keyPolicyChanged: L10n.t("访问策略已更改")
         case .backupExported: L10n.t("已导出备份")
         case .backupImported: L10n.t("已导入备份")
@@ -79,6 +81,7 @@ struct AuditEvent: Identifiable, Codable, Hashable, Sendable {
         case .agentStarted, .agentUnlocked: "bolt.shield"
         case .agentStopped, .agentLocked, .screenLocked: "lock.shield"
         case .keyAdded, .keyImported: "key.fill"
+        case .keyRotated: "arrow.triangle.2.circlepath"
         case .keyRemoved: "trash"
         case .keyPolicyChanged: "slider.horizontal.3"
         case .backupExported, .backupImported: "archivebox"

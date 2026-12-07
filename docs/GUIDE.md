@@ -80,6 +80,19 @@ is fixed at creation:
   record but not the private key, so it is marked for re-enrollment.
 - Keys created before this option existed keep their previous exportable behaviour.
 
+### Migration and rotation
+
+Clavis marks Ed25519, P-256, and RSA below 3072 bits as **Migration recommended**,
+because the 2026-12-01 NSA advisory lists them for replacement. Select the key and use
+**Generate Replacement Key…** to create an ECDSA P-384 key (or P-521 / RSA for legacy
+servers) with the same protection, policy, and approval settings.
+
+The old key is never deleted automatically. The sheet shows the new public key and a
+four-step checklist: add it to `authorized_keys`, sign in once, remove the old line, then
+delete the old key in Clavis. Secure Enclave and YubiKey P-256 keys are labelled
+**Hardware limited**; a replacement is a software P-384/P-521 key unless you move to
+hardware that supports P-384.
+
 ## Settings
 
 Settings is a tabbed window with **General**, **Agent**, **Approval**, **Security**, and

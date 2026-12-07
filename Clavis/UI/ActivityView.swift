@@ -24,7 +24,7 @@ private enum AuditFilter: String, CaseIterable, Identifiable {
         case .signing:
             return [.signApproved, .signDenied, .signTimedOut, .signFailed].contains(kind)
         case .keys:
-            return [.keyAdded, .keyRemoved, .keyImported, .keyPolicyChanged, .backupExported, .backupImported].contains(kind)
+            return [.keyAdded, .keyRemoved, .keyImported, .keyRotated, .keyPolicyChanged, .backupExported, .backupImported].contains(kind)
         case .system:
             return [.agentStarted, .agentStopped, .agentLocked, .agentUnlocked, .screenLocked, .notificationAction].contains(kind)
         }
@@ -159,7 +159,7 @@ struct ActivityView: View {
 
     private func color(for kind: AuditKind) -> Color {
         switch kind {
-        case .signApproved, .keyAdded, .keyImported, .backupExported, .backupImported, .agentStarted, .agentUnlocked:
+        case .signApproved, .keyAdded, .keyImported, .keyRotated, .backupExported, .backupImported, .agentStarted, .agentUnlocked:
             return .green
         case .signDenied, .signTimedOut, .signFailed, .keyRemoved:
             return .red

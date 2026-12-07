@@ -136,6 +136,17 @@ struct KeysView: View {
                         .font(.body.weight(.medium))
                         .foregroundStyle(isSelected ? Color.white : .primary)
                         .lineLimit(1)
+                    if record.migrationAdvice.level == .recommended {
+                        Text(L10n.t("建议迁移"))
+                            .font(.system(size: 9, weight: .semibold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .foregroundStyle(isSelected ? Color.white : Color.orange)
+                            .background(
+                                (isSelected ? Color.white.opacity(0.18) : Color.orange.opacity(0.14)),
+                                in: Capsule()
+                            )
+                    }
                     if record.needsReenrollment {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.caption2)

@@ -819,6 +819,7 @@ final class AppModel {
         notifyKeysChanged()
     }
 
+    @discardableResult
     func addSoftwareKey(
         kind: KeyKind,
         name: String,
@@ -828,7 +829,7 @@ final class AppModel {
         approvalMode: NotificationMode = .panelAndNotification,
         policyEditable: Bool = false,
         allowsExport: Bool = false
-    ) async throws {
+    ) async throws -> KeyRecord {
         let record: KeyRecord
         switch kind {
         case .softwareEd25519:
@@ -879,8 +880,10 @@ final class AppModel {
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
         notifyKeysChanged()
+        return record
     }
 
+    @discardableResult
     func addSoftwareRSAKey(
         bits: Int,
         name: String,
@@ -890,7 +893,7 @@ final class AppModel {
         approvalMode: NotificationMode = .panelAndNotification,
         policyEditable: Bool = false,
         allowsExport: Bool = false
-    ) async throws {
+    ) async throws -> KeyRecord {
         let record = try await keyStore.addSoftwareRSAKey(
             bits: bits,
             name: name,
@@ -904,6 +907,18 @@ final class AppModel {
         await audit.append(AuditEvent(kind: .keyAdded, keyName: record.name, keyFingerprint: record.fingerprint))
         await refresh()
         notifyKeysChanged()
+        return record
+    }
+
+    func recordKeyRotation(from source: KeyRecord, to replacement: KeyRecord) async {
+        await audit.append(
+            AuditEvent(
+                kind: .keyRotated,
+                keyName: replacement.name,
+                keyFingerprint: replacement.fingerprint,
+                detail: L10n.t("替代 %@（%@）", source.name, source.fingerprint)
+            )
+        )
     }
 
     func importKey(

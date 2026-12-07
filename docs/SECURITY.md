@@ -60,6 +60,10 @@ Ed25519 and 256-bit elliptic curves for replacement, and upstream OpenSSH has mo
 its default key generation to P-384. Ed25519, P-256, and RSA (3072 bits or more)
 remain supported for compatibility and transition, but are not the default choice.
 
+Clavis marks Ed25519, P-256, and RSA below 3072 bits for migration and can generate a
+P-384/P-521 replacement with the same policy. Rotation never deletes the old key; the
+user confirms the new key works before removing the old `authorized_keys` entry.
+
 ## Sandbox and entitlements
 
 ```

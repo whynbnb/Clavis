@@ -12,6 +12,7 @@ struct KeyDetailView: View {
     @State private var draftPolicy: KeyAccessPolicy = .ask
     @State private var draftApprovalMode: NotificationMode = .panelAndNotification
     @State private var policyRiskAccepted = false
+    @State private var showRotation = false
 
     init(record: KeyRecord) {
         self.record = record
@@ -32,6 +33,9 @@ struct KeyDetailView: View {
                 header
                 if record.needsReenrollment {
                     reenrollmentWarning
+                }
+                if record.migrationAdvice.level != .current {
+                    migrationCard
                 }
                 identityCard
                 policyCard
@@ -60,6 +64,10 @@ struct KeyDetailView: View {
         .onChange(of: record.accessPolicy) { _, _ in
             isEditingPolicy = false
             policyRiskAccepted = false
+        }
+        .sheet(isPresented: $showRotation) {
+            KeyRotationSheet(source: record)
+                .environment(\.locale, locale)
         }
     }
 
@@ -118,6 +126,56 @@ struct KeyDetailView: View {
         }
         .padding(14)
         .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var migrationCard: some View {
+        let advice = record.migrationAdvice
+        let tint = migrationTint(advice.level)
+        return Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Label("迁移建议", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.headline)
+                    Spacer()
+                    Text(advice.level.badgeTitle)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(tint.opacity(0.12), in: Capsule())
+                }
+                Text(advice.reason)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = advice.detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 10) {
+                    Button {
+                        showRotation = true
+                    } label: {
+                        Label("生成替代密钥…", systemImage: "plus.key")
+                    }
+                    .disabled(model.isBusy)
+                    Spacer()
+                    Text("旧密钥不会自动删除")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+    }
+
+    private func migrationTint(_ level: KeyMigrationLevel) -> Color {
+        switch level {
+        case .current: .green
+        case .recommended: .orange
+        case .transitional: .yellow
+        case .hardwareLimited: .teal
+        }
     }
 
     private var identityCard: some View {
