@@ -12,9 +12,18 @@ enum ApprovalCapacity {
     /// Requests the background agent will work on at once (including the
     /// LocalAuthentication step before a panel is shown).
     static let maxConcurrentRequests = 32
+    /// One client must not be able to occupy the whole queue. A single SSH
+    /// connection can pipeline many requests, so these are deliberately above
+    /// the normal one-at-a-time pattern but below the global caps.
+    static let maxPendingPerClient = 4
+    static let maxConcurrentPerClient = 8
 
     static func isOverloaded(_ count: Int, limit: Int) -> Bool {
         count >= limit
+    }
+
+    static func isClientOverloaded(_ count: Int, pending: Bool) -> Bool {
+        isOverloaded(count, limit: pending ? maxPendingPerClient : maxConcurrentPerClient)
     }
 }
 
@@ -209,6 +218,17 @@ final class ApprovalCenter {
                 detail: L10n.t("待确认的签名请求过多，请稍后重试")
             )
         }
+        guard !ApprovalCapacity.isClientOverloaded(
+            pendingCount(for: request.clientKey),
+            pending: true
+        ) else {
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("这个客户端待确认的请求过多，请稍后重试")
+            )
+        }
 
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -256,6 +276,15 @@ final class ApprovalCenter {
             // agent can finish the SSH request and the client is not left
             // waiting for a panel that will never appear.
             ClavisLog.ui.error("Refusing approval request: too many pending panels")
+            MenuBarState.shared.noteActivity()
+            remoteOutcomeHandler?(.deny(requestID: request.id))
+            return
+        }
+        guard !ApprovalCapacity.isClientOverloaded(
+            pendingCount(for: request.clientKey),
+            pending: true
+        ) else {
+            ClavisLog.ui.error("Refusing approval request: client queue is full")
             MenuBarState.shared.noteActivity()
             remoteOutcomeHandler?(.deny(requestID: request.id))
             return
@@ -507,6 +536,14 @@ final class ApprovalCenter {
     }
 
     // MARK: - Internals
+
+    private func pendingCount(for clientKey: String) -> Int {
+        pending.values.reduce(into: 0) { count, entry in
+            if entry.request.clientKey == clientKey {
+                count += 1
+            }
+        }
+    }
 
     private func resolve(
         requestID: UUID,

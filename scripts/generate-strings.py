@@ -753,6 +753,7 @@ T = {
 "旧密钥不会自动删除": "The old key is not deleted automatically",
 "替代 %@（%@）": "Replaces %@ (%@)",
 "已生成替代密钥": "Replacement key created",
+"这个客户端待确认的请求过多，请稍后重试": "Too many pending requests from this client. Try again shortly.",
 
 }
 

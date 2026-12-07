@@ -75,4 +75,19 @@ final class ApprovalPanelPolicyTests: XCTestCase {
         XCTAssertFalse(model.showsTimedButton)
         XCTAssertEqual(model.policyHint, L10n.t("YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过此步骤。"))
     }
+
+    func testClientLimitsStayBelowGlobalLimits() {
+        XCTAssertLessThan(
+            ApprovalCapacity.maxPendingPerClient,
+            ApprovalCapacity.maxPendingPanels
+        )
+        XCTAssertLessThan(
+            ApprovalCapacity.maxConcurrentPerClient,
+            ApprovalCapacity.maxConcurrentRequests
+        )
+        XCTAssertTrue(ApprovalCapacity.isClientOverloaded(4, pending: true))
+        XCTAssertFalse(ApprovalCapacity.isClientOverloaded(3, pending: true))
+        XCTAssertTrue(ApprovalCapacity.isClientOverloaded(8, pending: false))
+        XCTAssertFalse(ApprovalCapacity.isClientOverloaded(7, pending: false))
+    }
 }

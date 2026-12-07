@@ -49,6 +49,9 @@ The SSH socket is a transport, not the security boundary.
   only and never stored. Every signature requires the PIN, so PIV keys always use
   **Ask Every Time**.
 
+The agent caps queued approval work both globally and per client, so one process cannot
+fill every panel or consume the whole concurrency budget.
+
 Private-key export is opt-in per key at creation and immutable. A new software key is
 non-exportable by default; enabling export includes it in single-key OpenSSH export and
 encrypted backups. Single-key export writes a plaintext `openssh-key-v1` file with `0600`

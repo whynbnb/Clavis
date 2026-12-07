@@ -120,7 +120,7 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
 
-当前 88 个测试通过。
+当前 89 个测试通过。
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

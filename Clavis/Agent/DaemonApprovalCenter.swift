@@ -39,6 +39,9 @@ final class DaemonApprovalCenter {
     /// Requests currently being evaluated, including ones still in the
     /// automatic/authentication stages before they reach `pending`.
     private var inFlight = 0
+    /// In-flight requests per client, so one process cannot occupy the whole
+    /// concurrency budget.
+    private var clientInFlight: [String: Int] = [:]
 
     var settings: SettingsSnapshot
     @ObservationIgnored var send: (ControlMessage) -> Void = { _ in }
@@ -73,6 +76,7 @@ final class DaemonApprovalCenter {
     // MARK: - Request flow
 
     func request(_ request: SignRequest) async -> ApprovalDecision {
+        let clientKey = request.clientKey
         guard !ApprovalCapacity.isOverloaded(
             inFlight,
             limit: ApprovalCapacity.maxConcurrentRequests
@@ -85,8 +89,29 @@ final class DaemonApprovalCenter {
                 detail: L10n.t("待确认的签名请求过多，请稍后重试")
             )
         }
+        guard !ApprovalCapacity.isClientOverloaded(
+            clientInFlight[clientKey, default: 0],
+            pending: false
+        ) else {
+            ClavisLog.agent.error("Refusing approval request: client concurrency limit")
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("这个客户端待确认的请求过多，请稍后重试")
+            )
+        }
         inFlight += 1
-        defer { inFlight -= 1 }
+        clientInFlight[clientKey, default: 0] += 1
+        defer {
+            inFlight -= 1
+            let remaining = (clientInFlight[clientKey] ?? 1) - 1
+            if remaining <= 0 {
+                clientInFlight.removeValue(forKey: clientKey)
+            } else {
+                clientInFlight[clientKey] = remaining
+            }
+        }
 
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_AUTOAPPROVE"] == "1" {
