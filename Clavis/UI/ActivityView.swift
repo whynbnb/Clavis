@@ -24,7 +24,8 @@ private enum AuditFilter: String, CaseIterable, Identifiable {
         case .signing:
             return [.signApproved, .signDenied, .signTimedOut, .signFailed].contains(kind)
         case .keys:
-            return [.keyAdded, .keyRemoved, .keyImported, .keyRotated, .keyPolicyChanged, .backupExported, .backupImported].contains(kind)
+            return [.keyAdded, .keyRemoved, .keyImported, .keyRotated, .keyPolicyChanged,
+                    .certificateImported, .certificateRemoved, .backupExported, .backupImported].contains(kind)
         case .system:
             return [.agentStarted, .agentStopped, .agentLocked, .agentUnlocked, .screenLocked, .notificationAction].contains(kind)
         }

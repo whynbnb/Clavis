@@ -363,11 +363,6 @@ struct KeyDetailView: View {
                         Text("YubiKey 每次签名都需要 PIN；会话复用和不询问策略不会跳过 PIN。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                    }
-                    if record.kind == .yubikeyPIV {
-                        Text("YubiKey 固定为每次询问。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     } else if record.isPolicyEditable {
                         Text("此密钥允许修改访问策略与确认方式；点击「修改」调整，改动会记录到活动日志。")
                             .font(.caption)
@@ -634,7 +629,13 @@ struct KeyDetailView: View {
             return L10n.t("私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。")
         case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
             if record.resolvedAllowsExport {
+                if record.protection == .none {
+                    return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，当前未要求使用前认证。创建时已允许导出，可导出 OpenSSH 私钥并包含在加密备份中。")
+                }
                 return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时已允许导出，可导出 OpenSSH 私钥并包含在加密备份中。")
+            }
+            if record.protection == .none {
+                return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，当前未要求使用前认证。创建时未允许导出，备份只包含公钥和元数据。")
             }
             return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时未允许导出，备份只包含公钥和元数据。")
         case .yubikeyPIV:
