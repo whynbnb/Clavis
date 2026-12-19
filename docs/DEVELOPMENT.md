@@ -116,6 +116,7 @@ Unit tests cover:
 - Encrypted `openssh-key-v1` import with bcrypt_pbkdf and every `ssh -Q cipher` (AES-CBC/CTR/GCM, ChaCha20-Poly1305, 3DES-CBC)
 - OpenSSH private key export round-trip, including validation with system `ssh-keygen`
 - ML-DSA-44 + Ed25519 generation, sign/verify, import/export, backup restore, and two-way interoperability with system `ssh-keygen`
+- SSH certificate parsing, public-key binding, agent dual identities and certificate signing, backup persistence, and certificate type coverage for every key algorithm
 - Vendored libcrux (MIT) for ML-DSA-44 under `Clavis/Crypto/`
 - Per-key export permission defaults and immutability
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
@@ -132,7 +133,7 @@ Unit tests cover:
 - Menu bar modes, menu-bar approval flags, and the control-channel message format
 - Localization resources, format placeholders, and theme appearances
 
-127 tests currently pass.
+132 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

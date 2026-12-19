@@ -63,6 +63,11 @@ The SSH socket is a transport, not the security boundary.
 The agent caps queued approval work both globally and per client, so one process cannot
 fill every panel or consume the whole concurrency budget.
 
+SSH certificates are public-key metadata attached to a key record and must match the
+record's public key. The agent may offer the certificate identity, but signing still uses
+the underlying private key and goes through the same approval, local authentication, and
+policy checks. The server remains responsible for validating the certificate CA chain.
+
 Private-key export is opt-in per key at creation and immutable. A new software key is
 non-exportable by default; enabling export includes it in single-key OpenSSH export and
 encrypted backups. Single-key export writes a plaintext `openssh-key-v1` file with `0600`

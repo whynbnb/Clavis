@@ -32,6 +32,7 @@ struct BackupKey: Codable, Sendable {
     var isListedInAgent: Bool
     var pivSlot: String?
     var seed: Data?
+    var certificate: Data?
 
     init(record: KeyRecord, seed: Data?) {
         id = record.id
@@ -48,6 +49,7 @@ struct BackupKey: Codable, Sendable {
         isListedInAgent = record.isListedInAgent
         pivSlot = record.pivSlot
         self.seed = seed
+        certificate = record.certificate
     }
 
     var resolvedAllowsExport: Bool { allowsExport ?? true }

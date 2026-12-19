@@ -141,6 +141,8 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     /// Enclave key restored from a backup on another Mac).
     var needsReenrollment: Bool
     var lastUsedAt: Date?
+    /// Optional OpenSSH certificate blob (`*-cert.pub`) matching publicKeyBlob.
+    var certificate: Data?
 
     init(
         id: UUID = UUID(),
@@ -157,7 +159,8 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         isListedInAgent: Bool = true,
         pivSlot: String? = nil,
         needsReenrollment: Bool = false,
-        lastUsedAt: Date? = nil
+        lastUsedAt: Date? = nil,
+        certificate: Data? = nil
     ) {
         self.id = id
         self.name = name
@@ -174,10 +177,21 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         self.pivSlot = pivSlot
         self.needsReenrollment = needsReenrollment
         self.lastUsedAt = lastUsedAt
+        self.certificate = certificate
     }
 
     var isPolicyEditable: Bool { policyEditable ?? false }
     var resolvedApprovalMode: NotificationMode { approvalMode ?? .panelAndNotification }
+    var certificateInfo: SSHCertificateInfo? {
+        guard let certificate else { return nil }
+        return try? SSHCertificateParser.parse(blob: certificate)
+    }
+    /// Certificate blob only when it is well-formed and bound to this key.
+    var validCertificate: Data? {
+        guard let certificate, let info = certificateInfo,
+              info.publicKeyBlob == publicKeyBlob else { return nil }
+        return certificate
+    }
     var fingerprint: String { SSHKeyFormat.fingerprint(publicKeyBlob) }
     /// Derive the algorithm from the key blob so YubiKey PIV slots can hold
     /// P-256, P-384, or P-521 keys instead of assuming P-256.

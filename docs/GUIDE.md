@@ -71,6 +71,16 @@ Each key is created with an access policy and an approval mode. By default the k
 when adding the key to allow edits in the key details; changes are written to the
 activity log.
 
+
+In the key details you can import an OpenSSH certificate (`*-cert.pub`) that matches the
+current public key. Ed25519, ECDSA P-256/P-384/P-521, RSA, and ML-DSA-44 + Ed25519 user
+and host certificates are supported. Once attached, the agent offers both the plain key
+and the certificate identity so clients can use certificate authentication. Certificate
+metadata is stored with the key and included in encrypted backups. Clavis checks that the
+embedded public key matches the key and displays validity, principals, extensions, and
+the CA fingerprint; the server still validates the CA trust chain and certificate
+signature. Attaching a certificate does not bypass approval or local authentication.
+
 Software keys are **not exportable by default**. Enable **Allow exporting this key for
 migration** when adding the key if you need to move its private key later. This choice
 is fixed at creation:

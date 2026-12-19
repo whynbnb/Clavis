@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct KeyDetailView: View {
     @Environment(AppModel.self) private var model
@@ -13,6 +14,7 @@ struct KeyDetailView: View {
     @State private var draftApprovalMode: NotificationMode = .panelAndNotification
     @State private var policyRiskAccepted = false
     @State private var showRotation = false
+    @State private var showCertificateImporter = false
 
     init(record: KeyRecord) {
         self.record = record
@@ -40,6 +42,7 @@ struct KeyDetailView: View {
                 identityCard
                 policyCard
                 publicKeyCard
+                certificateCard
                 storageCard
                 actions
             }
@@ -68,6 +71,26 @@ struct KeyDetailView: View {
         .sheet(isPresented: $showRotation) {
             KeyRotationSheet(source: record)
                 .environment(\.locale, locale)
+        }
+        .fileImporter(
+            isPresented: $showCertificateImporter,
+            allowedContentTypes: [.data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    let text = try String(contentsOf: url, encoding: .utf8)
+                    Task { await model.importCertificate(text: text, for: record) }
+                } catch {
+                    model.report(L10n.t("无法导入证书"), error.localizedDescription)
+                }
+            case .failure(let error):
+                model.report(L10n.t("无法导入证书"), error.localizedDescription)
+            }
         }
     }
 
@@ -388,6 +411,146 @@ struct KeyDetailView: View {
                     .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
+    }
+
+    private var certificateCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("SSH 证书", systemImage: "checkmark.seal")
+                        .font(.headline)
+                    Spacer()
+                    if let certificate = record.validCertificate,
+                       let line = SSHCertificateParser.authorizedKeysLine(
+                           certificateBlob: certificate,
+                           comment: record.comment.isEmpty ? record.name : record.comment
+                       ) {
+                        CopyButton(text: line, label: L10n.t("复制证书"))
+                    }
+                }
+                if let certificate = record.certificate,
+                   let info = record.certificateInfo,
+                   certificate == record.validCertificate {
+                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+                        GridRow {
+                            fieldLabel("证书类型")
+                            Text("\(info.certificateTypeLabel) · \(info.algorithm.displayName)")
+                        }
+                        GridRow {
+                            fieldLabel("密钥 ID")
+                            Text(info.keyID.isEmpty ? L10n.t("无") : info.keyID)
+                                .textSelection(.enabled)
+                        }
+                        GridRow {
+                            fieldLabel("序列号")
+                            Text(String(info.serial))
+                                .foregroundStyle(.secondary)
+                        }
+                        GridRow {
+                            fieldLabel("主体")
+                            Text(info.principals.isEmpty
+                                 ? L10n.t("无")
+                                 : info.principals.joined(separator: ", "))
+                                .textSelection(.enabled)
+                        }
+                        GridRow {
+                            fieldLabel("有效期")
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(certificateValidityLabel(info))
+                                    .foregroundStyle(certificateValidityColor(info))
+                                Text(certificateValidityRange(info))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        GridRow {
+                            fieldLabel("签发 CA")
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(info.caAlgorithmName)
+                                Text(info.caFingerprint)
+                                    .font(.system(.caption2, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        if !info.extensions.isEmpty {
+                            GridRow {
+                                fieldLabel("扩展")
+                                Text(info.extensions.map(\.name).joined(separator: ", "))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        if !info.criticalOptions.isEmpty {
+                            GridRow {
+                                fieldLabel("关键选项")
+                                Text(info.criticalOptions.map(\.displayText).joined(separator: ", "))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    HStack {
+                        Button(role: .destructive) {
+                            Task { await model.removeCertificate(for: record) }
+                        } label: {
+                            Label("移除证书", systemImage: "trash")
+                        }
+                        Spacer()
+                        Button {
+                            showCertificateImporter = true
+                        } label: {
+                            Label("更换证书…", systemImage: "doc.badge.plus")
+                        }
+                    }
+                    Text("Agent 会同时提供密钥和证书身份；服务器仍会校验证书、有效期与 CA 信任链。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    if record.certificate != nil {
+                        Label("当前证书数据无效或与公钥不匹配。", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    Text("未导入证书。导入与当前公钥匹配的 OpenSSH 证书（如 id_ed25519-cert.pub）后，Agent 会同时提供密钥和证书身份。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button {
+                            showCertificateImporter = true
+                        } label: {
+                            Label("导入证书…", systemImage: "doc.badge.plus")
+                        }
+                        if record.certificate != nil {
+                            Button(role: .destructive) {
+                                Task { await model.removeCertificate(for: record) }
+                            } label: {
+                                Label("移除证书", systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func certificateValidityLabel(_ info: SSHCertificateInfo) -> String {
+        info.validity().label
+    }
+
+    private func certificateValidityColor(_ info: SSHCertificateInfo) -> Color {
+        switch info.validity() {
+        case .valid: .green
+        case .notYetValid: .orange
+        case .expired: .red
+        }
+    }
+
+    private func certificateValidityRange(_ info: SSHCertificateInfo) -> String {
+        let start = info.validAfterDate.map(L10n.date) ?? L10n.t("始终")
+        let end = info.validBeforeDate.map(L10n.date) ?? L10n.t("永久")
+        return "\(start) – \(end)"
     }
 
     private var storageCard: some View {

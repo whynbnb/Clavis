@@ -18,6 +18,7 @@
 "3072 位（过渡）" = "3072 bits (Transition)";
 "4096 位" = "4096 bits";
 "4096 位（过渡）" = "4096 bits (Transition)";
+"Agent 会同时提供密钥和证书身份；服务器仍会校验证书、有效期与 CA 信任链。" = "The agent offers both the key and certificate identities; the server still validates the certificate, validity period, and CA trust chain.";
 "Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。" = "The agent runs only while Clavis is running. Quitting Clavis stops signing; this mode cannot keep running after the app closes and does not support “Quit After Use”.";
 "Agent 已停止" = "Agent Stopped";
 "Agent 已启动" = "Agent Started";
@@ -129,6 +130,8 @@
 "RSA（过渡）" = "RSA (Transition)";
 "SSH 监听在独立的后台进程中运行。关闭主窗口或选择「用完自动退出」只会结束界面进程，签名服务不会中断；下一次需要确认时会自动唤醒界面。" = "SSH listening runs in a separate background process. Closing the main window or choosing “Quit After Use” only ends the interface process; signing stays available, and the interface is woken automatically when the next approval is needed.";
 "SSH 签名请求" = "SSH Signature Request";
+"SSH 证书" = "SSH Certificate";
+"SSH 证书格式无效。" = "Invalid SSH certificate format.";
 "SSH 配置" = "SSH Config";
 "SSH 配置（~/.ssh/config）" = "SSH Config (~/.ssh/config)";
 "Secure Enclave 只支持 P-256，无法就地升级算法。" = "Secure Enclave supports only P-256, so it cannot be upgraded in place.";
@@ -168,6 +171,7 @@
 "不可导出" = "Not exportable";
 "不在 agent 中列出，并拒绝所有签名请求。" = "Not listed by the agent; all signature requests are denied.";
 "不支持的 ECDSA 曲线。" = "Unsupported ECDSA curve.";
+"不支持的 SSH 证书类型：%@。" = "Unsupported SSH certificate type: %@.";
 "不支持的密钥类型。" = "Unsupported key type.";
 "不支持的软件密钥类型。" = "Unsupported software key type.";
 "不是 OpenSSH 私钥格式。" = "Not an OpenSSH private key.";
@@ -179,6 +183,8 @@
 "两次输入不一致。" = "Passphrases do not match.";
 "临时" = "Temporary";
 "临时允许" = "Provisional";
+"主体" = "Principals";
+"主机证书" = "Host certificate";
 "主题" = "Theme";
 "之后可在密钥详情中修改确认方式与访问策略。" = "You can change the approval mode and access policy in the key details later.";
 "之后可在密钥详情中点击「修改」调整；改动会写入活动日志。" = "You can later click Edit in the key details; changes are written to the activity log.";
@@ -227,6 +233,7 @@
 "公钥与记录不匹配，已拒绝签名。" = "The public key does not match the record; signing was refused.";
 "关于" = "About";
 "关于 Clavis" = "About Clavis";
+"关键选项" = "Critical Options";
 "关闭" = "Off";
 "关闭后不会发送签名前的询问通知；仅使用通知确认的密钥会回退到确认窗口。连接成功通知由下方单独开关控制。" = "When off, approval notifications are not sent before signing; keys configured for notification-only approval fall back to the approval panel. Connection-success notifications remain controlled by their own switch below.";
 "关闭后，客户端看不到这个密钥，请求也会被拒绝。适合只偶尔使用的密钥。" = "When off, clients cannot see this key and requests are denied. Ideal for keys you rarely use.";
@@ -304,6 +311,7 @@
 "在旧 Mac 上删除密钥、备份文件和 shell 配置中的 SSH_AUTH_SOCK。" = "On the old Mac, delete the keys, backup files, and SSH_AUTH_SOCK from your shell configuration.";
 "备份" = "Backup";
 "备份与迁移" = "Backup & Migration";
+"备份中的证书公钥与密钥不匹配。" = "The certificate public key in the backup does not match the key.";
 "备份中缺少私钥材料。" = "The backup is missing private key material.";
 "备份使用了不安全的密钥派生参数，已拒绝。" = "The backup uses unsafe key-derivation parameters and was rejected.";
 "备份内容损坏或口令错误。" = "The backup is corrupt or the passphrase is wrong.";
@@ -324,11 +332,13 @@
 "复制命令" = "Copy Command";
 "复制指纹" = "Copy Fingerprint";
 "复制新公钥" = "Copy New Public Key";
+"复制证书" = "Copy Certificate";
 "外观" = "Appearance";
 "失败" = "Failed";
 "好" = "OK";
 "如果切换失败，请把 Clavis 移到「应用程序」文件夹，并在系统设置的「登录项与扩展」中允许 Clavis。Clavis 不会修改或清除其他 App 的登录项。" = "If a switch fails, move Clavis to the Applications folder and allow Clavis in System Settings → Login Items & Extensions. Clavis never changes or removes other apps’ login items.";
 "如果服务器仅支持 RSA，可以继续使用；否则建议规划迁移。" = "Keep it if the server only supports RSA; otherwise plan a migration.";
+"始终" = "Always";
 "存储与迁移" = "Storage & Migration";
 "安全" = "Security";
 "安全模型" = "Security Model";
@@ -340,6 +350,7 @@
 "客户端" = "Client";
 "客户端识别" = "Client Identification";
 "密钥" = "Keys";
+"密钥 ID" = "Key ID";
 "密钥「%@」工作正常。" = "Key “%@” is working correctly.";
 "密钥不在钥匙串中，可能已被删除。" = "The key is not in the Keychain and may have been deleted.";
 "密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。" = "The key will be permanently deleted from the Keychain. This cannot be undone. Make sure you have a backup.";
@@ -357,6 +368,7 @@
 "导入备份" = "Import Backup";
 "导入的 %@ 密钥" = "Imported %@ key";
 "导入结果" = "Import Results";
+"导入证书…" = "Import Certificate…";
 "导出 OpenSSH 私钥…" = "Export OpenSSH Private Key…";
 "导出 RSA 私钥" = "Export RSA private key";
 "导出 authorized_keys" = "Export authorized_keys";
@@ -369,6 +381,7 @@
 "导出文件是明文私钥，权限会设为 0600。仅用于迁移；使用后请妥善保管或删除。" = "The exported file is a plaintext private key with permissions set to 0600. Use it only for migration; store it securely or delete it afterwards.";
 "导出时可能为每个允许导出的软件密钥触发一次 Touch ID / 密码验证。" = "Export may trigger one Touch ID / password prompt per exportable software key.";
 "导出私钥：%@" = "Export private key: %@";
+"尚未生效" = "Not yet valid";
 "屏幕已锁定" = "Screen Locked";
 "屏幕已锁定，agent 已暂停" = "Screen locked; agent paused";
 "屏幕锁定时锁定 Agent" = "Lock the agent when the screen locks";
@@ -386,10 +399,12 @@
 "已生成替代密钥" = "Replacement key created";
 "已认证：Clavis 可以读取钥匙串中的软件密钥。" = "Authenticated: Clavis can read software keys from the keychain.";
 "已跳过" = "Skipped";
+"已过期" = "Expired";
 "已选择其他认证方式" = "Another authentication method was selected";
 "已锁定" = "Locked";
 "常见应用" = "Common Apps";
 "常驻菜单栏" = "Always in Menu Bar";
+"序列号" = "Serial";
 "应用内 Agent 运行中" = "In-app agent running";
 "应用内临时 Agent 已停止" = "Temporary in-app agent stopped";
 "应用内临时 Agent 已启动" = "Temporary in-app agent started";
@@ -413,10 +428,12 @@
 "当前 Agent 在应用进程内运行（Xcode 调试或后台进程未启动）。关闭界面会停止 Agent；「用完自动退出」会保留界面继续监听。" = "The agent is running in-app (Xcode debug mode or the background process did not start). Quitting the interface stops the agent; “Quit After Use” keeps the interface running so signing continues.";
 "当前同时选择了「不要求认证」和「不询问」：签名将完全不经过任何确认。" = "“No Authentication” and “Don't Ask” are both selected: signatures will have no confirmation at all.";
 "当前密钥" = "Current Key";
+"当前有效" = "Currently valid";
 "当前构建无法持久化 Secure Enclave 密钥。" = "This build cannot persist Secure Enclave keys.";
 "当前策略为不询问；此面板只会因 YubiKey PIN 出现。" = "The current policy is Don't Ask; this panel only appears for a YubiKey PIN.";
 "当前认证方式为「不要求认证」：保存后签名将完全不经过确认。" = "This key uses “No Authentication”: after saving, signatures will have no confirmation at all.";
 "当前认证方式为「不要求认证」：签名将完全不经过确认。" = "Authentication is set to “No authentication”: signatures will not be confirmed at all.";
+"当前证书数据无效或与公钥不匹配。" = "The current certificate is invalid or does not match the public key.";
 "待确认的签名请求过多，请稍后重试" = "Too many signature requests are waiting for approval. Try again shortly.";
 "待签名数据" = "Data to Sign";
 "待签名数据过大。" = "Signature request data is too large.";
@@ -427,6 +444,7 @@
 "打开登录项设置" = "Open Login Items Settings";
 "打开系统设置" = "Open System Settings";
 "打开设置" = "Open Settings";
+"扩展" = "Extensions";
 "扫描 PIV 槽位" = "Scan PIV Slots";
 "把 Clavis 接入终端、GUI 应用和 ~/.ssh/config。" = "Connect Clavis to your terminal, GUI apps, and ~/.ssh/config.";
 "把下面一行加入 ~/.zshrc 或 ~/.bashrc，然后新开终端。Clavis 的 socket 位于 App Sandbox 容器内，权限为 0600。" = "Add the line below to ~/.zshrc or ~/.bashrc, then open a new terminal. Clavis's socket lives inside the App Sandbox container with mode 0600.";
@@ -444,6 +462,7 @@
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
 "文件权限已设为 0600。请立即移动到安全位置，迁移完成后删除。" = "File permissions were set to 0600. Move it to a secure location immediately and delete it after migration.";
 "新密钥优先 ECDSA P-384/P-521。2026-12-01 NSA 建议已将 Ed25519 与 256 位椭圆曲线列入需替换清单；Ed25519、P-256 与 RSA 仅作兼容或过渡。" = "Prefer ECDSA P-384/P-521 for new keys. The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; Ed25519, P-256, and RSA remain only for compatibility or transition.";
+"无" = "None";
 "无法保存密钥" = "Unable to Save Key";
 "无法保存密钥设置" = "Unable to Save Key Settings";
 "无法删除密钥" = "Unable to Delete Key";
@@ -451,11 +470,13 @@
 "无法启动 Clavis 界面，签名请求已拒绝" = "Could not launch the Clavis interface; the signature request was denied";
 "无法完成认证" = "Authentication Failed";
 "无法导入密钥：%@" = "Unable to import key: %@";
+"无法导入证书" = "Could Not Import Certificate";
 "无法导出私钥" = "Unable to Export Private Key";
 "无法打开 PIV 应用：%@" = "Unable to open the PIV application: %@";
 "无法生成 ML-DSA-44 随机数。" = "Could not generate ML-DSA-44 randomness.";
 "无法生成 OpenSSH 私钥，密钥数据可能已损坏。" = "Could not generate the OpenSSH private key; the key data may be damaged.";
 "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "Could not register the background agent (%@). Allow Clavis in System Settings → Login Items & Extensions.";
+"无法移除证书" = "Could Not Remove Certificate";
 "无法解密私钥：口令派生参数无效。" = "Could not decrypt the private key: invalid passphrase derivation parameters.";
 "无法解密私钥：派生密钥长度不正确。" = "Could not decrypt the private key: derived key length is invalid.";
 "无法解锁" = "Unable to Unlock";
@@ -478,6 +499,7 @@
 "暂不支持 PKCS#8 密钥算法：%@。" = "Unsupported PKCS#8 key algorithm: %@.";
 "曲线" = "Curve";
 "更多" = "More";
+"更换证书…" = "Replace Certificate…";
 "更改语言后会立即生效，所有窗口和确认面板都会同步切换。" = "Changes take effect immediately across all windows and approval panels.";
 "更高的安全强度，但签名和密钥略大；确认服务器和客户端支持 ecdsa-sha2-nistp521。" = "Higher security, with slightly larger keys and signatures; confirm the server and client support ecdsa-sha2-nistp521.";
 "替代 %@（%@）" = "Replaces %@ (%@)";
@@ -487,12 +509,15 @@
 "最近使用" = "Last Used";
 "最近活动" = "Recent Activity";
 "有 %@ 个签名请求等待确认。" = "%@ signature request(s) waiting for approval.";
+"有效期" = "Validity";
 "有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 未连接时会保留界面进程，避免中断签名。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while. If the background agent is not connected, the interface process stays alive so signing is not interrupted.";
 "有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。" = "Show the menu bar icon for signature requests or actions, then hide it automatically after a while.";
 "服务器和客户端也需要支持 ssh-mldsa44-ed25519；旧系统请继续使用 ECDSA P-384/P-521。" = "The server and client must also support ssh-mldsa44-ed25519; keep using ECDSA P-384/P-521 for older systems.";
 "未加密私钥的 KDF 应为 none。" = "An unencrypted private key must use the none KDF.";
+"未导入证书。导入与当前公钥匹配的 OpenSSH 证书（如 id_ed25519-cert.pub）后，Agent 会同时提供密钥和证书身份。" = "No certificate imported. After importing an OpenSSH certificate (such as id_ed25519-cert.pub) that matches this public key, the agent will offer both the key and certificate identities.";
 "未找到后台 Agent 登录项，请把 Clavis 放在「应用程序」文件夹后重试。" = "The background agent login item was not found. Move Clavis to the Applications folder and try again.";
 "未知" = "Unknown";
+"未知算法" = "Unknown algorithm";
 "未知通知操作" = "Unknown notification action";
 "未知错误" = "Unknown error";
 "未能获得钥匙串访问权限。请在系统提示中输入登录密码并允许访问。" = "Could not obtain keychain access. Enter your login password and allow access in the system prompt.";
@@ -534,6 +559,7 @@
 "每次签名都显示确认面板。" = "Show the approval panel for every signature.";
 "每次签名都要求 Touch ID；如果重新录入指纹，密钥会失效。" = "Touch ID is required for every signature; re-enrolling fingerprints invalidates the key.";
 "每次询问" = "Ask Every Time";
+"永久" = "Forever";
 "没有匹配的密钥" = "No Matching Keys";
 "没有找到带公钥的 PIV 槽位。" = "No PIV slots with a public key were found.";
 "没有检测到 YubiKey 或兼容的 PIV 智能卡。" = "No YubiKey or compatible PIV smart card was detected.";
@@ -566,6 +592,7 @@
 "用户在通知面板中拒绝" = "Denied by the user in the notification panel";
 "用户在面板中拒绝" = "Denied by the user in the panel";
 "用户拒绝" = "Denied by the user";
+"用户证书" = "User certificate";
 "用新密钥完成一次登录，确认服务器接受它。" = "Sign in once with the new key to confirm the server accepts it.";
 "界面已关闭" = "Interface closed";
 "界面退出" = "Interface quit";
@@ -597,6 +624,7 @@
 "私钥已导出" = "Private Key Exported";
 "私钥校验码不一致。" = "Private key checksum mismatch.";
 "私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。" = "The private key is generated by the Secure Enclave and bound to this Mac; Clavis cannot read or export it. Encrypted backups contain only the public key and metadata. Moving to a new Mac requires generating a new key and updating the server.";
+"移除证书" = "Remove Certificate";
 "窗口 + 通知" = "Panel + Notification";
 "立即暂停所有签名" = "Pause all signing now";
 "立即锁定" = "Lock Now";
@@ -606,6 +634,7 @@
 "策略在创建后锁定为只读。" = "The policy is locked to read-only after creation.";
 "策略：不询问" = "Policy: Don't Ask";
 "筛选" = "Filter";
+"签发 CA" = "Signing CA";
 "签名" = "Signing";
 "签名、拒绝、锁定和备份事件写入本地日志。" = "Signing, denial, locking, and backup events are written to a local log.";
 "签名、拒绝、锁定和备份操作会记录在这里。日志不包含私钥或待签名数据。" = "Signing, denial, locking, and backup actions are recorded here. The log contains no private keys or data being signed.";
@@ -660,6 +689,12 @@
 "设置" = "Settings";
 "访问策略与确认方式" = "Access Policy & Approval Mode";
 "访问策略已更改" = "Access Policy Changed";
+"证书公钥与私钥不匹配。" = "The certificate public key does not match the private key.";
+"证书公钥与该密钥不匹配。" = "The certificate public key does not match this key.";
+"证书已导入" = "Certificate Imported";
+"证书已移除" = "Certificate Removed";
+"证书签名密钥无效。" = "Invalid certificate signing key.";
+"证书类型" = "Certificate Type";
 "询问通知" = "Approval Notifications";
 "询问通知和连接成功通知共用系统通知权限与声音设置。" = "Approval notifications and connection-success notifications share the system notification permission and sound setting.";
 "询问通知用于在签名前请求你允许；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。" = "Approval notifications ask for permission before signing; clicking “Allow” still requires Touch ID / login-password authentication. Disabled notifications or timeouts deny automatically.";
@@ -709,6 +744,7 @@
 "这不是有效的 Clavis 备份文件。" = "This is not a valid Clavis backup file.";
 "这个 YubiKey 密钥已经添加。" = "This YubiKey key has already been added.";
 "这个客户端待确认的请求过多，请稍后重试" = "Too many pending requests from this client. Try again shortly.";
+"这个密钥已经不存在。" = "This key no longer exists.";
 "这个密钥已经存在。" = "This key already exists.";
 "这个密钥需要重新登记" = "This Key Needs Re-enrollment";
 "这个请求已经结束，未执行任何操作。" = "This request has ended; no action was taken.";

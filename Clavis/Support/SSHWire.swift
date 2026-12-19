@@ -92,6 +92,11 @@ struct SSHReader {
         return bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self).bigEndian }
     }
 
+    mutating func readUInt64() throws -> UInt64 {
+        let bytes = try take(8)
+        return bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self).bigEndian }
+    }
+
     mutating func readString() throws -> Data {
         let length = try readUInt32()
         guard length <= 32 * 1024 * 1024 else { throw SSHWireError.stringTooLarge }

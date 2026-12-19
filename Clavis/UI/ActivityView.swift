@@ -159,9 +159,9 @@ struct ActivityView: View {
 
     private func color(for kind: AuditKind) -> Color {
         switch kind {
-        case .signApproved, .keyAdded, .keyImported, .keyRotated, .backupExported, .backupImported, .agentStarted, .agentUnlocked:
+        case .signApproved, .keyAdded, .keyImported, .keyRotated, .certificateImported, .backupExported, .backupImported, .agentStarted, .agentUnlocked:
             return .green
-        case .signDenied, .signTimedOut, .signFailed, .keyRemoved:
+        case .signDenied, .signTimedOut, .signFailed, .keyRemoved, .certificateRemoved:
             return .red
         case .agentLocked, .screenLocked, .agentStopped, .keyPolicyChanged:
             return .orange

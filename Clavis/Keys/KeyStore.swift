@@ -74,7 +74,36 @@ actor KeyStore {
     }
 
     func record(matchingKeyBlob blob: Data) -> KeyRecord? {
-        records.first { $0.publicKeyBlob == blob }
+        records.first { $0.publicKeyBlob == blob || $0.validCertificate == blob }
+    }
+
+    @discardableResult
+    func attachCertificate(pem: String, to id: UUID) throws -> KeyRecord {
+        let certificate = try SSHCertificateParser.parse(pem: pem)
+        return try mutate {
+            guard let index = records.firstIndex(where: { $0.id == id }) else {
+                throw KeychainError.invalidImportedKey(L10n.t("这个密钥已经不存在。"))
+            }
+            guard certificate.publicKeyBlob == records[index].publicKeyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("证书公钥与该密钥不匹配。"))
+            }
+            records[index].certificate = certificate.blob
+            return (records[index], true)
+        }
+    }
+
+    @discardableResult
+    func removeCertificate(id: UUID) throws -> KeyRecord? {
+        try mutate {
+            guard let index = records.firstIndex(where: { $0.id == id }) else {
+                return (nil, false)
+            }
+            guard records[index].certificate != nil else {
+                return (records[index], false)
+            }
+            records[index].certificate = nil
+            return (records[index], true)
+        }
     }
 
     // MARK: - Mutations
@@ -427,6 +456,7 @@ actor KeyStore {
         sanitized.pivSlot = existing.pivSlot
         sanitized.needsReenrollment = existing.needsReenrollment
         sanitized.lastUsedAt = existing.lastUsedAt
+        sanitized.certificate = existing.certificate
         return sanitized
     }
 
@@ -639,6 +669,12 @@ actor KeyStore {
                     needsReenrollment = false
                 }
 
+                if let certificate = key.certificate {
+                    guard let info = try? SSHCertificateParser.parse(blob: certificate),
+                          info.publicKeyBlob == key.publicKeyBlob else {
+                        throw KeychainError.invalidImportedKey(L10n.t("备份中的证书公钥与密钥不匹配。"))
+                    }
+                }
                 let restoredProtection: KeyProtection =
                     key.kind == .secureEnclaveP256 && key.protection == .none
                         ? .userPresence
@@ -657,7 +693,8 @@ actor KeyStore {
                     allowsExport: key.allowsExport,
                     isListedInAgent: key.isListedInAgent,
                     pivSlot: key.pivSlot,
-                    needsReenrollment: needsReenrollment
+                    needsReenrollment: needsReenrollment,
+                    certificate: key.certificate
                 )
                 records.append(record)
                 return (.imported(needsReenrollment: needsReenrollment), true)

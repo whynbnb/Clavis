@@ -1130,6 +1130,40 @@ final class AppModel {
         notifyKeysChanged()
     }
 
+    func importCertificate(text: String, for record: KeyRecord) async {
+        do {
+            let updated = try await keyStore.attachCertificate(pem: text, to: record.id)
+            await audit.append(
+                AuditEvent(
+                    kind: .certificateImported,
+                    keyName: updated.name,
+                    keyFingerprint: updated.fingerprint
+                )
+            )
+            await refresh()
+            notifyKeysChanged()
+        } catch {
+            report(L10n.t("无法导入证书"), error.localizedDescription)
+        }
+    }
+
+    func removeCertificate(for record: KeyRecord) async {
+        do {
+            guard try await keyStore.removeCertificate(id: record.id) != nil else { return }
+            await audit.append(
+                AuditEvent(
+                    kind: .certificateRemoved,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint
+                )
+            )
+            await refresh()
+            notifyKeysChanged()
+        } catch {
+            report(L10n.t("无法移除证书"), error.localizedDescription)
+        }
+    }
+
     func deleteKey(_ record: KeyRecord) async {
         do {
             try await keyStore.delete(id: record.id)

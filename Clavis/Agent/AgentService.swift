@@ -36,9 +36,15 @@ actor AgentService {
         case .requestIdentities:
             if locked { return AgentProtocol.identitiesAnswer([]) }
             let records = await keyStore.listedIdentities()
-            return AgentProtocol.identitiesAnswer(
-                records.map { ($0.publicKeyBlob, $0.comment.isEmpty ? $0.name : $0.comment) }
-            )
+            var identities: [(blob: Data, comment: String)] = []
+            for record in records {
+                let comment = record.comment.isEmpty ? record.name : record.comment
+                identities.append((record.publicKeyBlob, comment))
+                if let certificate = record.validCertificate {
+                    identities.append((certificate, comment))
+                }
+            }
+            return AgentProtocol.identitiesAnswer(identities)
 
         case let .sign(signRequest):
             return await handleSign(signRequest, client: client)
@@ -153,6 +159,7 @@ actor AgentService {
             return AgentProtocol.failure
         }
 
+        let requestedViaCertificate = signRequest.keyBlob != record.publicKeyBlob
         let request = SignRequest(
             record: record,
             client: client,
@@ -196,6 +203,7 @@ actor AgentService {
         }
         guard let current = await keyStore.record(id: record.id),
               current.publicKeyBlob == record.publicKeyBlob,
+              !requestedViaCertificate || current.validCertificate == signRequest.keyBlob,
               current.isListedInAgent,
               current.isUsable,
               current.accessPolicy != .deny else {
