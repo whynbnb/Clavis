@@ -337,6 +337,8 @@ T = {
 "确认与认证": "Approval & Authentication",
 "确认方式": "Approval Mode",
 "询问通知": "Approval Notifications",
+"启用询问通知": "Enable Approval Notifications",
+"关闭后不会发送签名前的询问通知；仅使用通知确认的密钥会回退到确认窗口。连接成功通知由下方单独开关控制。": "When off, approval notifications are not sent before signing; keys configured for notification-only approval fall back to the approval panel. Connection-success notifications remain controlled by their own switch below.",
 "询问通知用于在签名前请求你允许；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。": "Approval notifications ask for permission before signing; clicking “Allow” still requires Touch ID / login-password authentication. Disabled notifications or timeouts deny automatically.",
 "应用在前台时也发送询问通知": "Also send approval notifications while the app is in the foreground",
 "只影响签名前的询问通知；连接成功通知在下方单独控制。": "Only affects notifications sent to ask for approval; connection-success notifications are controlled separately below.",

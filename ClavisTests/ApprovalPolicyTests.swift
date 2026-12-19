@@ -269,6 +269,52 @@ final class ApprovalPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testAutoLockSettingChangesNotifyAndSnapshotReflectsThem() {
+        let suiteName = "ClavisAutoLockSyncTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = SettingsStore(defaults: defaults)
+        var changes = 0
+        store.onChange = { changes += 1 }
+
+        store.lockOnScreenLock = false
+        XCTAssertEqual(changes, 1)
+        XCTAssertFalse(store.snapshot.lockOnScreenLock)
+        XCTAssertTrue(store.snapshot.lockOnSleep)
+
+        store.lockOnSleep = false
+        XCTAssertEqual(changes, 2)
+        XCTAssertFalse(store.snapshot.lockOnSleep)
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertFalse(reloaded.lockOnScreenLock)
+        XCTAssertFalse(reloaded.lockOnSleep)
+    }
+
+    @MainActor
+    func testApprovalNotificationSwitchPersistsAndNotifies() {
+        let suiteName = "ClavisApprovalNotificationTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = SettingsStore(defaults: defaults)
+        var changes = 0
+        store.onChange = { changes += 1 }
+        XCTAssertTrue(store.notificationsEnabled)
+        store.notificationsEnabled = false
+        XCTAssertEqual(changes, 1)
+        XCTAssertFalse(store.snapshot.notificationsEnabled)
+        XCTAssertTrue(store.notifyOnSignSuccess)
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertFalse(reloaded.notificationsEnabled)
+        XCTAssertTrue(reloaded.notifyOnSignSuccess)
+    }
+
+    @MainActor
     func testSignSuccessNotificationDefaultsOnAndPersists() {
         let suiteName = "ClavisSignSuccessNotificationTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

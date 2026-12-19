@@ -1554,10 +1554,12 @@ final class AppModel {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in
-                self?.refreshLaunchAtLogin()
-                self?.refreshBackgroundAgentLoginStatus()
-                self?.refreshKeychainAuthenticationState(force: true)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.refreshLaunchAtLogin()
+                self.refreshBackgroundAgentLoginStatus()
+                self.refreshKeychainAuthenticationState(force: true)
+                await self.refreshNotificationStatus()
             }
         })
     }

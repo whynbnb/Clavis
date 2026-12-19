@@ -154,8 +154,18 @@ final class SettingsStore {
     var approvalTimeout: Double { didSet { defaults.set(approvalTimeout, forKey: Keys.approvalTimeout); notifyChange() } }
     var sessionGrantDuration: Double { didSet { defaults.set(sessionGrantDuration, forKey: Keys.sessionGrantDuration); notifyChange() } }
     var allowPasswordFallback: Bool { didSet { defaults.set(allowPasswordFallback, forKey: Keys.allowPasswordFallback); notifyChange() } }
-    var lockOnScreenLock: Bool { didSet { defaults.set(lockOnScreenLock, forKey: Keys.lockOnScreenLock) } }
-    var lockOnSleep: Bool { didSet { defaults.set(lockOnSleep, forKey: Keys.lockOnSleep) } }
+    var lockOnScreenLock: Bool {
+        didSet {
+            defaults.set(lockOnScreenLock, forKey: Keys.lockOnScreenLock)
+            notifyChange()
+        }
+    }
+    var lockOnSleep: Bool {
+        didSet {
+            defaults.set(lockOnSleep, forKey: Keys.lockOnSleep)
+            notifyChange()
+        }
+    }
     var menuBarMode: MenuBarMode {
         didSet {
             defaults.set(menuBarMode.rawValue, forKey: Keys.menuBarMode)

@@ -204,6 +204,7 @@
 "关于" = "About";
 "关于 Clavis" = "About Clavis";
 "关闭" = "Off";
+"关闭后不会发送签名前的询问通知；仅使用通知确认的密钥会回退到确认窗口。连接成功通知由下方单独开关控制。" = "When off, approval notifications are not sent before signing; keys configured for notification-only approval fall back to the approval panel. Connection-success notifications remain controlled by their own switch below.";
 "关闭后，客户端看不到这个密钥，请求也会被拒绝。适合只偶尔使用的密钥。" = "When off, clients cannot see this key and requests are denied. Ideal for keys you rarely use.";
 "兼容旧系统：仍可正常使用，但不再作为新密钥首选。" = "Compatible with older systems: still works, but no longer preferred for new keys.";
 "再次输入" = "Enter again";
@@ -266,6 +267,7 @@
 "启动时不会自动弹出登录钥匙串密码框；需要授权时只在菜单栏显示未认证状态，由你主动触发认证。" = "Startup never shows a login-keychain password prompt automatically; when authorization is needed the menu bar shows a not-authenticated state and you trigger it yourself.";
 "启用" = "Start";
 "启用系统通知" = "Enable Notifications";
+"启用询问通知" = "Enable Approval Notifications";
 "回到 Clavis 删除旧密钥「%@」。" = "Return to Clavis and delete the old key “%@”.";
 "在 agent 中列出这个密钥" = "List this key in the agent";
 "在 ~/.ssh/config 中移除它们的 IdentityAgent，让 Clavis 接管。" = "Remove their IdentityAgent entries from ~/.ssh/config so Clavis can take over.";
