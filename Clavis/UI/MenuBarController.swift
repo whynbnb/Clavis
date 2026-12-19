@@ -345,8 +345,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             // bootstrap it again.
             DaemonLauncher.requestShutdown()
         }
-        // Release the single-instance lock so the replacement process can take
-        // over before this one finishes terminating.
+        // Release the in-process socket and single-instance lock so the
+        // replacement process can take over before this one exits.
+        model.prepareForRestart()
         SingleInstanceGuard.release()
 
         let configuration = NSWorkspace.OpenConfiguration()

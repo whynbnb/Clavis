@@ -400,10 +400,12 @@ final class AppModel {
             _ = control.send(ControlMessage(kind: .shutdown))
         }
         control.disconnect(reconnect: false)
+        if Task.isCancelled { return }
         if daemonWasRunning || DaemonLauncher.daemonPID() != nil {
             DaemonLauncher.requestShutdown()
             await DaemonLauncher.waitUntilStopped(timeout: 2)
         }
+        if Task.isCancelled { return }
         usingDaemon = false
         daemonConnected = false
         if settings.agentEnabled {
@@ -411,6 +413,7 @@ final class AppModel {
         } else {
             stopLocalAgent()
         }
+        if Task.isCancelled { return }
         // A registered login item would relaunch the daemon at the next login,
         // which contradicts “in-app only”. Only Clavis's own item is touched.
         // This runs after the local socket starts because BTM can be slow.
@@ -422,16 +425,19 @@ final class AppModel {
     /// handshake succeeds.
     private func enterBackgroundRuntime() async {
         if await control.connect(timeout: 0.5) {
+            if Task.isCancelled { return }
             usingDaemon = true
             daemonConnected = true
             applyDaemonSettings()
             return
         }
+        if Task.isCancelled { return }
 
         // A daemon left behind by an older copy/build cannot pass the control
         // handshake. Retire it and wait for its sockets to be released.
         if DaemonLauncher.retireStaleDaemonIfNeeded() {
             await DaemonLauncher.waitUntilStopped(timeout: 2)
+            if Task.isCancelled { return }
         }
 
         usingDaemon = false
@@ -448,6 +454,7 @@ final class AppModel {
     /// being relaunched, so re-register it once to bootstrap it again.
     private func bootstrapBackgroundAgent() async {
         let status = await LoginItemWorker.shared.status(.backgroundAgent)
+        guard !Task.isCancelled else { return }
         switch status {
         case .enabled:
             if !DaemonLauncher.isRunning() {
@@ -459,7 +466,9 @@ final class AppModel {
             }
             if !DaemonLauncher.isRunning() {
                 _ = await setBackgroundAgentRegistered(false)
+                guard !Task.isCancelled else { return }
                 try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
                 _ = await setBackgroundAgentRegistered(true)
             }
         case .notRegistered:
@@ -487,8 +496,10 @@ final class AppModel {
 
         let deadline = Date().addingTimeInterval(8)
         while Date() < deadline, !control.connected {
+            guard !Task.isCancelled else { return }
             try? await Task.sleep(for: .milliseconds(200))
         }
+        if Task.isCancelled { return }
         if control.connected {
             usingDaemon = true
             daemonConnected = true
@@ -617,6 +628,14 @@ final class AppModel {
         Task { await audit.append(AuditEvent(kind: .agentStopped, detail: L10n.t("应用内临时 Agent 已停止"))) }
     }
 
+    /// Release the in-process socket before the replacement process launches;
+    /// otherwise the new process can hit `.alreadyRunning` and keep no agent.
+    func prepareForRestart() {
+        if localServer != nil {
+            stopLocalAgent()
+        }
+    }
+
     func applySettings() {
         ApprovalCenter.shared.updateSettings(settings.snapshot)
         MenuBarState.shared.configure(
@@ -629,10 +648,7 @@ final class AppModel {
         // generic enable/disable path race with the handover.
         if appliedRuntimeMode != settings.agentRuntimeMode {
             appliedRuntimeMode = settings.agentRuntimeMode
-            runtimeModeTask?.cancel()
-            runtimeModeTask = Task { [weak self] in
-                await self?.applyRuntimeModeChange()
-            }
+            scheduleRuntimeModeChange()
             return
         }
 
@@ -648,7 +664,22 @@ final class AppModel {
         }
     }
 
+    private func scheduleRuntimeModeChange() {
+        let previous = runtimeModeTask
+        previous?.cancel()
+        runtimeModeTask = Task { [weak self] in
+            // Let a cancelled transition finish before applying the newest
+            // choice so two mode switches can never interleave.
+            if let previous {
+                await previous.value
+            }
+            guard !Task.isCancelled, let self else { return }
+            await self.applyRuntimeModeChange()
+        }
+    }
+
     private func applyRuntimeModeChange() async {
+        guard !Task.isCancelled else { return }
         switch settings.agentRuntimeMode {
         case .inApp:
             // “Quit after use” would stop the only agent in this mode, so it
