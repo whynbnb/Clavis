@@ -49,6 +49,7 @@
 "ECDSA 公钥与私钥不匹配。" = "The ECDSA public and private keys do not match.";
 "ECDSA 字段长度不正确。" = "Invalid ECDSA field length.";
 "ECDSA 曲线名称与密钥类型不一致。" = "The ECDSA curve name does not match the key type.";
+"ECDSA 私钥无效。" = "Invalid ECDSA private key.";
 "Ed25519 · 可加密备份" = "Ed25519 · Encrypted backup";
 "Ed25519 公钥与私钥不匹配。" = "The Ed25519 public and private keys do not match.";
 "Ed25519 字段长度不正确。" = "Invalid Ed25519 field length.";
@@ -98,6 +99,7 @@
 "RSA · 可加密备份" = "RSA · Encrypted backup";
 "RSA 密钥可用于过渡，但新密钥应优先选择 P-384/P-521。" = "RSA keys are acceptable for transition, but new keys should prefer P-384/P-521.";
 "RSA 密钥长度不足。" = "The RSA key is too short.";
+"RSA 密钥长度必须在 2048–4096 位之间。" = "RSA key size must be between 2048 and 4096 bits.";
 "RSA 私钥与公钥不匹配。" = "The RSA private key does not match the public key.";
 "RSA-%@ · 可加密备份" = "RSA-%@ · Encrypted backup";
 "RSA-%@ 可用于过渡，但新密钥应优先选择 P-384/P-521。" = "RSA-%@ is acceptable for transition, but new keys should prefer P-384/P-521.";

@@ -458,6 +458,14 @@ actor KeyStore {
             }
 
             var needsReenrollment = false
+            if key.kind == .softwareRSA {
+                guard let bits = SSHKeyFormat.rsaModulusBits(key.publicKeyBlob),
+                      bits >= 2048, bits <= 4096 else {
+                    throw KeychainError.invalidImportedKey(
+                        L10n.t("RSA 密钥长度必须在 2048–4096 位之间。")
+                    )
+                }
+            }
             switch key.kind {
             case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
                 if let seed = key.seed, !seed.isEmpty {

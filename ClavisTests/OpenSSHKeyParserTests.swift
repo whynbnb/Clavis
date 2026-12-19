@@ -1,5 +1,6 @@
 import XCTest
 import Security
+import CryptoKit
 @testable import Clavis
 
 final class OpenSSHKeyParserTests: XCTestCase {
@@ -243,6 +244,66 @@ final class OpenSSHKeyParserTests: XCTestCase {
             try XCTUnwrap(signature) as CFData,
             nil
         ))
+    }
+
+    func testShortECDSAScalarRoundTripsThroughOpenSSHExport() throws {
+        // Scalar 1 is encoded as a one-byte mpint; the parser must left-pad it
+        // back to the curve coordinate length.
+        let p256Scalar = Data(repeating: 0, count: 31) + Data([1])
+        let p256 = try P256.Signing.PrivateKey(rawRepresentation: p256Scalar)
+        let p256Blob = SSHKeyFormat.ecdsa(curve: .p256, x963: p256.publicKey.x963Representation)
+        let p256PEM = try OpenSSHKeyExporter.pem(
+            kind: .softwareP256,
+            publicKeyBlob: p256Blob,
+            secret: p256.rawRepresentation,
+            comment: "short-p256"
+        )
+        let parsedP256 = try OpenSSHKeyParser.parse(pem: p256PEM)
+        XCTAssertEqual(parsedP256.secret.data, p256Scalar)
+        XCTAssertEqual(parsedP256.publicKeyBlob, p256Blob)
+
+        let p521Scalar = Data(repeating: 0, count: 65) + Data([1])
+        let p521 = try P521.Signing.PrivateKey(rawRepresentation: p521Scalar)
+        let p521Blob = SSHKeyFormat.ecdsa(curve: .p521, x963: p521.publicKey.x963Representation)
+        let p521PEM = try OpenSSHKeyExporter.pem(
+            kind: .softwareP521,
+            publicKeyBlob: p521Blob,
+            secret: p521.rawRepresentation,
+            comment: "short-p521"
+        )
+        let parsedP521 = try OpenSSHKeyParser.parse(pem: p521PEM)
+        XCTAssertEqual(parsedP521.secret.data, p521Scalar)
+        XCTAssertEqual(parsedP521.publicKeyBlob, p521Blob)
+    }
+
+    func testRejectsRSAKeysOutsideSupportedSizeRange() throws {
+        let attributes: [CFString: Any] = [
+            kSecAttrKeyType: kSecAttrKeyTypeRSA,
+            kSecAttrKeySizeInBits: 1024,
+            kSecAttrIsPermanent: false
+        ]
+        var error: Unmanaged<CFError>?
+        let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+        let der = try XCTUnwrap(SecKeyCopyExternalRepresentation(key, &error) as Data?)
+        let blob = try XCTUnwrap(KeychainService.rsaPublicKeyBlob(from: key))
+        let pem = try OpenSSHKeyExporter.pem(
+            kind: .softwareRSA,
+            publicKeyBlob: blob,
+            secret: der,
+            comment: "rsa-1024"
+        )
+
+        XCTAssertThrowsError(try OpenSSHKeyParser.parse(pem: pem)) { error in
+            XCTAssertEqual(
+                error.localizedDescription,
+                KeychainError.invalidImportedKey(
+                    L10n.t("RSA 密钥长度必须在 2048–4096 位之间。")
+                ).localizedDescription
+            )
+        }
+        XCTAssertThrowsError(try KeychainService.generateRSAKey(bits: 1024))
+        XCTAssertThrowsError(try KeychainService.generateRSAKey(bits: 8192))
+        XCTAssertThrowsError(try KeychainService.generateRSAKey(bits: 2050))
     }
 
     func testExportedOpenSSHKeysParseBack() throws {

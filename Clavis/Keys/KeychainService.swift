@@ -646,7 +646,7 @@ enum KeychainService {
     /// The caller stores the DER as a normal Keychain secret so the same
     /// authentication and backup paths apply to every software key.
     static func generateRSAKey(bits: Int) throws -> Data {
-        guard bits >= 2048, bits <= 8192, bits.isMultiple(of: 8) else {
+        guard bits >= 2048, bits <= 4096, bits.isMultiple(of: 8) else {
             throw KeychainError.invalidSeed
         }
         let attributes: [CFString: Any] = [

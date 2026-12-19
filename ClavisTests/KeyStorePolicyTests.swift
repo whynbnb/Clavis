@@ -245,6 +245,32 @@ final class KeyStorePolicyTests: XCTestCase {
         }
     }
 
+    func testRestoredRSARecordOutsideSupportedRangeIsRejected() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("keys.json")
+        let store = KeyStore(storageURL: url)
+        let modulus = Data([0x80]) + Data(repeating: 0, count: 127)
+        let blob = SSHKeyFormat.rsa(n: modulus, e: Data([1, 0, 1]))
+        let json = """
+        {"id":"\(UUID().uuidString)","name":"weak","comment":"","kind":"softwareRSA","publicKeyBlob":"\(blob.base64EncodedString())","createdAt":"2026-01-01T00:00:00Z","protection":"none","accessPolicy":"ask","isListedInAgent":true}
+        """
+        let key = try JSONDecoder.clavis.decode(BackupKey.self, from: Data(json.utf8))
+        do {
+            _ = try await store.addRestoredKey(key)
+            XCTFail("A 1024-bit RSA backup key must be rejected")
+        } catch let error as KeychainError {
+            guard case .invalidImportedKey = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+        let records = await store.all()
+        XCTAssertTrue(records.isEmpty)
+    }
+
     func testOldRecordWithoutPolicyEditableDefaultsToReadOnly() throws {
         let record = KeyRecord(
             name: "Old",

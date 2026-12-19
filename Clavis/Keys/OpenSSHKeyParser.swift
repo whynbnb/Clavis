@@ -158,24 +158,38 @@ enum OpenSSHKeyParser {
             var scalar = try privateReader.readString()
             defer { scalar.wipe() }
             let comment = (try? privateReader.readStringUTF8()) ?? ""
+            // OpenSSH stores the ECDSA scalar as an mpint: leading zero bytes
+            // are omitted and a sign byte may be added when the high bit is
+            // set. Normalize back to the fixed coordinate length before
+            // handing it to CryptoKit.
             while scalar.count > curve.coordinateLength, scalar.first == 0 {
                 scalar.removeFirst()
+            }
+            if scalar.count < curve.coordinateLength {
+                var padded = Data(repeating: 0, count: curve.coordinateLength - scalar.count)
+                padded.append(scalar)
+                scalar.wipe()
+                scalar = padded
             }
             guard point.count == curve.x963Length, point.first == 0x04,
                   scalar.count == curve.coordinateLength else {
                 throw KeychainError.invalidImportedKey(L10n.t("ECDSA 字段长度不正确。"))
             }
             let publicPoint: Data
-            switch curve {
-            case .p256:
-                publicPoint = try P256.Signing.PrivateKey(rawRepresentation: scalar)
-                    .publicKey.x963Representation
-            case .p384:
-                publicPoint = try P384.Signing.PrivateKey(rawRepresentation: scalar)
-                    .publicKey.x963Representation
-            case .p521:
-                publicPoint = try P521.Signing.PrivateKey(rawRepresentation: scalar)
-                    .publicKey.x963Representation
+            do {
+                switch curve {
+                case .p256:
+                    publicPoint = try P256.Signing.PrivateKey(rawRepresentation: scalar)
+                        .publicKey.x963Representation
+                case .p384:
+                    publicPoint = try P384.Signing.PrivateKey(rawRepresentation: scalar)
+                        .publicKey.x963Representation
+                case .p521:
+                    publicPoint = try P521.Signing.PrivateKey(rawRepresentation: scalar)
+                        .publicKey.x963Representation
+                }
+            } catch {
+                throw KeychainError.invalidImportedKey(L10n.t("ECDSA 私钥无效。"))
             }
             guard publicPoint == point else {
                 throw KeychainError.invalidImportedKey(L10n.t("ECDSA 公钥与私钥不匹配。"))
@@ -205,8 +219,9 @@ enum OpenSSHKeyParser {
             guard keyBlob == publicBlob else {
                 throw KeychainError.invalidImportedKey(L10n.t("密钥文件中的公钥部分不一致。"))
             }
-            guard let bits = SSHKeyFormat.rsaModulusBits(keyBlob), bits >= 1024 else {
-                throw KeychainError.invalidImportedKey(L10n.t("RSA 密钥长度不足。"))
+            guard let bits = SSHKeyFormat.rsaModulusBits(keyBlob),
+                  bits >= 2048, bits <= 4096 else {
+                throw KeychainError.invalidImportedKey(L10n.t("RSA 密钥长度必须在 2048–4096 位之间。"))
             }
             var der = try SSHKeyFormat.rsaPrivateKeyDER(n: n, e: e, d: d, iqmp: iqmp, p: p, q: q)
             defer { der.wipe() }
