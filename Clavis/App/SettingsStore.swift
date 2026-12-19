@@ -19,13 +19,13 @@ enum NotificationMode: String, Codable, CaseIterable, Sendable {
     var detail: String {
         switch self {
         case .panelAndNotification:
-            return L10n.t("同时显示确认窗口和系统通知；任一路径都可以批准，但都要完成本机认证。")
+            return L10n.t("签名前同时显示确认窗口和询问通知；任一路径都可以批准，但都要完成本机认证。")
         case .panelOnly:
-            return L10n.t("只显示确认窗口，不发送系统通知。")
+            return L10n.t("签名前只显示确认窗口，不发送询问通知。")
         case .notificationOnly:
-            return L10n.t("只发送带操作按钮的系统通知；通知不可用时会回退到确认窗口。")
+            return L10n.t("签名前只发送带操作按钮的询问通知；通知不可用时会回退到确认窗口。")
         case .menuBar:
-            return L10n.t("在菜单栏图标中确认；会显示菜单栏图标并发送提示通知，不在窗口或通知上批准。")
+            return L10n.t("签名前在菜单栏图标中确认；会显示菜单栏图标并发送询问提示通知，不在窗口或通知上批准。")
         }
     }
 
@@ -111,6 +111,11 @@ struct SettingsSnapshot: Sendable, Equatable, Codable {
     var lockOnSleep: Bool = true
     var menuBarMode: MenuBarMode = .always
     var menuBarDisplayDuration: TimeInterval = 15
+    /// Optional so snapshots from older builds decode; missing means on,
+    /// matching the default for new installs.
+    var notifyOnSignSuccess: Bool? = nil
+
+    var resolvedNotifyOnSignSuccess: Bool { notifyOnSignSuccess ?? true }
 }
 
 @MainActor
@@ -144,6 +149,7 @@ final class SettingsStore {
     }
     var notificationsEnabled: Bool { didSet { defaults.set(notificationsEnabled, forKey: Keys.notificationsEnabled); notifyChange() } }
     var notifyWhenActive: Bool { didSet { defaults.set(notifyWhenActive, forKey: Keys.notifyWhenActive); notifyChange() } }
+    var notifyOnSignSuccess: Bool = true { didSet { defaults.set(notifyOnSignSuccess, forKey: Keys.notifyOnSignSuccess); notifyChange() } }
     var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Keys.soundEnabled); notifyChange() } }
     var approvalTimeout: Double { didSet { defaults.set(approvalTimeout, forKey: Keys.approvalTimeout); notifyChange() } }
     var sessionGrantDuration: Double { didSet { defaults.set(sessionGrantDuration, forKey: Keys.sessionGrantDuration); notifyChange() } }
@@ -191,6 +197,7 @@ final class SettingsStore {
         static let appTheme = AppTheme.defaultsKey
         static let notificationsEnabled = "clavis.notificationsEnabled"
         static let notifyWhenActive = "clavis.notifyWhenActive"
+        static let notifyOnSignSuccess = "clavis.notifyOnSignSuccess"
         static let soundEnabled = "clavis.soundEnabled"
         static let approvalTimeout = "clavis.approvalTimeout"
         static let sessionGrantDuration = "clavis.sessionGrantDuration"
@@ -212,6 +219,7 @@ final class SettingsStore {
         appTheme = AppTheme(rawValue: defaults.string(forKey: Keys.appTheme) ?? "") ?? .system
         notificationsEnabled = defaults.object(forKey: Keys.notificationsEnabled) as? Bool ?? true
         notifyWhenActive = defaults.object(forKey: Keys.notifyWhenActive) as? Bool ?? false
+        notifyOnSignSuccess = defaults.object(forKey: Keys.notifyOnSignSuccess) as? Bool ?? true
         soundEnabled = defaults.object(forKey: Keys.soundEnabled) as? Bool ?? true
         approvalTimeout = defaults.object(forKey: Keys.approvalTimeout) as? Double ?? 60
         sessionGrantDuration = defaults.object(forKey: Keys.sessionGrantDuration) as? Double ?? 300
@@ -242,7 +250,8 @@ final class SettingsStore {
             lockOnScreenLock: lockOnScreenLock,
             lockOnSleep: lockOnSleep,
             menuBarMode: menuBarMode,
-            menuBarDisplayDuration: menuBarDisplayDuration
+            menuBarDisplayDuration: menuBarDisplayDuration,
+            notifyOnSignSuccess: notifyOnSignSuccess
         )
     }
 }

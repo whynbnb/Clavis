@@ -182,7 +182,16 @@ The panel can show up to four pending requests with **Allow Once**, **Allow & Re
 Each key chooses an approval mode at creation: **Panel + Notification**, **Panel Only**,
 **Notification Only**, or **Menu Bar**. Read-only keys cannot change it later.
 
-System notifications can carry action buttons. Clavis registers a `UNNotificationCategory`:
+System notifications fall into two independent kinds:
+
+- **Approval notifications** ask for permission before signing, follow each key's
+  approval mode, and can carry action buttons.
+- **Connection-success notifications** are a separate result notification sent after every
+  successful signature. They have no action buttons, do not depend on the key's approval
+  notification mode or access policy, and are **on by default**. Turn them off under
+  **Settings → Approval → Connection Success Notifications**.
+
+Approval notifications can carry action buttons. Clavis registers a `UNNotificationCategory`:
 
 - `Allow Once`
 - `Allow & Reuse` (the exact scope is decided by the key policy)
@@ -198,13 +207,14 @@ securely collect a YubiKey PIN. Therefore:
 - Clicking Allow in a notification or the menu bar still runs Touch ID / login-password
   authentication (performed by the background agent). Failed authentication never signs.
 - Disabled notifications, timeouts, unknown actions, and expired sessions **fail closed**.
-- When the app is active and "send notifications while in the foreground" is off, Clavis
-  forces the panel so requests cannot silently time out.
+- When the app is active and "send approval notifications while in the foreground" is off,
+  Clavis forces the panel so requests cannot silently time out.
 - **Allow Once** is not bound to Return; it must be clicked explicitly.
 - YubiKey requests open the panel for a PIN. The PIN is used only for the current APDU and is never stored.
 
 Global settings can adjust the approval timeout (15–180 s), session reuse (0–300 s, same
-client + same key), notification sound, foreground notifications, and password fallback.
+client + same key), connection-success notifications, notification sound, foreground
+approval notifications, and password fallback.
 
 ## Access policies
 

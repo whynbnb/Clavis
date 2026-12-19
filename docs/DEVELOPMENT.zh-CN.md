@@ -117,10 +117,11 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - PIV 未压缩点解析（P-256/P-384/P-521）
 - 加密备份端到端导出 → 删除源密钥 → 恢复 → 实际签名/导出
 - 访问策略授权、只读策略、备份策略恢复
+- 连接成功通知默认值、持久化与旧设置快照兼容
 - 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
 
-当前 90 个测试通过。
+当前 93 个测试通过。
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

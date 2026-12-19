@@ -10,6 +10,18 @@ final class NotificationService {
     static let allowOnceAction = "CLAVIS_ALLOW_ONCE"
     static let allowSessionAction = "CLAVIS_ALLOW_SESSION"
     static let denyAction = "CLAVIS_DENY"
+    /// Request notifications and success notifications are grouped separately
+    /// in Notification Center and use different identifiers, so resolving or
+    /// removing a request can never take the connection result with it.
+    static let requestThreadIdentifier = "clavis.sign.request"
+    static let successThreadIdentifier = "clavis.sign.success"
+    nonisolated static let successKind = "signSuccess"
+
+    /// Success notifications are informational and must never be routed through
+    /// the approval action handler.
+    nonisolated static func isSuccessNotification(userInfo: [AnyHashable: Any]) -> Bool {
+        (userInfo["kind"] as? String) == successKind
+    }
 
     private let center = UNUserNotificationCenter.current()
 
@@ -67,7 +79,7 @@ final class NotificationService {
         content.body = "\(request.record.algorithm.displayName) · \(request.record.fingerprint.prefix(24))…\n"
             + L10n.t("点击“允许”后仍需完成本机认证。")
         content.categoryIdentifier = Self.categoryID
-        content.threadIdentifier = "clavis.sign"
+        content.threadIdentifier = Self.requestThreadIdentifier
         content.userInfo = ["requestID": request.id.uuidString]
         content.interruptionLevel = .active
         if settings.soundEnabled {
@@ -83,6 +95,41 @@ final class NotificationService {
             if let error {
                 ClavisLog.ui.error("Notification add failed: \(error.localizedDescription, privacy: .public)")
             }
+        }
+    }
+
+    /// Informational result notification posted after a signature succeeds
+    /// (the SSH client is then able to authenticate its connection). This is
+    /// deliberately independent from the per-key approval notification: it
+    /// has no actions, its own thread/identifier, and defaults to on.
+    nonisolated static func shouldPostSignSuccess(settings: SettingsSnapshot) -> Bool {
+        settings.resolvedNotifyOnSignSuccess
+    }
+
+    func postSignSucceeded(_ request: SignRequest, settings: SettingsSnapshot) {
+        guard Self.shouldPostSignSuccess(settings: settings) else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = L10n.t("连接成功")
+        content.subtitle = "\(request.client.displayName) → \(request.record.name)"
+        content.body = L10n.t("已使用密钥「%@」完成 SSH 认证。", request.record.name)
+        content.threadIdentifier = Self.successThreadIdentifier
+        content.userInfo = ["kind": Self.successKind]
+        content.interruptionLevel = .active
+        if settings.soundEnabled {
+            content.sound = .default
+        }
+
+        let notification = UNNotificationRequest(
+            identifier: "success-\(request.id.uuidString)",
+            content: content,
+            trigger: nil
+        )
+        center.add(notification) { [center] error in
+            if let error {
+                ClavisLog.ui.error("Success notification add failed: \(error.localizedDescription, privacy: .public)")
+            }
+            Self.trimDelivered(in: center)
         }
     }
 

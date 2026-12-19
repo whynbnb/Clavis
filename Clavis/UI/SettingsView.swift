@@ -337,14 +337,6 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         return Form {
             Section("确认与认证") {
-                Text("每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知 / 菜单栏），可在密钥详情中查看。只读密钥不能修改。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text("通知按钮只是快捷入口；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Toggle("应用在前台时也发送通知", isOn: $settings.notifyWhenActive)
-                Toggle("通知声音", isOn: $settings.soundEnabled)
                 Toggle("允许使用登录密码代替 Touch ID", isOn: $settings.allowPasswordFallback)
                 Text("这项设置只影响使用“Touch ID 或登录密码”创建的密钥；“仅 Touch ID”密钥始终只接受生物识别。")
                     .font(.caption)
@@ -381,6 +373,26 @@ struct SettingsView: View {
                 }
             }
 
+            Section("询问通知") {
+                Text("每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知 / 菜单栏），可在密钥详情中查看。只读密钥不能修改。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("询问通知用于在签名前请求你允许；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Toggle("应用在前台时也发送询问通知", isOn: $settings.notifyWhenActive)
+                Text("只影响签名前的询问通知；连接成功通知在下方单独控制。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("连接成功通知") {
+                Toggle("连接成功后发送通知", isOn: $settings.notifyOnSignSuccess)
+                Text("每次签名成功后单独发送一条结果通知，与密钥的询问通知方式和访问策略无关；默认开启。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("系统通知") {
                 HStack {
                     Text("通知权限")
@@ -398,6 +410,10 @@ struct SettingsView: View {
                         Task { await model.refreshNotificationStatus() }
                     }
                 }
+                Toggle("通知声音", isOn: $settings.soundEnabled)
+                Text("询问通知和连接成功通知共用系统通知权限与声音设置。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text("菜单栏和通知都只是快捷入口；点击后仍会完成本机认证。任何路径超时都会拒绝签名。")
                     .font(.caption)
                     .foregroundStyle(.secondary)

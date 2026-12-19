@@ -65,12 +65,19 @@ final class AppModel {
         #endif
         keyStore = KeyStore()
         audit = AuditLog()
+        let notificationSettings = settings
         agent = AgentService(
             keyStore: keyStore,
             signer: signer,
             audit: audit,
             approval: { request in
                 await ApprovalCenter.shared.request(request)
+            },
+            onSignatureSuccess: { request in
+                NotificationService.shared.postSignSucceeded(
+                    request,
+                    settings: notificationSettings.snapshot
+                )
             }
         )
         backup = BackupService(keyStore: keyStore, signer: signer, audit: audit)

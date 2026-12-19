@@ -229,14 +229,12 @@
 "口令不正确，或私钥数据已损坏。" = "Incorrect passphrase, or the private key data is damaged.";
 "口令太短。" = "Passphrase is too short.";
 "另一个 Clavis agent 正在使用这个 socket。" = "Another Clavis agent is already using this socket.";
-"只发送带操作按钮的系统通知；通知不可用时会回退到确认窗口。" = "Send only system notifications with action buttons; if notifications are unavailable, fall back to the approval panel.";
+"只影响签名前的询问通知；连接成功通知在下方单独控制。" = "Only affects notifications sent to ask for approval; connection-success notifications are controlled separately below.";
 "只想对某个站点生效？把 Host * 换成 Host github.com。路径包含空格，引号不能省略；修改后对新开的 ssh 会话生效。" = "Want it for one host only? Replace Host * with Host github.com. The path contains spaces, so keep the quotes; changes apply to new ssh sessions.";
-"只显示确认窗口，不发送系统通知。" = "Show only the approval panel; do not send system notifications.";
 "只退出界面；后台 Agent 继续运行" = "Quit the UI only; the background agent keeps running";
 "可以在 YubiKey Manager 中为该槽位生成 P-384/P-521 密钥（会替换现有密钥），或生成软件 P-384/P-521 替代密钥。" = "Generate a P-384/P-521 key for that slot in YubiKey Manager (this replaces the existing key), or create a software P-384/P-521 replacement.";
 "可以生成软件 P-384/P-521 密钥作为替代；新私钥由 Keychain 保护，而不是 Secure Enclave。" = "Generate a software P-384/P-521 key instead; its private key is protected by the Keychain rather than the Secure Enclave.";
 "可用密钥" = "Available Keys";
-"同时显示确认窗口和系统通知；任一路径都可以批准，但都要完成本机认证。" = "Show both the approval panel and a system notification. Either path can approve, but both still require local authentication.";
 "名称" = "Name";
 "名称与注释" = "Name and Comment";
 "后台 Agent 启动失败：%@" = "Background agent failed to start: %@";
@@ -268,7 +266,6 @@
 "在新 Mac 安装 Clavis，导入备份并确认密钥指纹。" = "Install Clavis on the new Mac, import the backup, and verify key fingerprints.";
 "在新密钥确认可用之前，不要删除旧密钥或移除服务器上的旧公钥。" = "Do not delete the old key or remove its public key from the server until the new key is confirmed working.";
 "在旧 Mac 上删除密钥、备份文件和 shell 配置中的 SSH_AUTH_SOCK。" = "On the old Mac, delete the keys, backup files, and SSH_AUTH_SOCK from your shell configuration.";
-"在菜单栏图标中确认；会显示菜单栏图标并发送提示通知，不在窗口或通知上批准。" = "Confirm from the menu bar icon; the icon appears and a hint notification is sent. Approval is not offered in a window or notification.";
 "备份" = "Backup";
 "备份与迁移" = "Backup & Migration";
 "备份中缺少私钥材料。" = "The backup is missing private key material.";
@@ -339,6 +336,7 @@
 "屏幕已锁定，agent 已暂停" = "Screen locked; agent paused";
 "屏幕锁定时锁定 Agent" = "Lock the agent when the screen locks";
 "屏幕锁定自动锁定" = "Auto-locked on screen lock";
+"已使用密钥「%@」完成 SSH 认证。" = "SSH authentication succeeded with key “%@”.";
 "已停止" = "Stopped";
 "已允许" = "Allowed";
 "已删除密钥" = "Key Deleted";
@@ -360,7 +358,7 @@
 "应用内认证解锁" = "Unlocked with in-app authentication";
 "应用内进程" = "In-app Process";
 "应用内锁定" = "In-app lock";
-"应用在前台时也发送通知" = "Send notifications while the app is in the foreground";
+"应用在前台时也发送询问通知" = "Also send approval notifications while the app is in the foreground";
 "应用没有网络权限，密钥访问受系统沙盒约束。" = "No network access; key access is constrained by the system sandbox.";
 "应用运行在沙盒中，没有 network client 权限。" = "The app runs in a sandbox without the network client entitlement.";
 "应用退出" = "App quit";
@@ -484,6 +482,7 @@
 "每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知 / 菜单栏），可在密钥详情中查看。只读密钥不能修改。" = "Each key chooses its approval mode at creation (Panel + Notification / Panel Only / Notification Only / Menu Bar); view it in the key details. Read-only keys cannot change it.";
 "每个密钥在创建时选择确认方式（窗口 + 通知 / 仅窗口 / 仅通知），可在密钥详情中查看。只读密钥不能修改。" = "Each key chooses its approval mode at creation (Panel + Notification / Panel Only / Notification Only); view it in the key details. Read-only keys cannot change it.";
 "每个密钥独立存储、独立认证，可单独隐藏或拒绝。" = "Each key is stored and authenticated independently, and can be hidden or denied separately.";
+"每次签名成功后单独发送一条结果通知，与密钥的询问通知方式和访问策略无关；默认开启。" = "Send a separate result notification after every successful signature, independent of the key’s approval notification mode and access policy. On by default.";
 "每次签名时输入，不保存" = "Entered per signature, never stored";
 "每次签名都显示确认面板。" = "Show the approval panel for every signature.";
 "每次签名都要求 Touch ID；如果重新录入指纹，密钥会失效。" = "Touch ID is required for every signature; re-enrolling fingerprints invalidates the key.";
@@ -564,6 +563,10 @@
 "签名、拒绝、锁定和备份操作会记录在这里。日志不包含私钥或待签名数据。" = "Signing, denial, locking, and backup actions are recorded here. The log contains no private keys or data being signed.";
 "签名仍会显示确认面板，但不会触发 Touch ID。" = "Signatures still show the approval panel but do not trigger Touch ID.";
 "签名仍会显示确认面板，但不会触发 Touch ID。任何能访问 socket 的本地进程都可能在你离开时使用它。" = "The approval panel still appears, but Touch ID is not triggered. Any local process with socket access could use the key while you are away.";
+"签名前只发送带操作按钮的询问通知；通知不可用时会回退到确认窗口。" = "Send only an approval notification with action buttons before signing; if notifications are unavailable, fall back to the approval panel.";
+"签名前只显示确认窗口，不发送询问通知。" = "Show only the approval panel before signing; do not send an approval notification.";
+"签名前同时显示确认窗口和询问通知；任一路径都可以批准，但都要完成本机认证。" = "Show both the approval panel and an approval notification before signing. Either path can approve, but both still require local authentication.";
+"签名前在菜单栏图标中确认；会显示菜单栏图标并发送询问提示通知，不在窗口或通知上批准。" = "Confirm from the menu bar icon before signing; the icon appears and an approval hint notification is sent. Approval is not offered in a window or notification.";
 "签名失败" = "Signature Failed";
 "签名已允许" = "Signature Allowed";
 "签名已拒绝" = "Signature Denied";
@@ -607,6 +610,9 @@
 "设置" = "Settings";
 "访问策略与确认方式" = "Access Policy & Approval Mode";
 "访问策略已更改" = "Access Policy Changed";
+"询问通知" = "Approval Notifications";
+"询问通知和连接成功通知共用系统通知权限与声音设置。" = "Approval notifications and connection-success notifications share the system notification permission and sound setting.";
+"询问通知用于在签名前请求你允许；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。" = "Approval notifications ask for permission before signing; clicking “Allow” still requires Touch ID / login-password authentication. Disabled notifications or timeouts deny automatically.";
 "语言" = "Language";
 "语言与外观" = "Language & Appearance";
 "请把备份文件和口令分开保存。" = "Keep the backup file and passphrase separate.";
@@ -659,6 +665,9 @@
 "这张 YubiKey 使用 %@，属于当前推荐算法。" = "This YubiKey uses %@, which is currently recommended.";
 "这张 YubiKey 使用 P-256 PIV 槽位。" = "This YubiKey uses a P-256 PIV slot.";
 "这项设置只影响使用“Touch ID 或登录密码”创建的密钥；“仅 Touch ID”密钥始终只接受生物识别。" = "This only affects keys created with “Touch ID or Login Password”; “Touch ID Only” keys always require biometrics.";
+"连接成功" = "Connection Successful";
+"连接成功后发送通知" = "Send a notification after a successful connection";
+"连接成功通知" = "Connection Success Notifications";
 "连接终端" = "Connect Your Terminal";
 "退出 Clavis" = "Quit Clavis";
 "退出 Clavis（同时停止 Agent）" = "Quit Clavis (Stops Agent)";
@@ -674,7 +683,6 @@
 "通用" = "General";
 "通知" = "Notifications";
 "通知声音" = "Notification sound";
-"通知按钮只是快捷入口；点击“允许”后仍会执行 Touch ID / 登录密码认证。通知被关闭或超时会自动拒绝。" = "Notification buttons are shortcuts only; clicking Allow still triggers Touch ID / login-password authentication. Disabled notifications or timeouts deny automatically.";
 "通知操作" = "Notification Action";
 "通知权限" = "Notification Permission";
 "通知来源" = "Notification";

@@ -155,7 +155,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let requestIDString = response.notification.request.content.userInfo["requestID"] as? String
+        let userInfo = response.notification.request.content.userInfo
+        if NotificationService.isSuccessNotification(userInfo: userInfo) {
+            // A result notification only reveals the app; it has no actions
+            // and must not enter the approval or "request expired" paths.
+            Task { @MainActor [weak self] in
+                self?.showMainWindow()
+            }
+            completionHandler()
+            return
+        }
+        let requestIDString = userInfo["requestID"] as? String
         let action = response.actionIdentifier
         Task { @MainActor in
             if let requestIDString, let requestID = UUID(uuidString: requestIDString) {

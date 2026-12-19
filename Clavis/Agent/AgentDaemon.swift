@@ -126,6 +126,13 @@ final class AgentDaemon {
                     self.approval?.cancelAll(detail: L10n.t("Agent 已锁定"))
                     self.sendStatus()
                 }
+            },
+            onSignatureSuccess: { [weak self] request in
+                guard let self else { return }
+                NotificationService.shared.postSignSucceeded(
+                    request,
+                    settings: self.settingsSnapshot
+                )
             }
         )
 

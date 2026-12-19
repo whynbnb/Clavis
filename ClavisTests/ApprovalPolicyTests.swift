@@ -98,4 +98,51 @@ final class ApprovalPolicyTests: XCTestCase {
             ApprovalCapacity.maxPendingPanels
         )
     }
+
+    @MainActor
+    func testSignSuccessNotificationDefaultsOnAndPersists() {
+        let suiteName = "ClavisSignSuccessNotificationTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertTrue(store.notifyOnSignSuccess)
+        XCTAssertTrue(store.snapshot.resolvedNotifyOnSignSuccess)
+        XCTAssertTrue(NotificationService.shouldPostSignSuccess(settings: store.snapshot))
+
+        store.notifyOnSignSuccess = false
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertFalse(reloaded.notifyOnSignSuccess)
+        XCTAssertFalse(reloaded.snapshot.resolvedNotifyOnSignSuccess)
+        XCTAssertFalse(NotificationService.shouldPostSignSuccess(settings: reloaded.snapshot))
+    }
+
+    func testLegacySettingsSnapshotDefaultsSignSuccessNotificationOn() throws {
+        let legacy = """
+        {"approvalTimeout":60,"sessionGrantDuration":300,"allowPasswordFallback":true,"notificationsEnabled":true,"notifyWhenActive":false,"soundEnabled":true,"lockOnScreenLock":true,"lockOnSleep":true,"menuBarMode":"always","menuBarDisplayDuration":15}
+        """
+        let decoded = try JSONDecoder().decode(SettingsSnapshot.self, from: Data(legacy.utf8))
+        XCTAssertNil(decoded.notifyOnSignSuccess)
+        XCTAssertTrue(decoded.resolvedNotifyOnSignSuccess)
+
+        let disabled = legacy.replacingOccurrences(
+            of: "}",
+            with: ",\"notifyOnSignSuccess\":false}"
+        )
+        let decodedDisabled = try JSONDecoder().decode(
+            SettingsSnapshot.self,
+            from: Data(disabled.utf8)
+        )
+        XCTAssertFalse(decodedDisabled.resolvedNotifyOnSignSuccess)
+    }
+
+    func testSuccessNotificationIsNotRoutedAsApprovalRequest() {
+        XCTAssertTrue(NotificationService.isSuccessNotification(
+            userInfo: ["kind": NotificationService.successKind]
+        ))
+        XCTAssertFalse(NotificationService.isSuccessNotification(
+            userInfo: ["requestID": UUID().uuidString]
+        ))
+    }
 }

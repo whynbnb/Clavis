@@ -2,12 +2,14 @@ import Foundation
 
 actor AgentService {
     typealias ApprovalProvider = @Sendable (SignRequest) async -> ApprovalDecision
+    typealias SignatureSuccessHandler = @MainActor @Sendable (SignRequest) -> Void
 
     private let keyStore: KeyStore
     private let signer: SigningService
     private let audit: AuditLog
     private let approval: ApprovalProvider
     private let onLocked: @Sendable () async -> Void
+    private let onSignatureSuccess: SignatureSuccessHandler
     private var locked = false
 
     init(
@@ -15,13 +17,15 @@ actor AgentService {
         signer: SigningService,
         audit: AuditLog,
         approval: @escaping ApprovalProvider,
-        onLocked: @escaping @Sendable () async -> Void = {}
+        onLocked: @escaping @Sendable () async -> Void = {},
+        onSignatureSuccess: @escaping SignatureSuccessHandler = { _ in }
     ) {
         self.keyStore = keyStore
         self.signer = signer
         self.audit = audit
         self.approval = approval
         self.onLocked = onLocked
+        self.onSignatureSuccess = onSignatureSuccess
     }
 
     var isLocked: Bool { locked }
@@ -165,6 +169,9 @@ actor AgentService {
                         + (decision.detail.map { " · \($0)" } ?? "")
                 )
             )
+            // Posted only after the signature actually succeeded, and kept
+            // independent from whether an approval notification was shown.
+            await onSignatureSuccess(request)
             return AgentProtocol.signResponse(signature)
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

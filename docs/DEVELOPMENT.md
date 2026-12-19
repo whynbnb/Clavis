@@ -120,10 +120,11 @@ Unit tests cover:
 - PIV uncompressed point parsing for P-256/P-384/P-521
 - End-to-end encrypted backup export → delete source keys → restore → sign/export
 - Access-policy grants, read-only policy enforcement, backup policy restoration
+- Connection-success notification default, persistence, and legacy snapshot compatibility
 - Menu bar modes, menu-bar approval flags, and the control-channel message format
 - Localization resources, format placeholders, and theme appearances
 
-50 tests currently pass.
+93 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
