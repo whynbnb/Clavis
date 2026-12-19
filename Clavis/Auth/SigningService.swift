@@ -48,11 +48,12 @@ actor SigningService {
 
     private var sessions: [String: Session] = [:]
 
-    /// How long an LAContext may be reused after a successful evaluation.
-    /// One-shot approvals get only a short window for the imminent signature
-    /// instead of being silently reusable for a minute.
+    /// How long an authenticated session may be reused after a successful
+    /// evaluation. One-shot approvals get only a short window for the imminent
+    /// signature; explicit reuse grants must never outlive the configured
+    /// duration, otherwise a new approval could skip LocalAuthentication.
     nonisolated static func sessionTTL(for reuse: TimeInterval) -> TimeInterval {
-        reuse > 0 ? max(reuse, 60) : 10
+        reuse > 0 ? reuse : 10
     }
 
     /// Authenticates the user. This is deliberately separate from the approval

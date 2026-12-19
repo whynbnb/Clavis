@@ -52,7 +52,7 @@ final class ApprovalPolicyTests: XCTestCase {
 
     func testOneShotAuthenticationGetsOnlyAShortSession() {
         XCTAssertEqual(SigningService.sessionTTL(for: 0), 10)
-        XCTAssertEqual(SigningService.sessionTTL(for: 30), 60)
+        XCTAssertEqual(SigningService.sessionTTL(for: 30), 30)
         XCTAssertEqual(SigningService.sessionTTL(for: 300), 300)
     }
 
