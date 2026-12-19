@@ -789,6 +789,12 @@ actor KeyStore {
             ClavisLog.keys.error("keys.json could not be decoded")
             return nil
         }
+        guard file.version <= 1 else {
+            // Do not load and later rewrite a newer file with fields this build
+            // does not understand; mutations will fail closed instead.
+            ClavisLog.keys.error("keys.json version \(file.version) is newer than supported")
+            return nil
+        }
         return file.keys
     }
 

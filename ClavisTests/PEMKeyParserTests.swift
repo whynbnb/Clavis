@@ -3,6 +3,20 @@ import CryptoKit
 @testable import Clavis
 
 final class PEMKeyParserTests: XCTestCase {
+    func testRejectsOversizedKeyInput() {
+        let oversized = String(repeating: "A", count: OpenSSHKeyParser.maxEncodedKeySize + 1)
+        XCTAssertThrowsError(try OpenSSHKeyParser.parse(pem: oversized)) { error in
+            XCTAssertEqual(error.localizedDescription, "无法导入密钥：\(L10n.t("密钥文件过大。"))")
+        }
+        XCTAssertThrowsError(try PEMKeyParser.parse(pem: oversized)) { error in
+            XCTAssertEqual(error.localizedDescription, "无法导入密钥：\(L10n.t("密钥文件过大。"))")
+        }
+        let cert = Data(repeating: 0x41, count: OpenSSHKeyParser.maxEncodedKeySize + 1)
+        XCTAssertThrowsError(try SSHCertificateParser.parse(blob: cert)) { error in
+            XCTAssertEqual(error.localizedDescription, "无法导入密钥：\(L10n.t("证书文件过大。"))")
+        }
+    }
+
     private let rsaPlain = """
     -----BEGIN RSA PRIVATE KEY-----
     MIIEpQIBAAKCAQEAul2UNxR7t+d8OSmyu54owuXJngd0WswXL5SBOgU5MUAWJVeG

@@ -32,6 +32,9 @@ enum PEMKeyParser {
     ]
 
     static func parse(pem: String, passphrase: String? = nil) throws -> ImportedPrivateKey {
+        guard pem.utf8.count <= OpenSSHKeyParser.maxEncodedKeySize else {
+            throw KeychainError.invalidImportedKey(L10n.t("密钥文件过大。"))
+        }
         var block = try extract(pem: pem)
         defer { block.body.wipe() }
         guard supportedLabels.contains(block.label) else {
@@ -812,14 +815,19 @@ private struct ASN1Node {
 private enum ASN1 {
     static func parse(_ data: Data) throws -> ASN1Node {
         var index = 0
-        let node = try parseNode(data, &index)
+        let node = try parseNode(data, &index, depth: 0)
         guard index == data.count else {
             throw SSHWireError.truncated
         }
         return node
     }
 
-    private static func parseNode(_ data: Data, _ index: inout Int) throws -> ASN1Node {
+    private static func parseNode(
+        _ data: Data,
+        _ index: inout Int,
+        depth: Int
+    ) throws -> ASN1Node {
+        guard depth < 64 else { throw SSHWireError.truncated }
         guard index + 2 <= data.count else { throw SSHWireError.truncated }
         let tag = data[index]
         index += 1
@@ -847,7 +855,7 @@ private enum ASN1 {
             var children: [ASN1Node] = []
             var childIndex = 0
             while childIndex < content.count {
-                children.append(try parseNode(content, &childIndex))
+                children.append(try parseNode(content, &childIndex, depth: depth + 1))
             }
             return ASN1Node(tag: tag, content: content, children: children)
         }

@@ -13,7 +13,12 @@ struct ImportedPrivateKey: Sendable {
 /// P-256/P-384/P-521, and RSA keys. Encrypted containers are unlocked with the
 /// optional passphrase; the passphrase is never stored.
 enum OpenSSHKeyParser {
+    static let maxEncodedKeySize = 1024 * 1024
+
     static func parse(pem: String, passphrase: String? = nil) throws -> ImportedPrivateKey {
+        guard pem.utf8.count <= maxEncodedKeySize else {
+            throw KeychainError.invalidImportedKey(L10n.t("密钥文件过大。"))
+        }
         let trimmedLines = pem.components(separatedBy: .newlines).map {
             $0.trimmingCharacters(in: .whitespaces)
         }
@@ -42,6 +47,9 @@ enum OpenSSHKeyParser {
     }
 
     static func parse(blob: Data, passphrase: String? = nil) throws -> ImportedPrivateKey {
+        guard blob.count <= maxEncodedKeySize else {
+            throw KeychainError.invalidImportedKey(L10n.t("密钥文件过大。"))
+        }
         let magic = Data("openssh-key-v1\0".utf8)
         guard blob.starts(with: magic) else {
             throw KeychainError.invalidImportedKey(L10n.t("不是 OpenSSH 私钥格式。"))

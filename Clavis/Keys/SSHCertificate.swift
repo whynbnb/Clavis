@@ -86,6 +86,9 @@ enum SSHCertificateParser {
     ]
 
     static func parse(pem: String) throws -> SSHCertificateInfo {
+        guard pem.utf8.count <= OpenSSHKeyParser.maxEncodedKeySize else {
+            throw KeychainError.invalidImportedKey(L10n.t("证书文件过大。"))
+        }
         for rawLine in pem.components(separatedBy: .newlines) {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty, !line.hasPrefix("#") else { continue }
@@ -102,6 +105,9 @@ enum SSHCertificateParser {
     }
 
     static func parse(blob: Data) throws -> SSHCertificateInfo {
+        guard blob.count <= OpenSSHKeyParser.maxEncodedKeySize else {
+            throw KeychainError.invalidImportedKey(L10n.t("证书文件过大。"))
+        }
         var reader = SSHReader(blob)
         defer { reader.wipe() }
         let keyType = try reader.readStringUTF8()

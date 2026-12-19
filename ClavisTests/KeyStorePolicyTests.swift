@@ -31,6 +31,28 @@ final class KeyStorePolicyTests: XCTestCase {
         XCTAssertEqual(saved?.isPolicyEditable, true)
     }
 
+    func testNewerKeyFileVersionIsNotLoadedOrOverwritten() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("keys.json")
+        let original = Data("{\"version\":2,\"keys\":[]}".utf8)
+        try original.write(to: url)
+
+        let store = KeyStore(storageURL: url)
+        let records = await store.all()
+        XCTAssertTrue(records.isEmpty)
+        do {
+            _ = try await store.updatePolicy(id: UUID(), policy: .allowSilent)
+            XCTFail("expected storage to fail closed for a newer version")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.t("密钥列表文件无法读取，已停止写入以免覆盖原有内容。"))
+        }
+        XCTAssertEqual(try Data(contentsOf: url), original)
+    }
+
     func testExportPermissionIsImmutableAndLegacyRecordsStayExportable() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)

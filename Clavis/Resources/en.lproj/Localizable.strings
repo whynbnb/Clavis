@@ -361,6 +361,7 @@
 "密钥已不可用或策略已变更" = "The key is no longer available or its policy changed";
 "密钥数据无效。" = "Invalid key data.";
 "密钥文件中的公钥部分不一致。" = "The public key in the key file is inconsistent.";
+"密钥文件过大。" = "The key file is too large.";
 "密钥策略拒绝" = "Denied by key policy";
 "密钥长度" = "Key Size";
 "导入" = "Import";
@@ -695,6 +696,7 @@
 "证书公钥与该密钥不匹配。" = "The certificate public key does not match this key.";
 "证书已导入" = "Certificate Imported";
 "证书已移除" = "Certificate Removed";
+"证书文件过大。" = "The certificate file is too large.";
 "证书签名密钥无效。" = "Invalid certificate signing key.";
 "证书类型" = "Certificate Type";
 "询问通知" = "Approval Notifications";

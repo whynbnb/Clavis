@@ -488,6 +488,8 @@ T = {
 "这个 YubiKey 密钥已经添加。": "This YubiKey key has already been added.",
 "Ed25519 私钥与公钥不匹配。": "The Ed25519 private key does not match the public key.",
 "PEM 内容不是有效的 Base64。": "The PEM content is not valid Base64.",
+"密钥文件过大。": "The key file is too large.",
+"证书文件过大。": "The certificate file is too large.",
 "不是 OpenSSH 私钥格式。": "Not an OpenSSH private key.",
 "一个文件里包含 %@ 个密钥，请拆分为单个密钥。": "The file contains %@ keys; split it into individual keys.",
 "Ed25519 字段长度不正确。": "Invalid Ed25519 field length.",
