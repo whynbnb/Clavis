@@ -118,14 +118,18 @@ Unit tests cover:
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
 - Non-interactive file-Keychain readability probe and ACL repair for current signature + partition
 - PBKDF2 known vectors, AES-GCM backup round-trip
-- PIV uncompressed point parsing for P-256/P-384/P-521
+- PIV point parsing, multi-curve key creation, and signature verification for P-256/P-384/P-521
+- Short ECDSA mpint scalar normalization and RSA 2048–4096 bounds for import/restore/generation
+- Secure Enclave public-key blob matching, x963 wrapping, and protection normalization
+- Approval cancel/lock/policy-revocation races, client cdhash identity, and local PIN lifetime
+- Backup/import healing of missing private keys, save-failure rollback, and secret buffer cleanup
 - End-to-end encrypted backup export → delete source keys → restore → sign/export
 - Access-policy grants, read-only policy enforcement, backup policy restoration
 - Connection-success notification default, persistence, and legacy snapshot compatibility
 - Menu bar modes, menu-bar approval flags, and the control-channel message format
 - Localization resources, format placeholders, and theme appearances
 
-97 tests currently pass.
+117 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

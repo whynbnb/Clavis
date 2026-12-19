@@ -192,7 +192,9 @@ Each key chooses an approval mode at creation: **Panel + Notification**, **Panel
 System notifications fall into two independent kinds:
 
 - **Approval notifications** ask for permission before signing, follow each key's
-  approval mode, and can carry action buttons.
+  approval mode, and can carry action buttons. They can be turned off globally with
+  **Enable Approval Notifications** under **Settings → Approval → Approval Notifications**;
+  notification-only keys then fall back to the approval panel.
 - **Connection-success notifications** are a separate result notification sent after every
   successful signature. They have no action buttons, do not depend on the key's approval
   notification mode or access policy, and are **on by default**. Turn them off under
@@ -220,8 +222,9 @@ securely collect a YubiKey PIN. Therefore:
 - YubiKey requests open the panel for a PIN. The PIN is used only for the current APDU and is never stored.
 
 Global settings can adjust the approval timeout (15–180 s), session reuse (0–300 s, same
-client + same key), connection-success notifications, notification sound, foreground
-approval notifications, and password fallback.
+client + same key), the approval-notification master switch, connection-success
+notifications, notification sound, foreground approval notifications, and password
+fallback.
 
 ## Access policies
 

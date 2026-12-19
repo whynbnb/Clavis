@@ -20,10 +20,14 @@ The SSH socket is a transport, not the security boundary.
 - **Client identification** — `LOCAL_PEERPID` provides the PID, then
   `SecCodeCopyGuestWithAttributes` / code-signing information provides the client name,
   signing identifier, and PID, all written to the audit log.
+- **Client grant identity** — team-signed processes use signing identifier + Team ID;
+  ad-hoc or teamless processes are keyed by code-directory hash so a spoofed identifier
+  cannot inherit grants.
 - **Audit** — signing, denial, timeout, locking, key add/remove, and backup import/export
   are written to a local JSONL file.
 - **Locking** — manual lock, screen lock, and sleep immediately cancel pending requests
-  and clear session grants and `LAContext` reuse.
+  and clear session grants and `LAContext` reuse; approval is revalidated against lock,
+  cancellation, and the current key policy before signing.
 - **Keychain authorization** — startup and background probes never show a Keychain password
   dialog. When authorization is needed the menu bar shows a not-authenticated state; the user
   clicks Authenticate to trigger system authorization and repair legacy ACLs, avoiding startup
@@ -48,10 +52,12 @@ The SSH socket is a transport, not the security boundary.
   With ad-hoc signing the file-based Keychain fallback uses
   `WhenUnlockedThisDeviceOnly`, and LocalAuthentication runs in-app before each use.
   RSA keys are stored as PKCS#1 DER and signed with `rsa-sha2-256` / `rsa-sha2-512`
-  according to the agent request flags.
+  according to the agent request flags; import, restore, and generation are limited to
+  2048–4096 bits.
 - **YubiKey PIV P-256/P-384/P-521** — CryptoTokenKit + PIV APDU; the PIN is used for the current APDU
   only and never stored. Every signature requires the PIN, so PIV keys always use
-  **Ask Every Time**.
+  **Ask Every Time**. Before signing, the card public key must match the record and the
+  returned signature is verified.
 
 The agent caps queued approval work both globally and per client, so one process cannot
 fill every panel or consume the whole concurrency budget.

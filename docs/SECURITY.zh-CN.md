@@ -17,9 +17,11 @@ Clavis 只遵循一条原则：**只有经过本机确认才会签名**。SSH so
 - **客户端识别** —— 通过 `LOCAL_PEERPID` 获取 PID，再用
   `SecCodeCopyGuestWithAttributes` / 代码签名信息展示客户端名称、签名标识和 PID，
   并写入审计日志。
+- **客户端授权标识** —— 仅带真实 Team ID 的进程使用签名标识；ad-hoc 或无 Team 进程按
+  代码目录哈希区分，避免冒用标识复用授权。
 - **审计** —— 签名、拒绝、超时、锁定、密钥增删、备份导入导出都写入本地 JSONL。
 - **锁定** —— 手动锁定、锁屏、睡眠会立即取消所有待确认请求，并清除会话授权和
-  `LAContext` 复用。
+  `LAContext` 复用；审批通过后、签名前还会再次检查锁定、任务取消和当前密钥策略。
 - **钥匙串授权** —— 启动和后台探测不会显示 Keychain 密码框；需要授权时只在菜单栏显示
   未认证状态，由用户点击「认证」触发系统授权并修复旧 ACL，避免启动弹窗和每次签名多次输入密码。
 
@@ -40,9 +42,9 @@ Clavis 只遵循一条原则：**只有经过本机确认才会签名**。SSH so
   Data Protection Keychain，`kSecAttrAccessControl` / Touch ID ACL 生效；ad-hoc 签名时
   回退到文件型 Keychain，使用 `WhenUnlockedThisDeviceOnly`，并在每次使用前执行应用内
   LocalAuthentication。RSA 私钥以 PKCS#1 DER 保存，并根据 agent 请求标志使用
-  `rsa-sha2-256` / `rsa-sha2-512` 签名。
+  `rsa-sha2-256` / `rsa-sha2-512` 签名；导入、恢复和生成限制为 2048–4096 位。
 - **YubiKey PIV P-256/P-384/P-521** —— CryptoTokenKit + PIV APDU；PIN 仅用于当前 APDU，不保存。
-  每次签名都需要 PIN，因此 PIV 密钥固定为「每次询问」。
+  每次签名都需要 PIN，因此 PIV 密钥固定为「每次询问」。签名前会核对卡片公钥与记录一致并校验返回签名。
 
 Agent 会同时限制全局和单个客户端的待确认请求数量，一个进程无法占满所有确认面板或
 全部并发额度。

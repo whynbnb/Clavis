@@ -115,14 +115,18 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
 - 文件型 Keychain 无 UI 可读性探测、Access ACL 同时修复当前签名与 partition
 - PBKDF2 已知向量、AES-GCM 备份 round-trip
-- PIV 未压缩点解析（P-256/P-384/P-521）
+- PIV 未压缩点解析（P-256/P-384/P-521）、多曲线添加与签名校验
+- ECDSA 短 mpint 标量补齐、RSA 2048–4096 导入/恢复/生成边界
+- Secure Enclave 公钥 blob 匹配、x963 包装与保护方式标准化
+- 审批取消/锁定/策略撤销竞态、客户端 cdhash 身份与本地 PIN 生命周期
+- 备份/导入补回缺失私钥、保存失败回滚与敏感缓冲区清理
 - 加密备份端到端导出 → 删除源密钥 → 恢复 → 实际签名/导出
 - 访问策略授权、只读策略、备份策略恢复
 - 连接成功通知默认值、持久化与旧设置快照兼容
 - 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
 
-当前 97 个测试通过。
+当前 117 个测试通过。
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
