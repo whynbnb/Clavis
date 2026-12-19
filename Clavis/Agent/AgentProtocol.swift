@@ -111,10 +111,19 @@ struct ClientIdentity: Sendable, Hashable, Codable {
     }
 
     var stableKey: String {
-        if let signingIdentifier, !signingIdentifier.isEmpty {
-            return "\(signingIdentifier)|\(teamIdentifier ?? "")"
+        // A signing identifier without a real team is self-declarable by any
+        // locally ad-hoc signed process, so it must never identify a client
+        // for grant reuse. Team-signed apps keep team+identifier identity;
+        // everything else is keyed by its code directory hash (falling back
+        // to the executable path only when no hash is available).
+        if let teamIdentifier, !teamIdentifier.isEmpty,
+           let signingIdentifier, !signingIdentifier.isEmpty {
+            return "id:\(signingIdentifier)|team:\(teamIdentifier)"
         }
-        return executablePath
+        if let codeHash, !codeHash.isEmpty {
+            return "cdhash:" + codeHash.map { String(format: "%02x", $0) }.joined()
+        }
+        return "path:\(executablePath)"
     }
 
     var summary: String {

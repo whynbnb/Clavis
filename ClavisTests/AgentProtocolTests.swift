@@ -59,6 +59,68 @@ final class AgentProtocolTests: XCTestCase {
         XCTAssertThrowsError(try AgentProtocol.parse(Data()))
     }
 
+    func testClientStableKeyDoesNotTrustAdHocSigningIdentifier() {
+        let spoofed = ClientIdentity(
+            pid: 1,
+            uid: getuid(),
+            executablePath: "/tmp/first",
+            signingIdentifier: "com.example.ssh",
+            teamIdentifier: nil,
+            codeHash: Data([1, 2, 3])
+        )
+        let other = ClientIdentity(
+            pid: 2,
+            uid: getuid(),
+            executablePath: "/tmp/first",
+            signingIdentifier: "com.example.ssh",
+            teamIdentifier: nil,
+            codeHash: Data([4, 5, 6])
+        )
+        XCTAssertNotEqual(spoofed.stableKey, other.stableKey)
+        XCTAssertTrue(spoofed.stableKey.hasPrefix("cdhash:"))
+
+        // Team-signed clients keep their stable team+identifier identity even
+        // when the binary is rebuilt with a different code hash.
+        let teamA = ClientIdentity(
+            pid: 3,
+            uid: getuid(),
+            executablePath: "/Applications/Tool.app/Contents/MacOS/Tool",
+            signingIdentifier: "com.example.tool",
+            teamIdentifier: "TEAM123",
+            codeHash: Data([10])
+        )
+        let teamB = ClientIdentity(
+            pid: 4,
+            uid: getuid(),
+            executablePath: "/Applications/Tool.app/Contents/MacOS/Tool",
+            signingIdentifier: "com.example.tool",
+            teamIdentifier: "TEAM123",
+            codeHash: Data([11])
+        )
+        XCTAssertEqual(teamA.stableKey, teamB.stableKey)
+        XCTAssertEqual(teamA.stableKey, "id:com.example.tool|team:TEAM123")
+
+        // Without a team or code hash the path is used, not the self-declared
+        // identifier.
+        let unreadableA = ClientIdentity(
+            pid: 5,
+            uid: getuid(),
+            executablePath: "/usr/bin/first",
+            signingIdentifier: "com.example.ssh",
+            teamIdentifier: nil,
+            codeHash: nil
+        )
+        let unreadableB = ClientIdentity(
+            pid: 6,
+            uid: getuid(),
+            executablePath: "/usr/bin/second",
+            signingIdentifier: "com.example.ssh",
+            teamIdentifier: nil,
+            codeHash: nil
+        )
+        XCTAssertNotEqual(unreadableA.stableKey, unreadableB.stableKey)
+    }
+
     func testStalePeerDetectionForUnreadableSignatures() throws {
         let ownPath = try XCTUnwrap(Bundle.main.executableURL?.path)
         let bundleID = try XCTUnwrap(Bundle.main.bundleIdentifier)
