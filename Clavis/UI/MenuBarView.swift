@@ -200,10 +200,14 @@ private struct MenuBarRequestCard: View {
 
             HStack(spacing: 8) {
                 Button(L10n.t("允许一次")) {
+                    let submittedPin = request.requiresPIN ? pin : nil
+                    if request.requiresPIN {
+                        pin = ""
+                    }
                     ApprovalCenter.shared.allow(
                         requestID: request.id,
                         remember: false,
-                        pin: request.requiresPIN ? pin : nil,
+                        pin: submittedPin,
                         source: .menuBar
                     )
                 }

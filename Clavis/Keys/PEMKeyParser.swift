@@ -15,7 +15,7 @@ enum PEMKeyParser {
     private struct PEMBlock {
         let label: String
         let headers: [String: String]
-        let body: Data
+        var body: Data
     }
 
     private struct PBKDF2PRF {
@@ -32,7 +32,8 @@ enum PEMKeyParser {
     ]
 
     static func parse(pem: String, passphrase: String? = nil) throws -> ImportedPrivateKey {
-        let block = try extract(pem: pem)
+        var block = try extract(pem: pem)
+        defer { block.body.wipe() }
         guard supportedLabels.contains(block.label) else {
             throw KeychainError.invalidImportedKey(L10n.t("不是 OpenSSH 私钥格式。"))
         }
@@ -42,11 +43,11 @@ enum PEMKeyParser {
                 throw KeychainError.invalidImportedKey(L10n.t("此私钥已加密，请输入口令。"))
             }
             do {
-                let decrypted = try decryptPKCS8(
+                var decrypted = try decryptPKCS8(
                     encryptedDER: block.body,
                     passphrase: passphrase
                 )
-                defer { var copy = decrypted; copy.wipe() }
+                defer { decrypted.wipe() }
                 return try parsePKCS8(der: decrypted)
             } catch let error as SSHWireError {
                 _ = error
@@ -251,8 +252,14 @@ enum PEMKeyParser {
     // MARK: - PKCS#1 / SEC1
 
     private static func parseRSAPrivateKey(der: Data) throws -> ImportedPrivateKey {
-        guard let components = SSHKeyFormat.rsaOpenSSHComponents(fromPKCS1: der) else {
+        guard var components = SSHKeyFormat.rsaOpenSSHComponents(fromPKCS1: der) else {
             throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥数据已损坏。"))
+        }
+        defer {
+            components.d.wipe()
+            components.p.wipe()
+            components.q.wipe()
+            components.iqmp.wipe()
         }
         let keyBlob = SSHKeyFormat.rsa(n: components.n, e: components.e)
         guard let bits = SSHKeyFormat.rsaModulusBits(keyBlob),
@@ -388,7 +395,8 @@ enum PEMKeyParser {
             let curve = try parseECCurve(algorithmChildren[1])
             return try parseECPrivateKey(der: privateKeyData, outerCurve: curve)
         case "1.3.101.112": // id-Ed25519
-            let seed = try parseEd25519PrivateKey(privateKeyData)
+            var seed = try parseEd25519PrivateKey(privateKeyData)
+            defer { seed.wipe() }
             return try importEd25519(seed: seed)
         default:
             throw KeychainError.invalidImportedKey(
@@ -411,6 +419,8 @@ enum PEMKeyParser {
     }
 
     private static func importEd25519(seed: Data) throws -> ImportedPrivateKey {
+        var seed = seed
+        defer { seed.wipe() }
         let privateKey: Curve25519.Signing.PrivateKey
         do {
             privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)

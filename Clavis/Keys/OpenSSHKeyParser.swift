@@ -58,6 +58,7 @@ enum OpenSSHKeyParser {
         }
         let publicBlob = try reader.readString()
         var privateBlock = try reader.readString()
+        defer { privateBlock.wipe() }
         let isEncrypted = cipher != "none"
 
         if isEncrypted {
@@ -141,10 +142,7 @@ enum OpenSSHKeyParser {
         }
 
         var privateReader = SSHReader(privateBlock)
-        defer {
-            privateReader.wipe()
-            privateBlock.wipe()
-        }
+        defer { privateReader.wipe() }
         let check1 = try privateReader.readUInt32()
         let check2 = try privateReader.readUInt32()
         guard check1 == check2 else {
@@ -342,12 +340,13 @@ enum OpenSSHKeyExporter {
         secret: Data,
         comment: String
     ) throws -> String {
-        let block = try privateBlock(
+        var block = try privateBlock(
             kind: kind,
             publicKeyBlob: publicKeyBlob,
             secret: secret,
             comment: comment
         )
+        defer { block.wipe() }
         let base64 = block.base64EncodedString()
         var lines: [String] = []
         var index = base64.startIndex

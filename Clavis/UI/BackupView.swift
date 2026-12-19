@@ -37,6 +37,11 @@ struct BackupView: View {
             importSheet
                 .environment(\.locale, locale)
         }
+        .onDisappear {
+            passphrase = ""
+            confirmPassphrase = ""
+            importPassphrase = ""
+        }
     }
 
     private var exportCard: some View {
@@ -193,6 +198,7 @@ struct BackupView: View {
                 Button("取消") {
                     showImportSheet = false
                     importData = nil
+                    importPassphrase = ""
                 }
                 Spacer()
                 Button {

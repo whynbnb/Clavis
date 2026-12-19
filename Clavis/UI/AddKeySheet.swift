@@ -199,7 +199,10 @@ struct AddKeySheet: View {
             .navigationTitle("添加密钥")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("取消") {
+                        clearSecrets()
+                        dismiss()
+                    }
                 }
                 if mode != .yubiKey {
                     ToolbarItem(placement: .confirmationAction) {
@@ -230,6 +233,9 @@ struct AddKeySheet: View {
                 name = suggestedName
                 autoName = name
             }
+        }
+        .onDisappear {
+            clearSecrets()
         }
     }
 
@@ -563,10 +569,16 @@ struct AddKeySheet: View {
             case .yubiKey:
                 return
             }
+            clearSecrets()
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func clearSecrets() {
+        importText = ""
+        importPassphrase = ""
     }
 
     private func loadImportFile(_ result: Result<[URL], Error>) {

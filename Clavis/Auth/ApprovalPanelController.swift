@@ -95,7 +95,11 @@ final class ApprovalPanelModel: ObservableObject {
     func submit(remember: Bool) {
         guard !isAuthenticating else { return }
         errorMessage = nil
-        onAllow?(remember, request.requiresPIN ? pin : nil)
+        let submittedPin = request.requiresPIN ? pin : nil
+        if request.requiresPIN {
+            pin = ""
+        }
+        onAllow?(remember, submittedPin)
     }
 
     func deny() {
@@ -176,6 +180,7 @@ final class ApprovalPanelController: NSObject, NSWindowDelegate {
 
     func close(requestID: UUID) {
         guard let entry = entries.removeValue(forKey: requestID) else { return }
+        entry.model.pin = ""
         entry.window.delegate = nil
         entry.window.close()
     }
