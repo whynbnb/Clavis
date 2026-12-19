@@ -88,6 +88,13 @@ enum SSHKeyFormat {
         ecdsa(curve: .p256, x963: x963)
     }
 
+    static func ecdsaP256IfValid(x963: Data) -> Data? {
+        guard x963.count == ECDSACurve.p256.x963Length, x963.first == 0x04 else {
+            return nil
+        }
+        return ecdsa(curve: .p256, x963: x963)
+    }
+
     static func rsa(n: Data, e: Data) -> Data {
         var writer = SSHWriter()
         writer.write(string: "ssh-rsa")

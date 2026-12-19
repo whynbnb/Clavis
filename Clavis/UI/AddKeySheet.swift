@@ -73,6 +73,9 @@ struct AddKeySheet: View {
                     .id("add-type.\(locale.identifier)")
                     .onChange(of: mode) { _, _ in
                         errorMessage = nil
+                        if mode == .secureEnclave, protection == .none {
+                            protection = .userPresence
+                        }
                         refreshSuggestedName()
                     }
                     Text("新密钥优先 ECDSA P-384/P-521。2026-12-01 NSA 建议已将 Ed25519 与 256 位椭圆曲线列入需替换清单；Ed25519、P-256 与 RSA 仅作兼容或过渡。")
@@ -90,7 +93,9 @@ struct AddKeySheet: View {
                         Picker("保护方式", selection: $protection) {
                             Text("Touch ID 或登录密码").tag(KeyProtection.userPresence)
                             Text("仅 Touch ID").tag(KeyProtection.biometryCurrentSet)
-                            Text("不要求认证（不推荐）").tag(KeyProtection.none)
+                            if mode != .secureEnclave {
+                                Text("不要求认证（不推荐）").tag(KeyProtection.none)
+                            }
                         }
                         .id("add-protection.\(locale.identifier)")
                         Text(protectionExplanation)

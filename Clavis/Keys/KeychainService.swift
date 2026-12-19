@@ -573,11 +573,12 @@ enum KeychainService {
             return attributes
         }
 
+        // Secure Enclave items always require user presence; the record stores
+        // the normalized protection so LocalAuthentication and the key ACL
+        // never disagree.
+        let effectiveProtection: KeyProtection = protection == .none ? .userPresence : protection
         let control = supportsAccessControl
-            ? try accessControl(
-                for: protection == .none ? .userPresence : protection,
-                privateKey: true
-            )
+            ? try accessControl(for: effectiveProtection, privateKey: true)
             : nil
 
         var error: Unmanaged<CFError>?
@@ -612,13 +613,20 @@ enum KeychainService {
             kSecReturnRef: true,
             kSecMatchLimit: kSecMatchLimitOne
         ])
-        if let context, supportsAccessControl {
-            query[kSecUseAuthenticationContext] = context
+        if supportsAccessControl {
+            if let context {
+                query[kSecUseAuthenticationContext] = context
+            } else {
+                query[kSecUseAuthenticationUI] = kSecUseAuthenticationUIFail
+            }
         }
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        let status = withKeychainInteraction(allowed: false) {
+            SecItemCopyMatching(query as CFDictionary, &result)
+        }
         guard status == errSecSuccess else {
             if status == errSecItemNotFound { throw KeychainError.missingItem }
+            if isAuthenticationFailure(status) { throw KeychainError.authenticationRequired }
             throw KeychainError.status(status, L10n.t("读取 Secure Enclave 密钥"))
         }
         guard let result, CFGetTypeID(result) == SecKeyGetTypeID() else {
@@ -695,24 +703,31 @@ enum KeychainService {
         return SSHKeyFormat.rsaPublicKeyBlob(pkcs1: der)
     }
 
+    /// Returns the SSH public key blob for a Secure Enclave key, matching
+    /// `KeyRecord.publicKeyBlob`. Never shows UI; startup availability probes
+    /// must fail closed if the item cannot be read non-interactively.
     static func secureEnclavePublicKeyBlob(id: UUID) throws -> Data? {
         let tag = Data("me.whynbnb.Clavis.key.\(id.uuidString.lowercased())".utf8)
-        let query = base([
+        var query = base([
             kSecClass: kSecClassKey,
             kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrApplicationTag: tag,
             kSecReturnRef: true,
             kSecMatchLimit: kSecMatchLimitOne
         ])
+        if supportsAccessControl {
+            query[kSecUseAuthenticationUI] = kSecUseAuthenticationUIFail
+        }
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess,
-              let result,
+        _ = withKeychainInteraction(allowed: false) {
+            SecItemCopyMatching(query as CFDictionary, &result)
+        }
+        guard let result,
               CFGetTypeID(result) == SecKeyGetTypeID() else { return nil }
         let key = result as! SecKey
         guard let publicKey = SecKeyCopyPublicKey(key) else { return nil }
         var error: Unmanaged<CFError>?
         guard let x963 = SecKeyCopyExternalRepresentation(publicKey, &error) as Data? else { return nil }
-        return x963
+        return SSHKeyFormat.ecdsaP256IfValid(x963: x963)
     }
 }

@@ -245,6 +245,33 @@ final class KeyStorePolicyTests: XCTestCase {
         }
     }
 
+    func testRestoredSecureEnclaveRecordNormalizesNoneProtection() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("keys.json")
+        let store = KeyStore(storageURL: url)
+        let blob = SSHKeyFormat.ecdsa(
+            curve: .p256,
+            x963: Data([0x04]) + Data(repeating: 0x05, count: 64)
+        )
+        let id = UUID()
+        let json = """
+        {"id":"\(id.uuidString)","name":"se","comment":"","kind":"secureEnclaveP256","publicKeyBlob":"\(blob.base64EncodedString())","createdAt":"2026-01-01T00:00:00Z","protection":"none","accessPolicy":"ask","isListedInAgent":true}
+        """
+        let key = try JSONDecoder.clavis.decode(BackupKey.self, from: Data(json.utf8))
+        let result = try await store.addRestoredKey(key)
+        guard case .imported(let needsReenrollment) = result else {
+            return XCTFail("Expected the metadata-only SE record to be imported")
+        }
+        XCTAssertTrue(needsReenrollment)
+        let maybeSaved = await store.record(id: id)
+        let saved = try XCTUnwrap(maybeSaved)
+        XCTAssertEqual(saved.protection, .userPresence)
+    }
+
     func testRestoredRSARecordOutsideSupportedRangeIsRejected() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)

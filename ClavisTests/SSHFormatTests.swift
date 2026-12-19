@@ -139,6 +139,17 @@ final class SSHFormatTests: XCTestCase {
         XCTAssertTrue(privateKey.publicKey.isValidSignature(signature, for: message))
     }
 
+    func testECDSAP256IfValidWrapsRawX963Point() throws {
+        let privateKey = P256.Signing.PrivateKey()
+        let x963 = privateKey.publicKey.x963Representation
+        XCTAssertEqual(
+            SSHKeyFormat.ecdsaP256IfValid(x963: x963),
+            SSHKeyFormat.ecdsaP256(x963: x963)
+        )
+        XCTAssertNil(SSHKeyFormat.ecdsaP256IfValid(x963: Data([0x04]) + Data(repeating: 0, count: 63)))
+        XCTAssertNil(SSHKeyFormat.ecdsaP256IfValid(x963: Data([0x02]) + Data(repeating: 0, count: 64)))
+    }
+
     func testECDSASignatureVerificationHelperCoversAllCurves() throws {
         let message = Data("clavis piv signature".utf8)
 

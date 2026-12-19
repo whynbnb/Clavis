@@ -89,9 +89,13 @@ actor KeyStore {
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
+        let effectiveProtection: KeyProtection = protection == .none ? .userPresence : protection
         do {
             return try mutate {
-                let x963 = try KeychainService.createSecureEnclaveKey(id: id, protection: protection)
+                let x963 = try KeychainService.createSecureEnclaveKey(
+                    id: id,
+                    protection: effectiveProtection
+                )
                 let blob = SSHKeyFormat.ecdsaP256(x963: x963)
                 let record = KeyRecord(
                     id: id,
@@ -99,7 +103,7 @@ actor KeyStore {
                     comment: comment,
                     kind: .secureEnclaveP256,
                     publicKeyBlob: blob,
-                    protection: protection,
+                    protection: effectiveProtection,
                     accessPolicy: accessPolicy,
                     approvalMode: approvalMode,
                     policyEditable: policyEditable,
@@ -530,6 +534,10 @@ actor KeyStore {
                 needsReenrollment = false
             }
 
+            let restoredProtection: KeyProtection =
+                key.kind == .secureEnclaveP256 && key.protection == .none
+                    ? .userPresence
+                    : key.protection
             let record = KeyRecord(
                 id: id,
                 name: key.name,
@@ -537,7 +545,7 @@ actor KeyStore {
                 kind: key.kind,
                 publicKeyBlob: key.publicKeyBlob,
                 createdAt: key.createdAt,
-                protection: key.protection,
+                protection: restoredProtection,
                 accessPolicy: key.accessPolicy,
                 approvalMode: key.approvalMode,
                 policyEditable: key.policyEditable,

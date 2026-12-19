@@ -104,6 +104,10 @@ final class KeychainServiceTests: XCTestCase {
         XCTAssertEqual(try KeychainService.readSoftwareKey(id: id, context: nil), seed)
     }
 
+    func testMissingSecureEnclaveKeyHasNoPublicBlob() {
+        XCTAssertNil(try? KeychainService.secureEnclavePublicKeyBlob(id: UUID()))
+    }
+
     func testMissingSoftwareKeyIsNotTreatedAsUnauthenticated() {
         XCTAssertFalse(KeychainService.softwareKeyNeedsAuthentication(id: UUID()))
     }
