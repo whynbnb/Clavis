@@ -282,12 +282,31 @@ actor KeyStore {
         allowsExport: Bool = false
     ) throws -> KeyRecord {
         let id = UUID()
+        var rollbackID: UUID?
         do {
             return try mutate {
-                if records.contains(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
-                    throw KeychainError.invalidImportedKey(L10n.t("这个密钥已经存在。"))
+                if let index = records.firstIndex(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
+                    let existing = records[index]
+                    // A metadata-only record (for example restored from a
+                    // backup without export permission) can be completed by
+                    // importing the matching private key.
+                    guard existing.needsReenrollment,
+                          existing.kind.isSoftware,
+                          existing.kind == imported.kind else {
+                        throw KeychainError.invalidImportedKey(L10n.t("这个密钥已经存在。"))
+                    }
+                    try KeychainService.storeSoftwareKey(
+                        id: existing.id,
+                        seed: imported.secret.data,
+                        protection: protection
+                    )
+                    rollbackID = existing.id
+                    records[index].protection = protection
+                    records[index].needsReenrollment = false
+                    return (records[index], true)
                 }
                 try KeychainService.storeSoftwareKey(id: id, seed: imported.secret.data, protection: protection)
+                rollbackID = id
                 let record = KeyRecord(
                     id: id,
                     name: (name?.isEmpty == false ? name : nil) ?? imported.suggestedName,
@@ -304,7 +323,9 @@ actor KeyStore {
                 return (record, true)
             }
         } catch {
-            try? KeychainService.deleteSoftwareKey(id: id)
+            if let rollbackID {
+                try? KeychainService.deleteSoftwareKey(id: rollbackID)
+            }
             throw error
         }
     }
@@ -454,108 +475,140 @@ actor KeyStore {
         case skipped
     }
 
+    private static func validateSoftwareSeed(
+        kind: KeyKind,
+        seed: Data,
+        publicKeyBlob: Data
+    ) throws {
+        switch kind {
+        case .softwareEd25519:
+            guard seed.count == 32,
+                  let privateKey = try? Curve25519.Signing.PrivateKey(rawRepresentation: seed),
+                  SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation) == publicKeyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
+            }
+        case .softwareP256:
+            guard seed.count == 32,
+                  let privateKey = try? P256.Signing.PrivateKey(rawRepresentation: seed),
+                  SSHKeyFormat.ecdsaP256(x963: privateKey.publicKey.x963Representation) == publicKeyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
+            }
+        case .softwareP384:
+            guard seed.count == 48,
+                  let privateKey = try? P384.Signing.PrivateKey(rawRepresentation: seed),
+                  SSHKeyFormat.ecdsa(curve: .p384, x963: privateKey.publicKey.x963Representation) == publicKeyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("P-384 私钥与公钥不匹配。"))
+            }
+        case .softwareP521:
+            guard seed.count == 66,
+                  let privateKey = try? P521.Signing.PrivateKey(rawRepresentation: seed),
+                  SSHKeyFormat.ecdsa(curve: .p521, x963: privateKey.publicKey.x963Representation) == publicKeyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("P-521 私钥与公钥不匹配。"))
+            }
+        case .softwareRSA:
+            guard let privateKey = try? KeychainService.rsaPrivateKey(fromPKCS1: seed),
+                  KeychainService.rsaPublicKeyBlob(from: privateKey) == publicKeyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥与公钥不匹配。"))
+            }
+        default:
+            break
+        }
+    }
+
     func addRestoredKey(_ key: BackupKey) throws -> RestoreResult {
-        try mutate {
-            if records.contains(where: { $0.publicKeyBlob == key.publicKeyBlob }) {
-                return (.skipped, false)
-            }
-            var id = key.id
-            if records.contains(where: { $0.id == id }) {
-                id = UUID()
-            }
-
-            var needsReenrollment = false
-            if key.kind == .softwareRSA {
-                guard let bits = SSHKeyFormat.rsaModulusBits(key.publicKeyBlob),
-                      bits >= 2048, bits <= 4096 else {
-                    throw KeychainError.invalidImportedKey(
-                        L10n.t("RSA 密钥长度必须在 2048–4096 位之间。")
-                    )
-                }
-            }
-            switch key.kind {
-            case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
-                if let seed = key.seed, !seed.isEmpty {
-                    switch key.kind {
-                    case .softwareEd25519:
-                        guard seed.count == 32,
-                              SSHKeyFormat.ed25519(
-                                publicKey: try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
-                                    .publicKey.rawRepresentation
-                              ) == key.publicKeyBlob else {
-                            throw KeychainError.invalidImportedKey(L10n.t("Ed25519 私钥与公钥不匹配。"))
-                        }
-                    case .softwareP256:
-                        guard seed.count == 32,
-                              SSHKeyFormat.ecdsaP256(
-                                x963: try P256.Signing.PrivateKey(rawRepresentation: seed)
-                                    .publicKey.x963Representation
-                              ) == key.publicKeyBlob else {
-                            throw KeychainError.invalidImportedKey(L10n.t("P-256 私钥与公钥不匹配。"))
-                        }
-                    case .softwareP384:
-                        guard seed.count == 48,
-                              SSHKeyFormat.ecdsa(
-                                curve: .p384,
-                                x963: try P384.Signing.PrivateKey(rawRepresentation: seed)
-                                    .publicKey.x963Representation
-                              ) == key.publicKeyBlob else {
-                            throw KeychainError.invalidImportedKey(L10n.t("P-384 私钥与公钥不匹配。"))
-                        }
-                    case .softwareP521:
-                        guard seed.count == 66,
-                              SSHKeyFormat.ecdsa(
-                                curve: .p521,
-                                x963: try P521.Signing.PrivateKey(rawRepresentation: seed)
-                                    .publicKey.x963Representation
-                              ) == key.publicKeyBlob else {
-                            throw KeychainError.invalidImportedKey(L10n.t("P-521 私钥与公钥不匹配。"))
-                        }
-                    case .softwareRSA:
-                        guard let privateKey = try? KeychainService.rsaPrivateKey(fromPKCS1: seed),
-                              KeychainService.rsaPublicKeyBlob(from: privateKey) == key.publicKeyBlob else {
-                            throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥与公钥不匹配。"))
-                        }
-                    default:
-                        break
+        var rollbackID: UUID?
+        do {
+            return try mutate {
+                if key.kind == .softwareRSA {
+                    guard let bits = SSHKeyFormat.rsaModulusBits(key.publicKeyBlob),
+                          bits >= 2048, bits <= 4096 else {
+                        throw KeychainError.invalidImportedKey(
+                            L10n.t("RSA 密钥长度必须在 2048–4096 位之间。")
+                        )
                     }
-                    try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: key.protection)
-                } else if key.resolvedAllowsExport {
-                    throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
-                } else {
-                    // The key was created without export permission, so the
-                    // backup intentionally contains only public metadata.
-                    needsReenrollment = true
                 }
-            case .secureEnclaveP256:
-                let present = (try? KeychainService.secureEnclavePublicKeyBlob(id: id)) ?? nil
-                needsReenrollment = present != key.publicKeyBlob
-            case .yubikeyPIV:
-                needsReenrollment = false
-            }
+                if let existingIndex = records.firstIndex(where: { $0.publicKeyBlob == key.publicKeyBlob }) {
+                    let existing = records[existingIndex]
+                    if existing.needsReenrollment,
+                       existing.kind.isSoftware,
+                       existing.kind == key.kind,
+                       let seed = key.seed, !seed.isEmpty {
+                        try Self.validateSoftwareSeed(
+                            kind: key.kind,
+                            seed: seed,
+                            publicKeyBlob: key.publicKeyBlob
+                        )
+                        let protection = existing.protection == .none ? key.protection : existing.protection
+                        try KeychainService.storeSoftwareKey(
+                            id: existing.id,
+                            seed: seed,
+                            protection: protection
+                        )
+                        rollbackID = existing.id
+                        records[existingIndex].protection = protection
+                        records[existingIndex].needsReenrollment = false
+                        return (.imported(needsReenrollment: false), true)
+                    }
+                    return (.skipped, false)
+                }
+                var id = key.id
+                if records.contains(where: { $0.id == id }) {
+                    id = UUID()
+                }
 
-            let restoredProtection: KeyProtection =
-                key.kind == .secureEnclaveP256 && key.protection == .none
-                    ? .userPresence
-                    : key.protection
-            let record = KeyRecord(
-                id: id,
-                name: key.name,
-                comment: key.comment,
-                kind: key.kind,
-                publicKeyBlob: key.publicKeyBlob,
-                createdAt: key.createdAt,
-                protection: restoredProtection,
-                accessPolicy: key.accessPolicy,
-                approvalMode: key.approvalMode,
-                policyEditable: key.policyEditable,
-                allowsExport: key.allowsExport,
-                isListedInAgent: key.isListedInAgent,
-                pivSlot: key.pivSlot,
-                needsReenrollment: needsReenrollment
-            )
-            records.append(record)
-            return (.imported(needsReenrollment: needsReenrollment), true)
+                var needsReenrollment = false
+                switch key.kind {
+                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+                    if let seed = key.seed, !seed.isEmpty {
+                        try Self.validateSoftwareSeed(
+                            kind: key.kind,
+                            seed: seed,
+                            publicKeyBlob: key.publicKeyBlob
+                        )
+                        try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: key.protection)
+                        rollbackID = id
+                    } else if key.resolvedAllowsExport {
+                        throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
+                    } else {
+                        // The key was created without export permission, so the
+                        // backup intentionally contains only public metadata.
+                        needsReenrollment = true
+                    }
+                case .secureEnclaveP256:
+                    let present = (try? KeychainService.secureEnclavePublicKeyBlob(id: id)) ?? nil
+                    needsReenrollment = present != key.publicKeyBlob
+                case .yubikeyPIV:
+                    needsReenrollment = false
+                }
+
+                let restoredProtection: KeyProtection =
+                    key.kind == .secureEnclaveP256 && key.protection == .none
+                        ? .userPresence
+                        : key.protection
+                let record = KeyRecord(
+                    id: id,
+                    name: key.name,
+                    comment: key.comment,
+                    kind: key.kind,
+                    publicKeyBlob: key.publicKeyBlob,
+                    createdAt: key.createdAt,
+                    protection: restoredProtection,
+                    accessPolicy: key.accessPolicy,
+                    approvalMode: key.approvalMode,
+                    policyEditable: key.policyEditable,
+                    allowsExport: key.allowsExport,
+                    isListedInAgent: key.isListedInAgent,
+                    pivSlot: key.pivSlot,
+                    needsReenrollment: needsReenrollment
+                )
+                records.append(record)
+                return (.imported(needsReenrollment: needsReenrollment), true)
+            }
+        } catch {
+            if let rollbackID {
+                try? KeychainService.deleteSoftwareKey(id: rollbackID)
+            }
+            throw error
         }
     }
 

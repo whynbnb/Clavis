@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import Clavis
 
 final class KeyStorePolicyTests: XCTestCase {
@@ -243,6 +244,116 @@ final class KeyStorePolicyTests: XCTestCase {
                 return XCTFail("Unexpected error: \(error)")
             }
         }
+    }
+
+    func testRestoringBackupHealsMetadataOnlySoftwareKey() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let privateKey = P256.Signing.PrivateKey()
+        let seed = privateKey.rawRepresentation
+        let blob = SSHKeyFormat.ecdsa(curve: .p256, x963: privateKey.publicKey.x963Representation)
+        let record = KeyRecord(
+            name: "metadata-only",
+            kind: .softwareP256,
+            publicKeyBlob: blob,
+            protection: .none,
+            accessPolicy: .ask,
+            allowsExport: false,
+            needsReenrollment: true
+        )
+        let url = directory.appendingPathComponent("keys.json")
+        try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: url)
+        let store = KeyStore(storageURL: url)
+        let backupID = UUID()
+        let json = """
+        {"id":"\(backupID.uuidString)","name":"metadata-only","comment":"","kind":"softwareP256","publicKeyBlob":"\(blob.base64EncodedString())","createdAt":"2026-01-01T00:00:00Z","protection":"none","accessPolicy":"ask","allowsExport":true,"isListedInAgent":true,"seed":"\(seed.base64EncodedString())"}
+        """
+        let key = try JSONDecoder.clavis.decode(BackupKey.self, from: Data(json.utf8))
+        defer { try? KeychainService.deleteSoftwareKey(id: record.id) }
+
+        let result = try await store.addRestoredKey(key)
+        guard case .imported(let needsReenrollment) = result else {
+            return XCTFail("Expected the missing private key to be restored")
+        }
+        XCTAssertFalse(needsReenrollment)
+        let maybeRestored = await store.record(id: record.id)
+        let restored = try XCTUnwrap(maybeRestored)
+        XCTAssertFalse(restored.needsReenrollment)
+        XCTAssertEqual(try KeychainService.readSoftwareKey(id: record.id, context: nil), seed)
+    }
+
+    func testImportingPrivateKeyHealsMetadataOnlyRecord() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let privateKey = P256.Signing.PrivateKey()
+        let seed = privateKey.rawRepresentation
+        let blob = SSHKeyFormat.ecdsa(curve: .p256, x963: privateKey.publicKey.x963Representation)
+        let record = KeyRecord(
+            name: "metadata-only",
+            kind: .softwareP256,
+            publicKeyBlob: blob,
+            protection: .none,
+            accessPolicy: .ask,
+            needsReenrollment: true
+        )
+        let url = directory.appendingPathComponent("keys.json")
+        try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: url)
+        let store = KeyStore(storageURL: url)
+        defer { try? KeychainService.deleteSoftwareKey(id: record.id) }
+
+        let imported = ImportedPrivateKey(
+            kind: .softwareP256,
+            secret: SecureBytes(seed),
+            publicKeyBlob: blob,
+            comment: "imported",
+            suggestedName: "imported"
+        )
+        let healed = try await store.addImportedKey(
+            imported,
+            name: "healed",
+            protection: .userPresence
+        )
+        XCTAssertEqual(healed.id, record.id)
+        XCTAssertFalse(healed.needsReenrollment)
+        XCTAssertEqual(healed.protection, .userPresence)
+        XCTAssertEqual(try KeychainService.readSoftwareKey(id: record.id, context: nil), seed)
+    }
+
+    func testRestoreRollsBackKeychainItemWhenSaveFails() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisKeyStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let blocker = directory.appendingPathComponent("blocked")
+        try Data([0]).write(to: blocker)
+        let url = blocker.appendingPathComponent("keys.json")
+        let store = KeyStore(storageURL: url)
+
+        let privateKey = P256.Signing.PrivateKey()
+        let seed = privateKey.rawRepresentation
+        let blob = SSHKeyFormat.ecdsa(curve: .p256, x963: privateKey.publicKey.x963Representation)
+        let fixedID = UUID()
+        defer { try? KeychainService.deleteSoftwareKey(id: fixedID) }
+        let json = """
+        {"id":"\(fixedID.uuidString)","name":"rollback","comment":"","kind":"softwareP256","publicKeyBlob":"\(blob.base64EncodedString())","createdAt":"2026-01-01T00:00:00Z","protection":"none","accessPolicy":"ask","allowsExport":true,"isListedInAgent":true,"seed":"\(seed.base64EncodedString())"}
+        """
+        let key = try JSONDecoder.clavis.decode(BackupKey.self, from: Data(json.utf8))
+        do {
+            _ = try await store.addRestoredKey(key)
+            XCTFail("Saving into a non-directory must fail")
+        } catch let error as KeyStoreError {
+            guard case .saveFailed = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+        XCTAssertFalse(KeychainService.softwareKeyExists(id: fixedID))
     }
 
     func testRestoredSecureEnclaveRecordNormalizesNoneProtection() async throws {
