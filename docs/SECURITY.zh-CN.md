@@ -97,8 +97,8 @@ SSH agent 需要 P-256 ECDSA 原始签名，而 PIV 正好提供；WebAuthn 的�
 
 ## 已知限制
 
-- AES-GCM / ChaCha20-Poly1305 加密的 OpenSSH 私钥暂不支持；可用
-  `ssh-keygen -p -Z aes256-ctr` 重新加密后导入。
+- 暂不支持 `openssh-key-v1` 之外的 PEM/PKCS#1/PKCS#8 私钥容器，也暂不支持 OpenSSH 的
+  ML-DSA 混合密钥与 FIDO2 `sk-*` 硬件密钥；YubiKey 通过 PIV 提供硬件签名。
 - Secure Enclave 私钥无法备份，这是硬件设计而不是缺陷。
 - 没有远程批准；Clavis 无网络权限。
 - `ssh-add -x` 可以锁定 agent；解锁必须在 Clavis 内完成认证，`ssh-add -X` 会被拒绝。

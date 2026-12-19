@@ -56,8 +56,20 @@ enum OpenSSHKeyParser {
             }
             guard let spec = OpenSSHCipherSpec(cipher) else {
                 throw KeychainError.invalidImportedKey(
-                    L10n.t("暂不支持 %@ 加密方式。请用 ssh-keygen -Z aes256-ctr 重新加密后再导入。", cipher)
+                    L10n.t("暂不支持 %@ 加密方式。", cipher)
                 )
+            }
+
+            var authTag = Data()
+            if spec.authLength > 0 {
+                guard reader.remaining >= spec.authLength else {
+                    throw KeychainError.invalidImportedKey(L10n.t("口令不正确，或私钥数据已损坏。"))
+                }
+                authTag = try reader.readRaw(spec.authLength)
+            }
+            defer { authTag.wipe() }
+            guard reader.remaining == 0 else {
+                throw KeychainError.invalidImportedKey(L10n.t("口令不正确，或私钥数据已损坏。"))
             }
 
             var optionsReader = SSHReader(kdfOptions)
@@ -93,7 +105,12 @@ enum OpenSSHKeyParser {
 
             let decrypted: Data
             do {
-                decrypted = try spec.decrypt(ciphertext: privateBlock, key: key, iv: iv)
+                decrypted = try spec.decrypt(
+                    ciphertext: privateBlock,
+                    key: key,
+                    iv: iv,
+                    authTag: authTag
+                )
             } catch {
                 throw KeychainError.invalidImportedKey(L10n.t("口令不正确，或私钥数据已损坏。"))
             }
@@ -102,6 +119,9 @@ enum OpenSSHKeyParser {
         } else {
             guard kdf == "none" else {
                 throw KeychainError.invalidImportedKey(L10n.t("未加密私钥的 KDF 应为 none。"))
+            }
+            guard reader.remaining == 0 else {
+                throw KeychainError.invalidImportedKey(L10n.t("私钥校验码不一致。"))
             }
         }
 

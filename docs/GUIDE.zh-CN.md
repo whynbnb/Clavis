@@ -54,11 +54,9 @@ OpenSSH 10.6 已提供混合密钥 `ssh-mldsa44-ed25519`。Clavis 暂不支持�
 
 导入接受带口令或未加密的 OpenSSH `openssh-key-v1` Ed25519、ECDSA P-256/P-384/P-521 和
 RSA 2048–4096 私钥。在导入窗口中输入口令；口令只用于本次解密，不会保存。支持
-AES-CTR 与 AES-CBC 容器。AES-GCM 或 ChaCha20-Poly1305 加密的私钥需先重新加密：
-
-```bash
-ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519
-```
+`ssh -Q cipher` 列出的全部 OpenSSH 私钥加密算法：AES-128/192/256-CBC、AES-128/192/256-CTR、
+AES-128/256-GCM、ChaCha20-Poly1305 以及旧式 3DES-CBC。PEM/PKCS#1/PKCS#8 私钥仍需先转为
+OpenSSH 格式。
 
 每个密钥在创建时选择访问策略和确认方式。默认创建后只读，两者都不能再修改；创建时
 关闭「创建后只读」后，才能在密钥详情中修改，改动会写入活动日志。

@@ -219,7 +219,7 @@ T = {
 "私钥口令（未加密则留空）": "Private key passphrase (leave blank if unencrypted)",
 "此私钥已加密，请输入口令。": "This private key is encrypted. Enter its passphrase.",
 "暂不支持 %@ 密钥派生方式。": "Unsupported key derivation method: %@.",
-"暂不支持 %@ 加密方式。请用 ssh-keygen -Z aes256-ctr 重新加密后再导入。": "Unsupported cipher: %@. Re-encrypt with ssh-keygen -Z aes256-ctr and import again.",
+"暂不支持 %@ 加密方式。": "Unsupported cipher: %@.",
 "未加密私钥的 KDF 应为 none。": "An unencrypted private key must use the none KDF.",
 "无法解密私钥：口令派生参数无效。": "Could not decrypt the private key: invalid passphrase derivation parameters.",
 "无法解密私钥：派生密钥长度不正确。": "Could not decrypt the private key: derived key length is invalid.",

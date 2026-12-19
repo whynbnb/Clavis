@@ -57,13 +57,10 @@ until ML-DSA hybrid support lands.
 
 Import accepts passphrase-protected and unencrypted OpenSSH `openssh-key-v1`
 Ed25519, ECDSA P-256/P-384/P-521, and RSA 2048–4096 private keys. Enter the passphrase
-in the import sheet; it is used only for that decryption and is not stored. AES-CTR and
-AES-CBC containers are supported. Keys encrypted with AES-GCM or ChaCha20-Poly1305 must
-be re-encrypted first:
-
-```bash
-ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519
-```
+in the import sheet; it is used only for that decryption and is not stored. Every
+OpenSSH private-key cipher from `ssh -Q cipher` is supported: AES-128/192/256-CBC,
+AES-128/192/256-CTR, AES-128/256-GCM, ChaCha20-Poly1305, and legacy 3DES-CBC.
+PEM/PKCS#1/PKCS#8 keys must still be converted to OpenSSH format first.
 
 Each key is created with an access policy and an approval mode. By default the key is
 **read-only**, so neither can be changed later. Turn off **Read-only After Creation**

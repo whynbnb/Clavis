@@ -98,6 +98,12 @@ struct SSHReader {
         return try take(Int(length))
     }
 
+    /// Reads a fixed number of raw bytes that are not length-prefixed, such as
+    /// the authentication tag appended after the OpenSSH private key blob.
+    mutating func readRaw(_ count: Int) throws -> Data {
+        try take(count)
+    }
+
     mutating func readStringUTF8() throws -> String {
         let data = try readString()
         guard let string = String(data: data, encoding: .utf8) else {

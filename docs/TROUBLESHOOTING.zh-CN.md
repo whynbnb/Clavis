@@ -33,9 +33,10 @@
 ## 导入 OpenSSH 私钥失败
 
 - **口令不正确** —— 重新输入即可；口令不会保存，输错只影响本次导入。
-- **加密方式不支持** —— AES-GCM 或 ChaCha20-Poly1305 加密的私钥需先重新加密：
-  `ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519`。
-- 只接受 `openssh-key-v1` 格式；其他工具导出的 PEM/PKCS#1 私钥不能直接导入。
+- **加密方式不支持** —— `ssh -Q cipher` 列出的 OpenSSH 私钥加密算法均已支持；只有未来新增或
+  非 OpenSSH 自定义的算法会报此错误。
+- 只接受 `openssh-key-v1` 格式；其他工具导出的 PEM/PKCS#1/PKCS#8 私钥不能直接导入，可先用
+  `ssh-keygen -p -f 密钥文件 -m PEM` 或 `ssh-keygen` 转换。
 
 ## 启动时要求重新授权 Keychain / 需要多次输入密码
 

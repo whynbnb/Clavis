@@ -183,6 +183,119 @@ final class OpenSSHKeyParserTests: XCTestCase {
         ]
     }
 
+    /// One key re-encrypted by ssh-keygen with every cipher from `ssh -Q cipher`.
+    private var allCipherFixtures: [(String, String)] {
+        [
+        ("3des-cbc", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAACDNkZXMtY2JjAAAABmJjcnlwdAAAABgAAAAQtdCDKFKY/c
+        j5zzHX3q+BxQAAAAQAAAABAAAAMwAAAAtzc2gtZWQyNTUxOQAAACAEu4sKlCRLC5j38P97
+        dbwjO0Pu1HKElZCpOwF+qrX+vgAAAJiMXMnUiCuGAtjvfBQCLcmui09WYFvFQOW9MQi3rW
+        o///JlBZMaEzXJ9/yzvBqdTv1ns+F9dvtzCk7TuxSpXIcaL09CTE0S+CsR5Gt5CHSxS0oS
+        X0/kJHuZh654FKAZfzFHnopfEwoI1ZBekh0LynKE5ysR+DqrsRbUdARkwgDU9I0iwGDXvd
+        VoX+eiPyp/fi6hT3IZ2292xA==
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes128-cbc", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAACmFlczEyOC1jYmMAAAAGYmNyeXB0AAAAGAAAABCYaC3x4a
+        wArwauwc1yos7lAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIAS7iwqUJEsLmPfw
+        /3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoFVBvLBWeeAdVXmbKYVwD1oA95Dbero50jMyP9
+        LfpSEJbeKiwOafR3rR8swSExg+VSndgQJCOMBmrCR40p/NMMZ+iGblK2/iVEbsJJq9rreU
+        3l8FEIKji0kyQ1hAf4CN8zKsiczQeJWLhTWN8/o/QgXNO5p087Q0JjjuAwNknjlTeBZzsQ
+        sWHrmcM89FpUm67KD0kHYB0UNu1WEIbaXskus=
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes192-cbc", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAACmFlczE5Mi1jYmMAAAAGYmNyeXB0AAAAGAAAABDsNNdfCK
+        kChxhhRIgM8P6zAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIAS7iwqUJEsLmPfw
+        /3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoFChMlhjCHCD3DL7OZRe+evfJZyMVll6ds+138
+        LAJmcVAkXaTy45s9KyakiecVTJsfGBexy3sBAHtPb9QX+2RJ7aA7SUpEoKZC+2NzBGpMob
+        N655Wd6nV9pJEux40QCFU8t7xEfB3QEZg4DsV9eaJlnAjLQB+il34vwhEPmxIsB47OYqwH
+        uRC23VvyUahJf4kQYt9vzrog3MmSP80V/yQ78=
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes256-cbc", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jYmMAAAAGYmNyeXB0AAAAGAAAABBGfl9GJM
+        ZJ0e4oRfnafvOGAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIAS7iwqUJEsLmPfw
+        /3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoBk6jfCgWPk4dSOABlT6/hREwI36dPHkLBPTXz
+        Lwjr+XG8pj9FQyK+ZQ/coZQ450kNAgIGHpnE5W7sh4HuU+BJylE5apUpGNntV11mVLRQE6
+        nGh3OqHnRPZ123ZNgFTPwHuYuXVG0OZosdftK3b86KFpmc76T7l7btUtqKiiPp4fC63lqT
+        m5KuSKQyCdAYFxXsPhmKu9ebpg+6CEBIgpb4o=
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes128-ctr", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAACmFlczEyOC1jdHIAAAAGYmNyeXB0AAAAGAAAABAPGlVT34
+        A5qm37zEOKQuGzAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIAS7iwqUJEsLmPfw
+        /3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoH/tk0rYEfJ45w4cxCRnPMXa1rvN9NkmWwF2Bm
+        xtg2YjfWyxoQQg5PK1sB9+3IqTBxXZW4cT9K8yvgaBdzxOQIBvkPyt0d/jFbkENSwI9R5Z
+        IVven9nWV7A1lQEuTE4Iz+Rl3yFIcuc08y3GU7ds2oeldbxsfHX0OvrLzs8KmDsgAs6QJe
+        PQ4VMYKdwuGMtGq8TuIMe322sgBEb5/rA5Yhk=
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes192-ctr", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAACmFlczE5Mi1jdHIAAAAGYmNyeXB0AAAAGAAAABCK4QQLVk
+        bFiOu6lE+bVLDnAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIAS7iwqUJEsLmPfw
+        /3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoNh9TGnryfeVppq98FDkx8IqXvQ4b5HvyRXAGy
+        HMGP0LimiId6wJ5fCvvaiOigK0aXFjJtEgf5mNe+4PjAVNs9jwD/haE3Y5ORCR13O/9CzM
+        4r7J4kbaulEkOk6SOaSrblGn3LVY6V/+Ah/xAS9r+9c//X8rMNNIFs3P/Bnq59gAsoD3se
+        x7IGS6UKmk/8rdi8/Cnw4gv4gBMNnFC2lNGYs=
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes256-ctr", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABAkpg4mvj
+        qCVaz9IexZP9naAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIAS7iwqUJEsLmPfw
+        /3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoDTFEtcygkyJo73iK2iig1VYqWdTTKIqh2Dd6A
+        VXlGM3csOWhEIqff51/jLIJGdPnD/A2sV4KbfDal4edETlLi8GhtWjK0se/3wE7+LSyiAN
+        dWFYqkO5jT98sWhMJeXVoUxKmmfr0Y4dphUvUuKXH6Fr0FnZdr4noXRo2xhlscgyxj5EI5
+        b6ZWJl/QRmqxsRlJ3cSo92TTAjj7/lKw+FLac=
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes128-gcm@openssh.com", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAAFmFlczEyOC1nY21Ab3BlbnNzaC5jb20AAAAGYmNyeXB0AA
+        AAGAAAABAtZ21PZDv2MYxl/bpySHf9AAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAA
+        IAS7iwqUJEsLmPfw/3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoBhc+DBtOTnKkbqPtgTJxN
+        ZRsn4j1J0MCZqtf91FSWgkag7p93G8G9tncQm+GNduZUHX9OYgpMYcygtEVMD9PJHvQOwK
+        Rzb+6L4Q1+pbxoefrYcw/RIvPt5pIgNppWaLVcRkm7Z/2CRmV1R2QX1g/2dqDh2qc7R/nk
+        iTRVgQcVTkCGiB9J9ldSRnfga9ccNJpl8iyaI1XWmSww/NAj6TnAHNqrH1oe18ygVe8BSL
+        wwEn
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("aes256-gcm@openssh.com", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAAFmFlczI1Ni1nY21Ab3BlbnNzaC5jb20AAAAGYmNyeXB0AA
+        AAGAAAABBRlZDy34Omap9JFjkGjo1GAAAABAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAA
+        IAS7iwqUJEsLmPfw/3t1vCM7Q+7UcoSVkKk7AX6qtf6+AAAAoLpME+i2eTsWf0FBoy4u1N
+        tdfV92w2RoF4iwTWDth4yOi4AUdH6bZrWQkoP6JeB12ppq8vVU1h7umxvrqOvF1xxTPwaH
+        dUz6aZIcCNOQM9wgvdEqViFvAot5zvjKpc5fAyiY/lmaqmTj906l48HIX9E5VBEB9wmpQG
+        G+xWZQWxkaqVxkHPlGAavtt7Yaj+KYqxulMDmxNZMfnP1opMnDHtUXz+O0rNotgd86c781
+        okjt
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ("chacha20-poly1305@openssh.com", """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAAHWNoYWNoYTIwLXBvbHkxMzA1QG9wZW5zc2guY29tAAAABm
+        JjcnlwdAAAABgAAAAQDFsfLK3f3ZRHKiqLsigt6AAAAAQAAAABAAAAMwAAAAtzc2gtZWQy
+        NTUxOQAAACAEu4sKlCRLC5j38P97dbwjO0Pu1HKElZCpOwF+qrX+vgAAAJhUjtFT1i+rcC
+        FfqOBfJexYlVKGgvGprkRiRDIhqDhv4tyNOT9a2A1eCxYpMs0j4jNlylxPvOn5lph8mFnw
+        7HN2ohYf1yGYeylYxsfPhtVtokSitRr86BUIX9jzAkL6uL67KAjtmWW8wi0ZTkDfkGIsAk
+        A75UxgY1TmeeQfFKaWD6lvQ8jG9gsMOo81dZYD4+Jg7jVyZUKiFMeVrwPR5KAhdURxPkb4
+        OwI=
+        -----END OPENSSH PRIVATE KEY-----
+        """),
+        ]
+    }
+
+    private var allCipherFingerprint: String {
+        "SHA256:mijvEOytngEnZpg/OcBPop4vgBgORKPkdImSG7T9P5U"
+    }
+
     func testParsesEd25519() throws {
         let key = try OpenSSHKeyParser.parse(pem: ed25519PEM)
         XCTAssertEqual(key.kind, .softwareEd25519)
@@ -427,16 +540,37 @@ final class OpenSSHKeyParserTests: XCTestCase {
         }
     }
 
-    func testUnsupportedCipherIsReportedClearly() {
-        XCTAssertThrowsError(
-            try OpenSSHKeyParser.parse(pem: encryptedGCMPEM, passphrase: "clavis-test-pass")
-        ) { error in
-            let reason = L10n.t(
-                "暂不支持 %@ 加密方式。请用 ssh-keygen -Z aes256-ctr 重新加密后再导入。",
-                "aes256-gcm@openssh.com"
-            )
-            XCTAssertEqual(error.localizedDescription, L10n.t("无法导入密钥：%@", reason))
+    func testImportsEveryOpenSSHCipher() throws {
+        for (cipher, pem) in allCipherFixtures {
+            let key = try OpenSSHKeyParser.parse(pem: pem, passphrase: "clavis-test-pass")
+            XCTAssertEqual(key.kind, .softwareEd25519, cipher)
+            XCTAssertEqual(SSHKeyFormat.fingerprint(key.publicKeyBlob), allCipherFingerprint, cipher)
+            XCTAssertEqual(key.comment, "clavis-test-pass", cipher)
+            XCTAssertEqual(key.secret.data.count, 32, cipher)
+
+            XCTAssertThrowsError(
+                try OpenSSHKeyParser.parse(pem: pem, passphrase: "wrong-passphrase"),
+                cipher
+            ) { error in
+                XCTAssertEqual(
+                    error.localizedDescription,
+                    L10n.t("无法导入密钥：%@", L10n.t("口令不正确，或私钥数据已损坏。")),
+                    cipher
+                )
+            }
         }
+    }
+
+    func testImportsAESGCMFixture() throws {
+        let key = try OpenSSHKeyParser.parse(pem: encryptedGCMPEM, passphrase: "clavis-test-pass")
+        XCTAssertEqual(key.kind, .softwareEd25519)
+        XCTAssertEqual(SSHKeyFormat.fingerprint(key.publicKeyBlob),
+                       "SHA256:koNsUSqYFlZ6YZWh2bxy9/uS9ks4RrLrNsdItZNpyk8")
+    }
+
+    func testUnsupportedCipherIsReportedClearly() {
+        XCTAssertNil(OpenSSHCipherSpec("not-a-real-cipher"))
+        XCTAssertNil(OpenSSHCipherSpec("aes512-ctr"))
     }
 
     func testRejectsGarbage() {

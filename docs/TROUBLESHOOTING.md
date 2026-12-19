@@ -35,9 +35,10 @@ the panel. If the panel is closed, the request is treated as denied.
 
 - **Incorrect passphrase** — re-enter it; the passphrase is never stored, so a typo only
   affects the current import.
-- **Unsupported cipher** — keys encrypted with AES-GCM or ChaCha20-Poly1305 must be
-  re-encrypted first: `ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519`.
-- Only the `openssh-key-v1` format is accepted. PEM/PKCS#1 keys from other tools are not.
+- **Unsupported cipher** — every OpenSSH private-key cipher listed by `ssh -Q cipher`
+  is supported; only future or non-OpenSSH algorithms report this error.
+- Only the `openssh-key-v1` format is accepted. PEM/PKCS#1/PKCS#8 keys from other tools
+  are not; convert them to OpenSSH format first.
 
 ## Keychain asks for authorization at startup or asks for the password repeatedly
 

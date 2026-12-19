@@ -454,7 +454,7 @@
 "智能卡响应无效：%@" = "Invalid smart card response: %@";
 "智能卡没有返回签名。" = "The smart card did not return a signature.";
 "智能卡返回错误 0x%04X" = "Smart card returned error 0x%04X";
-"暂不支持 %@ 加密方式。请用 ssh-keygen -Z aes256-ctr 重新加密后再导入。" = "Unsupported cipher: %@. Re-encrypt with ssh-keygen -Z aes256-ctr and import again.";
+"暂不支持 %@ 加密方式。" = "Unsupported cipher: %@.";
 "暂不支持 %@ 密钥派生方式。" = "Unsupported key derivation method: %@.";
 "暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521 与 RSA。" = "%@ is not supported yet. Ed25519, ECDSA P-256/P-384/P-521, and RSA are supported.";
 "曲线" = "Curve";
