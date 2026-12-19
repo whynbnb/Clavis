@@ -61,7 +61,7 @@ final class AppModel {
     var integrationSection: IntegrationSection = .terminal
 
     @ObservationIgnored private var localServer: AgentServer?
-    @ObservationIgnored private var started = false
+    @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var loginItemDesired: [LoginItemTarget: Bool] = [:]
@@ -151,8 +151,22 @@ final class AppModel {
     }
 
     func start() async {
-        guard !started else { return }
-        started = true
+        if let startTask {
+            await startTask.value
+            return
+        }
+        // Run startup in an unstructured task so closing the main window or
+        // cancelling a SwiftUI .task cannot abort half-finished initialization.
+        // Concurrent callers (AppDelegate and RootView) await the same task.
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.performStart()
+        }
+        startTask = task
+        await task.value
+    }
+
+    private func performStart() async {
         // A background-wake marker is only meaningful to the process that was
         // just launched. Clear it as soon as a UI is running.
         UserDefaults.standard.removeObject(forKey: "clavis.backgroundLaunchRequestedAt")

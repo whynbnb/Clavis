@@ -21,12 +21,6 @@ struct RootView: View {
         .navigationSplitViewStyle(.balanced)
         .background(MainWindowReader())
         .toolbar { toolbar }
-        .onChange(of: model.settings.snapshot) { _, _ in
-            model.applySettings()
-        }
-        .onChange(of: model.settings.agentEnabled) { _, enabled in
-            if enabled { model.startAgent() } else { model.stopAgent() }
-        }
         .alert(model.alertTitle, isPresented: alertBinding) {
             Button(L10n.t("好")) { model.clearAlert() }
         } message: {
