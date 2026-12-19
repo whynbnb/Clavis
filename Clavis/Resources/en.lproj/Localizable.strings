@@ -15,7 +15,9 @@
 "2048 位（兼容）" = "2048 bits (Compatibility)";
 "3072 位" = "3072 bits";
 "3072 位（推荐）" = "3072 bits (Recommended)";
+"3072 位（过渡）" = "3072 bits (Transition)";
 "4096 位" = "4096 bits";
+"4096 位（过渡）" = "4096 bits (Transition)";
 "Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。" = "The agent runs only while Clavis is running. Quitting Clavis stops signing; this mode cannot keep running after the app closes and does not support “Quit After Use”.";
 "Agent 已停止" = "Agent Stopped";
 "Agent 已启动" = "Agent Started";
@@ -41,6 +43,7 @@
 "Clavis：Agent 已锁定，需要解锁" = "Clavis: Agent locked, unlock required";
 "Clavis：未认证，需要授权钥匙串访问" = "Clavis: Not authenticated — keychain access required";
 "Data Protection Keychain：ACL 生效，支持 Secure Enclave。" = "Data Protection Keychain: ACLs are enforced and Secure Enclave is supported.";
+"ECDSA P-256（兼容）" = "ECDSA P-256 (Compatibility)";
 "ECDSA P-256（加密存储）" = "ECDSA P-256 (Encrypted)";
 "ECDSA P-384（加密存储）" = "ECDSA P-384 (Encrypted)";
 "ECDSA P-384（推荐）" = "ECDSA P-384 (Recommended)";
@@ -69,10 +72,12 @@
 "OpenSSH 私钥" = "OpenSSH Private Key";
 "P-256 · 可加密备份" = "P-256 · Encrypted backup";
 "P-256 · 私钥不可导出" = "P-256 · Private key not exportable";
+"P-256 仅为兼容旧服务器或旧客户端保留。" = "P-256 is kept only for compatibility with older servers or clients.";
 "P-256 已被 NSA 2026-12-01 建议列入需替换清单。" = "P-256 is on the 2026-12-01 NSA advisory list for replacement.";
 "P-256 私钥与公钥不匹配。" = "The P-256 private key does not match the public key.";
 "P-256（兼容）" = "P-256 (Compatibility)";
 "P-384 · 可加密备份" = "P-384 · Encrypted backup";
+"P-384 与 P-521 提供更高的安全强度。请确认服务器支持对应的 ecdsa-sha2 算法；兼容与过渡算法在「更多」中。" = "P-384 and P-521 provide higher security margins. Make sure the server supports the matching ecdsa-sha2 algorithm; compatibility and transition algorithms are under “More”.";
 "P-384 与 P-521 提供更高的安全强度；P-256 仅为兼容旧服务器或旧客户端保留。请确认服务器支持对应的 ecdsa-sha2 算法。" = "P-384 and P-521 provide higher security margins; P-256 is kept only for compatibility with older servers or clients. Make sure the server supports the matching ecdsa-sha2 algorithm.";
 "P-384 私钥与公钥不匹配。" = "The P-384 private key does not match the public key.";
 "P-384/P-521 是当前推荐的密钥算法。" = "P-384/P-521 is the currently recommended key algorithm.";
@@ -105,11 +110,13 @@
 "RSA-%@ 可用于过渡，但新密钥应优先选择 P-384/P-521。" = "RSA-%@ is acceptable for transition, but new keys should prefer P-384/P-521.";
 "RSA-%@ 的强度低于建议的 3072 位。" = "RSA-%@ is below the recommended 3072 bits.";
 "RSA（加密存储）" = "RSA (Encrypted)";
+"RSA（过渡）" = "RSA (Transition)";
 "SSH 监听在独立的后台进程中运行。关闭主窗口或选择「用完自动退出」只会结束界面进程，签名服务不会中断；下一次需要确认时会自动唤醒界面。" = "SSH listening runs in a separate background process. Closing the main window or choosing “Quit After Use” only ends the interface process; signing stays available, and the interface is woken automatically when the next approval is needed.";
 "SSH 签名请求" = "SSH Signature Request";
 "SSH 配置" = "SSH Config";
 "SSH 配置（~/.ssh/config）" = "SSH Config (~/.ssh/config)";
 "Secure Enclave 只支持 P-256，无法就地升级算法。" = "Secure Enclave supports only P-256, so it cannot be upgraded in place.";
+"Secure Enclave 固定使用 P-256，属于硬件限制的兼容选项。若需要更长周期，请同时规划 ECDSA P-384/P-521 或后续 ML-DSA。" = "The Secure Enclave uses P-256, a compatibility choice limited by hardware. For a longer horizon, also plan for ECDSA P-384/P-521 or ML-DSA.";
 "Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件。若需要更长周期，请同时规划 P-384/P-521 或后续 ML-DSA。" = "The Secure Enclave uses P-256. The algorithm is a compatibility choice, but the private key cannot be exported and is bound to the hardware. For a longer horizon, also plan for P-384/P-521 or ML-DSA.";
 "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 ECDSA P-384 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave keys can only be stored in the Data Protection Keychain, which requires a provisioning profile containing com.apple.application-identifier. This is a manually signed development build; use ECDSA P-384 or import an OpenSSH private key, and switch to Secure Enclave with a properly signed build.";
 "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。" = "Secure Enclave keys cannot be exported. Backups contain only the public key; moving to a new Mac requires generating a new key and updating authorized_keys.";
@@ -142,6 +149,7 @@
 "「用完自动退出」只在软件外运行时可用；软件内运行时退出 Clavis 会停止 Agent。" = "“Quit After Use” is available only in Background mode; in In-App mode quitting Clavis stops the agent.";
 "「软件外运行」的后台 Agent 由 Agent 设置中的运行方式管理。" = "In Background mode the agent is managed by Runtime Mode in the Agent settings.";
 "一个文件里包含 %@ 个密钥，请拆分为单个密钥。" = "The file contains %@ keys; split it into individual keys.";
+"不可导出" = "Not exportable";
 "不在 agent 中列出，并拒绝所有签名请求。" = "Not listed by the agent; all signature requests are denied.";
 "不支持的 ECDSA 曲线。" = "Unsupported ECDSA curve.";
 "不支持的密钥类型。" = "Unsupported key type.";
@@ -206,6 +214,7 @@
 "关闭" = "Off";
 "关闭后不会发送签名前的询问通知；仅使用通知确认的密钥会回退到确认窗口。连接成功通知由下方单独开关控制。" = "When off, approval notifications are not sent before signing; keys configured for notification-only approval fall back to the approval panel. Connection-success notifications remain controlled by their own switch below.";
 "关闭后，客户端看不到这个密钥，请求也会被拒绝。适合只偶尔使用的密钥。" = "When off, clients cannot see this key and requests are denied. Ideal for keys you rarely use.";
+"兼容与过渡算法" = "Compatibility & Transition Algorithms";
 "兼容旧系统：仍可正常使用，但不再作为新密钥首选。" = "Compatible with older systems: still works, but no longer preferred for new keys.";
 "再次输入" = "Enter again";
 "写入备份失败：%@" = "Failed to write the backup: %@";
@@ -237,9 +246,12 @@
 "另一个 Clavis agent 正在使用这个 socket。" = "Another Clavis agent is already using this socket.";
 "只影响签名前的询问通知；连接成功通知在下方单独控制。" = "Only affects notifications sent to ask for approval; connection-success notifications are controlled separately below.";
 "只想对某个站点生效？把 Host * 换成 Host github.com。路径包含空格，引号不能省略；修改后对新开的 ssh 会话生效。" = "Want it for one host only? Replace Host * with Host github.com. The path contains spaces, so keep the quotes; changes apply to new ssh sessions.";
+"只读" = "Read-only";
 "只退出界面；后台 Agent 继续运行" = "Quit the UI only; the background agent keeps running";
 "可以在 YubiKey Manager 中为该槽位生成 P-384/P-521 密钥（会替换现有密钥），或生成软件 P-384/P-521 替代密钥。" = "Generate a P-384/P-521 key for that slot in YubiKey Manager (this replaces the existing key), or create a software P-384/P-521 replacement.";
 "可以生成软件 P-384/P-521 密钥作为替代；新私钥由 Keychain 保护，而不是 Secure Enclave。" = "Generate a software P-384/P-521 key instead; its private key is protected by the Keychain rather than the Secure Enclave.";
+"可修改" = "Editable";
+"可导出" = "Exportable";
 "可用密钥" = "Available Keys";
 "名称" = "Name";
 "名称与注释" = "Name and Comment";
@@ -558,6 +570,7 @@
 "私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。加密备份可以把它迁移到另一台 Mac。" = "The private key is stored in the Keychain with the WhenUnlockedThisDeviceOnly protection level and requires local authentication before each use. Encrypted backups can migrate it to another Mac.";
 "私钥口令（未加密则留空）" = "Private key passphrase (leave blank if unencrypted)";
 "私钥只在签名期间短暂解锁，缓冲区主动清零。" = "Private keys are unlocked only briefly while signing and buffers are actively zeroed.";
+"私钥在本机安全隔区生成，固定使用 P-256；无法导出，备份只包含公钥。" = "The private key is generated in the local Secure Enclave and always uses P-256; it cannot be exported, and backups contain only the public key.";
 "私钥在本机安全隔区生成，永不以明文离开硬件。" = "The private key is generated in this Mac's Secure Enclave and never leaves the hardware in plaintext.";
 "私钥始终在 YubiKey 内，Clavis 只保存公钥和 PIV 槽位。把同一张 YubiKey 插到新 Mac 并导入备份即可继续使用。" = "The private key always stays inside the YubiKey; Clavis stores only the public key and PIV slot. Plug the same YubiKey into a new Mac and import the backup to keep using it.";
 "私钥导出" = "Private Key Export";
@@ -679,6 +692,7 @@
 "这个密钥已经存在。" = "This key already exists.";
 "这个密钥需要重新登记" = "This Key Needs Re-enrollment";
 "这个请求已经结束，未执行任何操作。" = "This request has ended; no action was taken.";
+"这些算法仅用于兼容旧服务器或过渡，新密钥推荐 ECDSA P-384/P-521。" = "These algorithms are only for compatibility with older servers or transition; new keys should prefer ECDSA P-384/P-521.";
 "这台 Mac 没有可用的 Secure Enclave。" = "Secure Enclave is not available on this Mac.";
 "这张 YubiKey 使用 %@，属于当前推荐算法。" = "This YubiKey uses %@, which is currently recommended.";
 "这张 YubiKey 使用 P-256 PIV 槽位。" = "This YubiKey uses a P-256 PIV slot.";
@@ -730,6 +744,7 @@
 "首次询问，本次运行允许" = "Ask Once, Allow for This Run";
 "首次询问；之后同一客户端在「会话复用」设定时长内自动允许。" = "Ask once; the same client is then allowed automatically for the configured session duration.";
 "验证" = "Verify";
+"高级设置" = "Advanced Settings";
 "默认不可导出。创建后只能导出公钥和元数据，不能导出私钥。此设置创建后不可更改。" = "Not exportable by default. After creation, only the public key and metadata can be exported, not the private key. This setting cannot be changed later.";
 "默认策略" = "Default Policy";
 "默认选择。P-384 提供约 192 位安全强度，OpenSSH 上游也已把默认密钥改为 P-384。" = "Default choice. P-384 provides roughly 192-bit security, and upstream OpenSSH has switched its default key to P-384.";
