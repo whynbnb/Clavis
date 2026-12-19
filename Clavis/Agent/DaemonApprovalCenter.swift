@@ -16,6 +16,10 @@ final class DaemonApprovalCenter {
         var detail: String? = nil
     }
 
+    private final class AuthState {
+        var cancelled = false
+    }
+
     private final class Pending {
         let request: SignRequest
         let continuation: CheckedContinuation<RemoteDecision, Never>
@@ -34,6 +38,10 @@ final class DaemonApprovalCenter {
 
     private let signer = SigningService.shared
     private var pending: [UUID: Pending] = [:]
+    /// Requests whose approval decision arrived and are currently running
+    /// LocalAuthentication / signing. Kept so a late cancel, timeout, or lock
+    /// can still stop the request before it signs.
+    private var activeAuth: [UUID: AuthState] = [:]
     private var grants: [String: Date] = [:]
     private var runGrants: Set<String> = []
     /// Requests currently being evaluated, including ones still in the
@@ -64,6 +72,9 @@ final class DaemonApprovalCenter {
     func cancelAll(detail: String) {
         grants.removeAll()
         runGrants.removeAll()
+        for state in activeAuth.values {
+            state.cancelled = true
+        }
         for id in Array(pending.keys) {
             finish(
                 requestID: id,
@@ -201,8 +212,29 @@ final class DaemonApprovalCenter {
 
             // Hand the only retained PIN reference to the caller; the agent
             // wipes it after signing.
-            let pin = decision.pin
+            var pin = decision.pin
             decision.pin = nil
+            let authState = activeAuth[request.id] ?? {
+                let state = AuthState()
+                activeAuth[request.id] = state
+                return state
+            }()
+
+            if Task.isCancelled || authState.cancelled {
+                activeAuth.removeValue(forKey: request.id)
+                pin?.wipe()
+                send(ControlMessage(
+                    kind: .approvalResolved,
+                    requestID: request.id,
+                    detail: L10n.t("请求已取消")
+                ))
+                return ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: approvalSource(for: request),
+                    detail: L10n.t("请求已取消")
+                )
+            }
 
             do {
                 try await signer.authorize(
@@ -213,9 +245,41 @@ final class DaemonApprovalCenter {
                     allowPasswordFallback: settings.allowPasswordFallback
                 )
             } catch {
+                activeAuth.removeValue(forKey: request.id)
+                pin?.wipe()
+                if authState.cancelled || Task.isCancelled {
+                    send(ControlMessage(
+                        kind: .approvalResolved,
+                        requestID: request.id,
+                        detail: L10n.t("请求已取消")
+                    ))
+                    return ApprovalDecision(
+                        action: .deny,
+                        pin: nil,
+                        source: approvalSource(for: request),
+                        detail: L10n.t("请求已取消")
+                    )
+                }
                 let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 send(ControlMessage(kind: .approvalAuthFailed, requestID: request.id, message: message))
                 continue
+            }
+
+            let cancelled = authState.cancelled || Task.isCancelled
+            activeAuth.removeValue(forKey: request.id)
+            if cancelled {
+                pin?.wipe()
+                send(ControlMessage(
+                    kind: .approvalResolved,
+                    requestID: request.id,
+                    detail: L10n.t("请求已取消")
+                ))
+                return ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: approvalSource(for: request),
+                    detail: L10n.t("请求已取消")
+                )
             }
 
             let scope = ApprovalCenter.grantScope(
@@ -246,16 +310,32 @@ final class DaemonApprovalCenter {
 
     /// Called by the control server for messages from the UI.
     func receiveDecision(requestID: UUID, allow: Bool, remember: Bool, pin: Data?) {
-        guard let entry = pending[requestID] else { return }
+        guard let entry = pending[requestID] else {
+            // The decision already resumed the request and it is authenticating.
+            // A late denial/cancel (window closed, timeout, lock) must still
+            // prevent signing.
+            if !allow, let state = activeAuth[requestID] {
+                state.cancelled = true
+                var discarded = pin
+                discarded?.wipe()
+            }
+            return
+        }
         entry.timeoutTask.cancel()
         pending.removeValue(forKey: requestID)
+        if allow {
+            activeAuth[requestID] = AuthState()
+        }
         entry.continuation.resume(
             returning: RemoteDecision(allow: allow, remember: remember, pin: pin)
         )
     }
 
     func cancelRemote(requestID: UUID) {
-        guard let entry = pending[requestID] else { return }
+        guard let entry = pending[requestID] else {
+            activeAuth[requestID]?.cancelled = true
+            return
+        }
         entry.timeoutTask.cancel()
         pending.removeValue(forKey: requestID)
         entry.continuation.resume(

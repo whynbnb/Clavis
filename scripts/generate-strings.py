@@ -769,6 +769,8 @@ T = {
 "替代 %@（%@）": "Replaces %@ (%@)",
 "已生成替代密钥": "Replacement key created",
 "这个客户端待确认的请求过多，请稍后重试": "Too many pending requests from this client. Try again shortly.",
+"请求已取消": "Request cancelled",
+"密钥已不可用或策略已变更": "The key is no longer available or its policy changed",
 
 # Keychain authorization state
 "未认证": "Not Authenticated",

@@ -84,6 +84,10 @@ final class ApprovalCenter {
     @ObservationIgnored private let panel = ApprovalPanelController()
     private var pending: [UUID: Pending] = [:]
     private var grants: [String: Date] = [:]
+    /// Local requests currently being evaluated (including automatic and
+    /// authentication stages), mirroring the daemon-side concurrency caps.
+    private var inFlight = 0
+    private var clientInFlight: [String: Int] = [:]
     /// Clients approved for the lifetime of this Clavis run (allowUntilQuit).
     private var runGrants: Set<String> = []
 
@@ -104,6 +108,41 @@ final class ApprovalCenter {
     // MARK: - In-process requests (self-test / fallback mode)
 
     func request(_ request: SignRequest) async -> ApprovalDecision {
+        let clientKey = request.clientKey
+        guard !ApprovalCapacity.isOverloaded(
+            inFlight,
+            limit: ApprovalCapacity.maxConcurrentRequests
+        ) else {
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("待确认的签名请求过多，请稍后重试")
+            )
+        }
+        guard !ApprovalCapacity.isClientOverloaded(
+            clientInFlight[clientKey, default: 0],
+            pending: false
+        ) else {
+            return ApprovalDecision(
+                action: .deny,
+                pin: nil,
+                source: .automatic,
+                detail: L10n.t("这个客户端待确认的请求过多，请稍后重试")
+            )
+        }
+        inFlight += 1
+        clientInFlight[clientKey, default: 0] += 1
+        defer {
+            inFlight -= 1
+            let remaining = (clientInFlight[clientKey] ?? 1) - 1
+            if remaining <= 0 {
+                clientInFlight.removeValue(forKey: clientKey)
+            } else {
+                clientInFlight[clientKey] = remaining
+            }
+        }
+
         #if DEBUG
         if ProcessInfo.processInfo.environment["CLAVIS_DEV_AUTOAPPROVE"] == "1" {
             // Auto-approval skips the panel, not the authentication gate:
@@ -435,20 +474,31 @@ final class ApprovalCenter {
         } else {
             pinData = nil
         }
-        defer { pinData?.wipe() }
 
         // Remote: the background agent owns authentication and signing. It
-        // reports success/failure back over the control channel.
+        // reports success/failure back over the control channel. The control
+        // message is encoded synchronously, so the PIN can be wiped on return.
         if entry.localCompletion == nil {
             panel.setAuthenticating(requestID: requestID, true)
             remoteOutcomeHandler?(.allow(requestID: requestID, remember: remember, pin: pinData))
+            pinData?.wipe()
             return
         }
 
         panel.setAuthenticating(requestID: requestID, true)
 
+        // Local: the task starts after this function returns, so the captured
+        // box must keep the PIN alive until the decision owns it. AgentService
+        // wipes `ApprovalDecision.pin` after signing.
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self else {
+                pinData?.wipe()
+                return
+            }
+            guard self.pending[requestID] != nil else {
+                pinData?.wipe()
+                return
+            }
             do {
                 try await self.signer.authorize(
                     record: entry.request.record,
@@ -457,6 +507,10 @@ final class ApprovalCenter {
                     reuse: remember ? self.settings.sessionGrantDuration : 0,
                     allowPasswordFallback: self.settings.allowPasswordFallback
                 )
+                guard self.pending[requestID] != nil, !Task.isCancelled else {
+                    pinData?.wipe()
+                    return
+                }
                 let scope = Self.grantScope(
                     policy: entry.request.record.accessPolicy,
                     remember: remember,
@@ -475,16 +529,18 @@ final class ApprovalCenter {
                 case .none:
                     detail = L10n.t("允许一次")
                 }
-                self.resolve(
-                    requestID: requestID,
-                    decision: ApprovalDecision(
-                        action: scope == .none ? .allowOnce : .allowSession,
-                        pin: pinData,
-                        source: source,
-                        detail: detail
-                    )
+                let decision = ApprovalDecision(
+                    action: scope == .none ? .allowOnce : .allowSession,
+                    pin: pinData,
+                    source: source,
+                    detail: detail
                 )
+                // Hand ownership to the decision before resuming the caller.
+                pinData = nil
+                self.resolve(requestID: requestID, decision: decision)
             } catch {
+                pinData?.wipe()
+                guard self.pending[requestID] != nil else { return }
                 let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 self.panel.setAuthenticating(requestID: requestID, false)
                 self.panel.setError(requestID: requestID, message: message)

@@ -164,20 +164,67 @@ actor AgentService {
             return AgentProtocol.failure
         }
 
+        // A request that was approved before a lock/cancel/revocation must not
+        // sign after the fact. Re-check state and reload the current record.
+        await keyStore.reloadIfChanged()
+        if Task.isCancelled || locked {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: L10n.t("Agent 已锁定")
+                )
+            )
+            return AgentProtocol.failure
+        }
+        guard let current = await keyStore.record(id: record.id),
+              current.publicKeyBlob == record.publicKeyBlob,
+              current.isListedInAgent,
+              current.isUsable,
+              current.accessPolicy != .deny else {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: L10n.t("密钥已不可用或策略已变更")
+                )
+            )
+            return AgentProtocol.failure
+        }
+        if Task.isCancelled || locked {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    keyName: current.name,
+                    keyFingerprint: current.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: L10n.t("Agent 已锁定")
+                )
+            )
+            return AgentProtocol.failure
+        }
+
         do {
             let signature = try await signer.sign(
-                record: record,
+                record: current,
                 data: signRequest.data,
                 clientKey: client.stableKey,
                 pin: pin,
                 flags: signRequest.flags
             )
-            try? await keyStore.markUsed(id: record.id)
+            try? await keyStore.markUsed(id: current.id)
             await audit.append(
                 AuditEvent(
                     kind: .signApproved,
-                    keyName: record.name,
-                    keyFingerprint: record.fingerprint,
+                    keyName: current.name,
+                    keyFingerprint: current.fingerprint,
                     clientName: client.displayName,
                     clientPID: client.pid,
                     detail: L10n.t("来源：%@", decision.source.displayName)
@@ -193,8 +240,8 @@ actor AgentService {
             await audit.append(
                 AuditEvent(
                     kind: .signFailed,
-                    keyName: record.name,
-                    keyFingerprint: record.fingerprint,
+                    keyName: current.name,
+                    keyFingerprint: current.fingerprint,
                     clientName: client.displayName,
                     clientPID: client.pid,
                     detail: message

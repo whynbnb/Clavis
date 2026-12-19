@@ -317,6 +317,7 @@
 "密钥列表保存失败：%@" = "Could not save the key list: %@";
 "密钥列表文件无法读取，已停止写入以免覆盖原有内容。" = "The key list file could not be read. Writes are paused so its contents are not overwritten.";
 "密钥名称" = "Key name";
+"密钥已不可用或策略已变更" = "The key is no longer available or its policy changed";
 "密钥数据无效。" = "Invalid key data.";
 "密钥文件中的公钥部分不一致。" = "The public key in the key file is inconsistent.";
 "密钥策略拒绝" = "Denied by key policy";
@@ -629,6 +630,7 @@
 "语言" = "Language";
 "语言与外观" = "Language & Appearance";
 "请把备份文件和口令分开保存。" = "Keep the backup file and passphrase separate.";
+"请求已取消" = "Request cancelled";
 "请求已结束" = "Request ended";
 "请求方已断开" = "The requesting client disconnected";
 "请求权限" = "Request Permission";

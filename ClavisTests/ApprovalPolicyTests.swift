@@ -100,6 +100,175 @@ final class ApprovalPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testDaemonCancelAfterAllowDecisionPreventsSigning() async throws {
+        let center = DaemonApprovalCenter(settings: SettingsSnapshot())
+        center.hasUIClient = { true }
+        var sentContinuation: CheckedContinuation<ControlMessage, Never>?
+        center.send = { message in
+            guard message.kind == .signRequest else { return }
+            sentContinuation?.resume(returning: message)
+            sentContinuation = nil
+        }
+
+        let blob = SSHKeyFormat.ecdsa(
+            curve: .p256,
+            x963: Data([0x04]) + Data(repeating: 0x02, count: 64)
+        )
+        let record = KeyRecord(
+            name: "piv",
+            kind: .yubikeyPIV,
+            publicKeyBlob: blob,
+            protection: .userPresence,
+            accessPolicy: .ask,
+            approvalMode: .panelOnly
+        )
+        let client = ClientIdentity(
+            pid: 1,
+            uid: getuid(),
+            executablePath: "/usr/bin/test",
+            signingIdentifier: nil,
+            teamIdentifier: nil
+        )
+        let request = SignRequest(
+            record: record,
+            client: client,
+            data: Data("cancelled".utf8),
+            flags: 0
+        )
+
+        let task = Task { @MainActor in
+            await center.request(request)
+        }
+        let _: ControlMessage = await withCheckedContinuation { continuation in
+            sentContinuation = continuation
+        }
+        center.receiveDecision(
+            requestID: request.id,
+            allow: true,
+            remember: false,
+            pin: Data([1, 2, 3, 4])
+        )
+        center.cancelAll(detail: "Agent 已锁定")
+
+        let decision = await task.value
+        XCTAssertFalse(decision.action.isAllowed)
+        XCTAssertNil(decision.pin)
+        XCTAssertEqual(decision.detail, L10n.t("请求已取消"))
+    }
+
+    func testAgentServiceDeniesWhenLockedDuringApproval() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisAgentServiceLockTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let record = KeyRecord(
+            name: "lock-test",
+            kind: .softwareEd25519,
+            publicKeyBlob: SSHKeyFormat.ed25519(publicKey: Data(repeating: 7, count: 32)),
+            protection: .none,
+            accessPolicy: .ask
+        )
+        let keysURL = directory.appendingPathComponent("keys.json")
+        try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: keysURL)
+        let store = KeyStore(storageURL: keysURL)
+        let audit = AuditLog(storageURL: directory.appendingPathComponent("audit.jsonl"))
+        let box = AgentServiceBox()
+        let service = AgentService(
+            keyStore: store,
+            signer: SigningService.shared,
+            audit: audit,
+            approval: { _ in
+                if let service = box.service {
+                    await service.setLocked(true, detail: "test lock")
+                }
+                return ApprovalDecision(
+                    action: .allowOnce,
+                    pin: nil,
+                    source: .automatic,
+                    detail: "allowed by test"
+                )
+            }
+        )
+        box.service = service
+
+        let client = ClientIdentity(
+            pid: 2,
+            uid: getuid(),
+            executablePath: "/usr/bin/test",
+            signingIdentifier: nil,
+            teamIdentifier: nil
+        )
+        let response = await service.handle(
+            .sign(AgentSignRequestData(
+                keyBlob: record.publicKeyBlob,
+                data: Data("hello".utf8),
+                flags: 0
+            )),
+            client: client
+        )
+        XCTAssertEqual(response, AgentProtocol.failure)
+        let events = await audit.snapshot()
+        XCTAssertEqual(events.first?.kind, .signDenied)
+        XCTAssertEqual(events.first?.detail, L10n.t("Agent 已锁定"))
+    }
+
+    func testAgentServiceDeniesWhenPolicyRevokedDuringApproval() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisAgentServicePolicyTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let record = KeyRecord(
+            name: "revoked-test",
+            kind: .softwareEd25519,
+            publicKeyBlob: SSHKeyFormat.ed25519(publicKey: Data(repeating: 8, count: 32)),
+            protection: .none,
+            accessPolicy: .ask,
+            policyEditable: true
+        )
+        let keysURL = directory.appendingPathComponent("keys.json")
+        try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: keysURL)
+        let store = KeyStore(storageURL: keysURL)
+        let audit = AuditLog(storageURL: directory.appendingPathComponent("audit.jsonl"))
+        let recordID = record.id
+        let service = AgentService(
+            keyStore: store,
+            signer: SigningService.shared,
+            audit: audit,
+            approval: { _ in
+                _ = try? await store.updatePolicy(id: recordID, policy: .deny)
+                return ApprovalDecision(
+                    action: .allowOnce,
+                    pin: nil,
+                    source: .automatic,
+                    detail: "allowed by test"
+                )
+            }
+        )
+
+        let client = ClientIdentity(
+            pid: 3,
+            uid: getuid(),
+            executablePath: "/usr/bin/test",
+            signingIdentifier: nil,
+            teamIdentifier: nil
+        )
+        let response = await service.handle(
+            .sign(AgentSignRequestData(
+                keyBlob: record.publicKeyBlob,
+                data: Data("hello".utf8),
+                flags: 0
+            )),
+            client: client
+        )
+        XCTAssertEqual(response, AgentProtocol.failure)
+        let events = await audit.snapshot()
+        XCTAssertEqual(events.first?.kind, .signDenied)
+        XCTAssertEqual(events.first?.detail, L10n.t("密钥已不可用或策略已变更"))
+    }
+
+    @MainActor
     func testSignSuccessNotificationDefaultsOnAndPersists() {
         let suiteName = "ClavisSignSuccessNotificationTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -145,4 +314,8 @@ final class ApprovalPolicyTests: XCTestCase {
             userInfo: ["requestID": UUID().uuidString]
         ))
     }
+}
+
+private final class AgentServiceBox: @unchecked Sendable {
+    var service: AgentService?
 }
