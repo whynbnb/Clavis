@@ -493,6 +493,7 @@ T = {
 "ECDSA 曲线名称与密钥类型不一致。": "The ECDSA curve name does not match the key type.",
 "RSA 密钥长度不足。": "The RSA key is too short.",
 "RSA 密钥长度必须在 2048–4096 位之间。": "RSA key size must be between 2048 and 4096 bits.",
+"YubiKey PIV 公钥不是受支持的 ECDSA 密钥。": "YubiKey PIV public key is not a supported ECDSA key.",
 "RSA 私钥与公钥不匹配。": "The RSA private key does not match the public key.",
 "P-384 私钥与公钥不匹配。": "The P-384 private key does not match the public key.",
 "P-521 私钥与公钥不匹配。": "The P-521 private key does not match the public key.",

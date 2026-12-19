@@ -124,6 +124,7 @@
 "Xcode 调试模式：Agent 在应用内运行，退出界面会同时停止 Agent。" = "Xcode debug mode: the agent runs in-app; quitting the interface also stops the agent.";
 "YubiKey PIN + 触摸" = "YubiKey PIN + Touch";
 "YubiKey PIV 公钥不是 P-256。" = "The YubiKey PIV public key is not P-256.";
+"YubiKey PIV 公钥不是受支持的 ECDSA 密钥。" = "YubiKey PIV public key is not a supported ECDSA key.";
 "YubiKey PIV 密钥只需插入同一张卡；在服务器上保留原公钥即可。" = "YubiKey PIV keys only require the same card; keep the original public key on the server.";
 "YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。" = "The private key stays on the YubiKey; only this key's record is removed from Clavis.";
 "YubiKey 固定为每次询问。" = "YubiKey keys always ask every time.";

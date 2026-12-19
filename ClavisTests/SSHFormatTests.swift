@@ -139,6 +139,58 @@ final class SSHFormatTests: XCTestCase {
         XCTAssertTrue(privateKey.publicKey.isValidSignature(signature, for: message))
     }
 
+    func testECDSASignatureVerificationHelperCoversAllCurves() throws {
+        let message = Data("clavis piv signature".utf8)
+
+        let p256 = P256.Signing.PrivateKey()
+        let p256Signature = try p256.signature(for: message)
+        let p256Blob = SSHKeyFormat.ecdsa(curve: .p256, x963: p256.publicKey.x963Representation)
+        XCTAssertTrue(SSHKeyFormat.verifyECDSASignature(
+            publicKeyBlob: p256Blob,
+            curve: .p256,
+            rawSignature: p256Signature.rawRepresentation,
+            message: message
+        ))
+        XCTAssertEqual(
+            try SSHKeyFormat.ecdsaRawSignature(der: p256Signature.derRepresentation, curve: .p256),
+            p256Signature.rawRepresentation
+        )
+
+        let p384 = P384.Signing.PrivateKey()
+        let p384Signature = try p384.signature(for: message)
+        let p384Blob = SSHKeyFormat.ecdsa(curve: .p384, x963: p384.publicKey.x963Representation)
+        XCTAssertTrue(SSHKeyFormat.verifyECDSASignature(
+            publicKeyBlob: p384Blob,
+            curve: .p384,
+            rawSignature: p384Signature.rawRepresentation,
+            message: message
+        ))
+        XCTAssertEqual(
+            try SSHKeyFormat.ecdsaRawSignature(der: p384Signature.derRepresentation, curve: .p384),
+            p384Signature.rawRepresentation
+        )
+
+        let p521 = P521.Signing.PrivateKey()
+        let p521Signature = try p521.signature(for: message)
+        let p521Blob = SSHKeyFormat.ecdsa(curve: .p521, x963: p521.publicKey.x963Representation)
+        XCTAssertTrue(SSHKeyFormat.verifyECDSASignature(
+            publicKeyBlob: p521Blob,
+            curve: .p521,
+            rawSignature: p521Signature.rawRepresentation,
+            message: message
+        ))
+        XCTAssertEqual(
+            try SSHKeyFormat.ecdsaRawSignature(der: p521Signature.derRepresentation, curve: .p521),
+            p521Signature.rawRepresentation
+        )
+        XCTAssertFalse(SSHKeyFormat.verifyECDSASignature(
+            publicKeyBlob: p521Blob,
+            curve: .p521,
+            rawSignature: p521Signature.rawRepresentation,
+            message: Data("different".utf8)
+        ))
+    }
+
     func testSoftwareRSASigningUsesRequestedSHA2Algorithm() async throws {
         let id = UUID()
         defer { try? KeychainService.deleteSoftwareKey(id: id) }

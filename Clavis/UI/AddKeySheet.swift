@@ -515,7 +515,7 @@ struct AddKeySheet: View {
                 approvalMode: approvalMode,
                 policyEditable: !readOnly
             )
-            pivKeys.removeAll { $0.slot == info.slot }
+            pivKeys.removeAll { $0.id == info.id }
             if pivKeys.isEmpty { dismiss() }
         } catch {
             errorMessage = error.localizedDescription

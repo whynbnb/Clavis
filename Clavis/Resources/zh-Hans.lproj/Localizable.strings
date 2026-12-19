@@ -124,6 +124,7 @@
 "Xcode 调试模式：Agent 在应用内运行，退出界面会同时停止 Agent。" = "Xcode 调试模式：Agent 在应用内运行，退出界面会同时停止 Agent。";
 "YubiKey PIN + 触摸" = "YubiKey PIN + 触摸";
 "YubiKey PIV 公钥不是 P-256。" = "YubiKey PIV 公钥不是 P-256。";
+"YubiKey PIV 公钥不是受支持的 ECDSA 密钥。" = "YubiKey PIV 公钥不是受支持的 ECDSA 密钥。";
 "YubiKey PIV 密钥只需插入同一张卡；在服务器上保留原公钥即可。" = "YubiKey PIV 密钥只需插入同一张卡；在服务器上保留原公钥即可。";
 "YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。" = "YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。";
 "YubiKey 固定为每次询问。" = "YubiKey 固定为每次询问。";

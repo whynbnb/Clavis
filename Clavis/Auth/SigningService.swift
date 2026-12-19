@@ -239,11 +239,27 @@ actor SigningService {
             case .p384: Data(SHA384.hash(data: data))
             case .p521: Data(SHA512.hash(data: data))
             }
-            let signature = try await PIVService.shared.sign(slot: slot, digest: digest, pin: pin)
+            let signature = try await PIVService.shared.sign(
+                slot: slot,
+                digest: digest,
+                pin: pin,
+                expectedPublicKeyBlob: record.publicKeyBlob
+            )
+            let rawSignature: Data
             if signature.count == curve.coordinateLength * 2 {
-                return try SSHKeyFormat.ecdsaSignature(raw: signature, curve: curve)
+                rawSignature = signature
+            } else {
+                rawSignature = try SSHKeyFormat.ecdsaRawSignature(der: signature, curve: curve)
             }
-            return try SSHKeyFormat.ecdsaSignature(der: signature, curve: curve)
+            guard SSHKeyFormat.verifyECDSASignature(
+                publicKeyBlob: record.publicKeyBlob,
+                curve: curve,
+                rawSignature: rawSignature,
+                message: data
+            ) else {
+                throw SigningError.invalidSignature
+            }
+            return try SSHKeyFormat.ecdsaSignature(raw: rawSignature, curve: curve)
         }
     }
 

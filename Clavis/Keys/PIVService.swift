@@ -6,7 +6,9 @@ struct PIVSlotInfo: Identifiable, Sendable, Hashable {
     let publicKeyBlob: Data
     let label: String
 
-    var id: String { slot }
+    /// Two different cards can expose the same PIV slot; include the public
+    /// key so SwiftUI lists and removal operate on the actual key entry.
+    var id: String { "\(slot)-\(fingerprint)" }
     var fingerprint: String { SSHKeyFormat.fingerprint(publicKeyBlob) }
     var algorithm: SSHKeyAlgorithm? { SSHKeyFormat.algorithm(of: publicKeyBlob) }
 }
@@ -84,7 +86,12 @@ actor PIVService {
         return results
     }
 
-    func sign(slot: String, digest: Data, pin: Data) async throws -> Data {
+    func sign(
+        slot: String,
+        digest: Data,
+        pin: Data,
+        expectedPublicKeyBlob: Data
+    ) async throws -> Data {
         var pin = pin
         defer { pin.wipe() }
         guard digest.count == 32 || digest.count == 48 || digest.count == 64 else {
@@ -99,29 +106,43 @@ actor PIVService {
             do {
                 try await card.beginSession()
                 defer { card.endSession() }
-                _ = try await selectPIV(on: card)
-                try await verifyPIN(pin, on: card)
-
-                let inner = TLV.encode(tag: 0x82, value: digest)
-                let template = TLV.encode(tag: 0x7C, value: inner)
-                var apdu = Data([0x00, 0x87, 0x11, slotByte, UInt8(template.count)])
-                apdu.append(template)
-                apdu.append(0x00)
-                let response = try await transmit(apdu, on: card)
-                let nodes = TLV.parse(response)
-                guard let signature = nodes.find(tag: 0x82)?.value else {
-                    throw PIVError.noSignature
+                do {
+                    _ = try await selectPIV(on: card)
+                } catch {
+                    continue
                 }
-                if signature.count >= 64 { return signature }
-                throw PIVError.invalidResponse("signature length \(signature.count)")
+                // Pick the card that actually holds the requested key before
+                // sending the PIN or signature APDU. With multiple YubiKeys
+                // the same PIV slot can exist on each card.
+                guard let cardKeyBlob = try? await publicKeyBlob(on: card, slot: slot),
+                      cardKeyBlob == expectedPublicKeyBlob else { continue }
+                do {
+                    try await verifyPIN(pin, on: card)
+
+                    let inner = TLV.encode(tag: 0x82, value: digest)
+                    let template = TLV.encode(tag: 0x7C, value: inner)
+                    var apdu = Data([0x00, 0x87, 0x11, slotByte, UInt8(template.count)])
+                    apdu.append(template)
+                    apdu.append(0x00)
+                    let response = try await transmit(apdu, on: card)
+                    let nodes = TLV.parse(response)
+                    guard let signature = nodes.find(tag: 0x82)?.value else {
+                        throw PIVError.noSignature
+                    }
+                    if signature.count >= 64 { return signature }
+                    throw PIVError.invalidResponse("signature length \(signature.count)")
+                } catch let error as PIVError {
+                    throw error
+                } catch {
+                    throw PIVError.invalidResponse(error.localizedDescription)
+                }
             } catch let error as PIVError {
-                if case .pinRetriesLeft = error { throw error }
-                continue
+                throw error
             } catch {
                 continue
             }
         }
-        throw PIVError.noCard
+        throw PIVError.noKeyInSlot(slot)
     }
 
     // MARK: - APDUs

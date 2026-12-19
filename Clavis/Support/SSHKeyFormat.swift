@@ -133,6 +133,56 @@ enum SSHKeyFormat {
         try ecdsaSignature(der: der, curve: .p256)
     }
 
+    static func ecdsaRawSignature(der: Data, curve: ECDSACurve) throws -> Data {
+        switch curve {
+        case .p256:
+            return try P256.Signing.ECDSASignature(derRepresentation: der).rawRepresentation
+        case .p384:
+            return try P384.Signing.ECDSASignature(derRepresentation: der).rawRepresentation
+        case .p521:
+            return try P521.Signing.ECDSASignature(derRepresentation: der).rawRepresentation
+        }
+    }
+
+    /// Verifies a raw `r || s` ECDSA signature over `message` against an
+    /// `ecdsa-sha2-*` public key blob.
+    static func verifyECDSASignature(
+        publicKeyBlob: Data,
+        curve: ECDSACurve,
+        rawSignature: Data,
+        message: Data
+    ) -> Bool {
+        var reader = SSHReader(publicKeyBlob)
+        guard let type = try? reader.readStringUTF8(),
+              type == curve.algorithm.rawValue,
+              let curveName = try? reader.readStringUTF8(),
+              curveName == curve.curveName,
+              let point = try? reader.readString(),
+              point.count == curve.x963Length,
+              point.first == 0x04,
+              rawSignature.count == curve.coordinateLength * 2 else {
+            return false
+        }
+        do {
+            switch curve {
+            case .p256:
+                let signature = try P256.Signing.ECDSASignature(rawRepresentation: rawSignature)
+                let publicKey = try P256.Signing.PublicKey(x963Representation: point)
+                return publicKey.isValidSignature(signature, for: message)
+            case .p384:
+                let signature = try P384.Signing.ECDSASignature(rawRepresentation: rawSignature)
+                let publicKey = try P384.Signing.PublicKey(x963Representation: point)
+                return publicKey.isValidSignature(signature, for: message)
+            case .p521:
+                let signature = try P521.Signing.ECDSASignature(rawRepresentation: rawSignature)
+                let publicKey = try P521.Signing.PublicKey(x963Representation: point)
+                return publicKey.isValidSignature(signature, for: message)
+            }
+        } catch {
+            return false
+        }
+    }
+
     static func ecdsaSignature(raw: Data, curve: ECDSACurve) throws -> Data {
         let scalarLength = curve.coordinateLength
         guard raw.count == scalarLength * 2 else { throw SignatureError.invalidLength }

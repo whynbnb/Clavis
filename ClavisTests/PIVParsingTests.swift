@@ -26,6 +26,63 @@ final class PIVParsingTests: XCTestCase {
         XCTAssertEqual(templateNode?.children.first?.value, signature)
     }
 
+    func testPIVSlotIDsDistinguishDifferentKeysInSameSlot() {
+        let p256Blob = SSHKeyFormat.ecdsa(
+            curve: .p256,
+            x963: Data([0x04]) + Data(repeating: 0x01, count: 64)
+        )
+        let p384Blob = SSHKeyFormat.ecdsa(
+            curve: .p384,
+            x963: Data([0x04]) + Data(repeating: 0x02, count: 96)
+        )
+        let first = PIVSlotInfo(slot: "9A", publicKeyBlob: p256Blob, label: "PIV")
+        let second = PIVSlotInfo(slot: "9A", publicKeyBlob: p384Blob, label: "PIV")
+        XCTAssertNotEqual(first.id, second.id)
+    }
+
+    func testAddsPIVKeysForAllSupportedCurves() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisPIVStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = KeyStore(storageURL: directory.appendingPathComponent("keys.json"))
+        for curve in [ECDSACurve.p256, .p384, .p521] {
+            let blob = SSHKeyFormat.ecdsa(
+                curve: curve,
+                x963: Data([0x04]) + Data(repeating: 0x03, count: curve.coordinateLength * 2)
+            )
+            let record = try await store.addPIVKey(
+                name: curve.algorithm.displayName,
+                comment: "",
+                slot: "9A",
+                publicKeyBlob: blob
+            )
+            XCTAssertEqual(record.kind, .yubikeyPIV)
+            XCTAssertEqual(record.algorithm, curve.algorithm)
+        }
+        let records = await store.all()
+        XCTAssertEqual(records.count, 3)
+
+        let rsaBlob = SSHKeyFormat.rsa(
+            n: Data([0x80]) + Data(repeating: 0, count: 255),
+            e: Data([1, 0, 1])
+        )
+        do {
+            _ = try await store.addPIVKey(
+                name: "rsa",
+                comment: "",
+                slot: "9A",
+                publicKeyBlob: rsaBlob
+            )
+            XCTFail("RSA blobs must not be accepted as PIV keys")
+        } catch let error as KeychainError {
+            guard case .invalidImportedKey = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
     func testPIVPublicKeyPointsMapToCurves() throws {
         for curve in [ECDSACurve.p256, .p384, .p521] {
             let point = Data([0x04]) + Data(repeating: 0x03, count: curve.coordinateLength * 2)

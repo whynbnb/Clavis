@@ -316,8 +316,11 @@ actor KeyStore {
         policyEditable: Bool = false
     ) throws -> KeyRecord {
         try mutate {
-            guard SSHKeyFormat.algorithm(of: publicKeyBlob) == .ecdsaP256 else {
-                throw KeychainError.invalidImportedKey(L10n.t("YubiKey PIV 公钥不是 P-256。"))
+            guard let algorithm = SSHKeyFormat.algorithm(of: publicKeyBlob),
+                  algorithm.ecdsaCurve != nil else {
+                throw KeychainError.invalidImportedKey(
+                    L10n.t("YubiKey PIV 公钥不是受支持的 ECDSA 密钥。")
+                )
             }
             if records.contains(where: { $0.publicKeyBlob == publicKeyBlob }) {
                 throw KeychainError.invalidImportedKey(L10n.t("这个 YubiKey 密钥已经添加。"))
