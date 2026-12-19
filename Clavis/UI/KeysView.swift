@@ -55,7 +55,7 @@ struct KeysView: View {
                         icon: "key.horizontal",
                         title: model.keys.isEmpty ? L10n.t("还没有密钥") : L10n.t("没有匹配的密钥"),
                         message: model.keys.isEmpty
-                            ? L10n.t("添加 ECDSA P-384、Ed25519 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。")
+                            ? L10n.t("添加 ECDSA P-384、ML-DSA-44 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。")
                             : L10n.t("换个关键词试试。")
                     )
                 } else {
@@ -179,6 +179,8 @@ struct KeysView: View {
         case .secureEnclaveP256: "cpu"
         case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
             "key.horizontal"
+        case .softwareMLDSA44Ed25519:
+            "atom"
         case .yubikeyPIV: "creditcard"
         }
     }
@@ -188,6 +190,8 @@ struct KeysView: View {
         case .secureEnclaveP256: .teal
         case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
             .blue
+        case .softwareMLDSA44Ed25519:
+            .indigo
         case .yubikeyPIV: .purple
         }
     }

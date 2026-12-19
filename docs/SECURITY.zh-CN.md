@@ -38,11 +38,13 @@ Clavis 只遵循一条原则：**只有经过本机确认才会签名**。SSH so
 - **Secure Enclave P-256** —— 私钥不离开 Secure Enclave。需要带
   `com.apple.application-identifier` 的 provisioning profile；没有 profile 时添加界面会
   禁用该选项。私钥不可导出，迁移意味着重新生成密钥。
-- **软件 Ed25519 / ECDSA / RSA** —— 存储在 Keychain 中。有 provisioning profile 时使用
+- **软件 Ed25519 / ECDSA / RSA / ML-DSA-44 + Ed25519** —— 存储在 Keychain 中。有 provisioning profile 时使用
   Data Protection Keychain，`kSecAttrAccessControl` / Touch ID ACL 生效；ad-hoc 签名时
   回退到文件型 Keychain，使用 `WhenUnlockedThisDeviceOnly`，并在每次使用前执行应用内
   LocalAuthentication。RSA 私钥以 PKCS#1 DER 保存，并根据 agent 请求标志使用
   `rsa-sha2-256` / `rsa-sha2-512` 签名；导入、恢复和生成限制为 2048–4096 位。
+  ML-DSA-44 + Ed25519 使用 vendored libcrux（MIT）实现复合签名，遵循 OpenSSH
+  `ssh-mldsa44-ed25519` / draft-ietf-lamps-pq-composite-sigs 格式。
 - **YubiKey PIV P-256/P-384/P-521** —— CryptoTokenKit + PIV APDU；PIN 仅用于当前 APDU，不保存。
   每次签名都需要 PIN，因此 PIV 密钥固定为「每次询问」。签名前会核对卡片公钥与记录一致并校验返回签名。
 
@@ -97,8 +99,8 @@ SSH agent 需要 P-256 ECDSA 原始签名，而 PIV 正好提供；WebAuthn 的�
 
 ## 已知限制
 
-- 暂不支持 `openssh-key-v1` 之外的 PEM/PKCS#1/PKCS#8 私钥容器，也暂不支持 OpenSSH 的
-  ML-DSA 混合密钥与 FIDO2 `sk-*` 硬件密钥；YubiKey 通过 PIV 提供硬件签名。
+- 暂不支持 `openssh-key-v1` 之外的 PEM/PKCS#1/PKCS#8 私钥容器，也暂不支持 FIDO2
+  `sk-*` 硬件密钥；YubiKey 通过 PIV 提供硬件签名。
 - Secure Enclave 私钥无法备份，这是硬件设计而不是缺陷。
 - 没有远程批准；Clavis 无网络权限。
 - `ssh-add -x` 可以锁定 agent；解锁必须在 Clavis 内完成认证，`ssh-add -X` 会被拒绝。

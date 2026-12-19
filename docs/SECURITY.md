@@ -47,13 +47,14 @@ The SSH socket is a transport, not the security boundary.
 - **Secure Enclave P-256** — the private key never leaves the Secure Enclave. Requires a
   provisioning profile with `com.apple.application-identifier`; without one the option is
   disabled in the add-key sheet. Not exportable, so migration means generating a new key.
-- **Software Ed25519 / ECDSA / RSA** — stored in the Keychain. With a provisioning
+- **Software Ed25519 / ECDSA / RSA / ML-DSA-44 + Ed25519** — stored in the Keychain. With a provisioning
   profile the Data Protection Keychain applies `kSecAttrAccessControl` / Touch ID ACLs.
   With ad-hoc signing the file-based Keychain fallback uses
   `WhenUnlockedThisDeviceOnly`, and LocalAuthentication runs in-app before each use.
   RSA keys are stored as PKCS#1 DER and signed with `rsa-sha2-256` / `rsa-sha2-512`
   according to the agent request flags; import, restore, and generation are limited to
-  2048–4096 bits.
+  2048–4096 bits. ML-DSA-44 + Ed25519 uses vendored libcrux (MIT) for composite
+  signatures matching OpenSSH's `ssh-mldsa44-ed25519` format.
 - **YubiKey PIV P-256/P-384/P-521** — CryptoTokenKit + PIV APDU; the PIN is used for the current APDU
   only and never stored. Every signature requires the PIN, so PIV keys always use
   **Ask Every Time**. Before signing, the card public key must match the record and the
@@ -116,8 +117,8 @@ YubiKey.
 ## Known limitations
 
 - Private-key containers other than `openssh-key-v1` (PEM/PKCS#1/PKCS#8) are not
-  supported, and neither are OpenSSH ML-DSA hybrid keys or FIDO2 `sk-*` hardware keys;
-  YubiKey hardware signing is provided through PIV.
+  supported, and neither are FIDO2 `sk-*` hardware keys; YubiKey hardware signing is
+  provided through PIV.
 - Secure Enclave private keys cannot be backed up; this is a hardware design constraint.
 - There is no remote approval; Clavis has no network access.
 - `ssh-add -x` can lock the agent; unlocking must be authenticated inside Clavis, and

@@ -114,7 +114,7 @@ final class AppModel {
                     try? KeychainService.deleteSecureEnclaveKey(id: record.id)
                 case .yubikeyPIV:
                     break
-                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
                     try? KeychainService.deleteSoftwareKey(id: record.id)
                 }
             }
@@ -980,6 +980,16 @@ final class AppModel {
                 policyEditable: policyEditable,
                 allowsExport: allowsExport
             )
+        case .softwareMLDSA44Ed25519:
+            record = try await keyStore.addSoftwareMLDSA44Ed25519Key(
+                name: name,
+                comment: comment,
+                protection: protection,
+                accessPolicy: accessPolicy,
+                approvalMode: approvalMode,
+                policyEditable: policyEditable,
+                allowsExport: allowsExport
+            )
         default:
             throw KeychainError.invalidImportedKey(L10n.t("不支持的软件密钥类型。"))
         }
@@ -1192,6 +1202,7 @@ final class AppModel {
         case .softwareP384: prefix = "id_ecdsa_p384"
         case .softwareP521: prefix = "id_ecdsa_p521"
         case .softwareRSA: prefix = "id_rsa"
+        case .softwareMLDSA44Ed25519: prefix = "id_mldsa44_ed25519"
         default: prefix = "id_key"
         }
         let safeName = record.name

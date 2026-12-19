@@ -1,0 +1,6 @@
+#ifndef CLAVIS_CRYPTO_BRIDGE_H
+#define CLAVIS_CRYPTO_BRIDGE_H
+
+#include "MLDSA44Bridge.h"
+
+#endif /* CLAVIS_CRYPTO_BRIDGE_H */

@@ -111,9 +111,11 @@ Unit tests cover:
 - Ed25519 / ECDSA P-256/P-384/P-521 / RSA key blobs, fingerprints, signature blobs
 - ECDSA DER → SSH `r || s` conversion (including verification)
 - Agent protocol parsing and response framing (avoiding duplicate length prefixes)
-- OpenSSH private key parsing (Ed25519, ECDSA P-256/P-384/P-521, RSA)
+- OpenSSH private key parsing (Ed25519, ECDSA P-256/P-384/P-521, RSA, ML-DSA-44 + Ed25519)
 - Encrypted `openssh-key-v1` import with bcrypt_pbkdf and every `ssh -Q cipher` (AES-CBC/CTR/GCM, ChaCha20-Poly1305, 3DES-CBC)
 - OpenSSH private key export round-trip, including validation with system `ssh-keygen`
+- ML-DSA-44 + Ed25519 generation, sign/verify, import/export, backup restore, and two-way interoperability with system `ssh-keygen`
+- Vendored libcrux (MIT) for ML-DSA-44 under `Clavis/Crypto/`
 - Per-key export permission defaults and immutability
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
 - Non-interactive file-Keychain readability probe and ACL repair for current signature + partition
@@ -129,7 +131,7 @@ Unit tests cover:
 - Menu bar modes, menu-bar approval flags, and the control-channel message format
 - Localization resources, format placeholders, and theme appearances
 
-119 tests currently pass.
+122 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

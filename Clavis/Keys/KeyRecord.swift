@@ -7,6 +7,7 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
     case softwareP384
     case softwareP521
     case softwareRSA
+    case softwareMLDSA44Ed25519
     case yubikeyPIV
 
     var displayName: String {
@@ -17,6 +18,7 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
         case .softwareP384: L10n.t("ECDSA P-384（加密存储）")
         case .softwareP521: L10n.t("ECDSA P-521（加密存储）")
         case .softwareRSA: L10n.t("RSA（加密存储）")
+        case .softwareMLDSA44Ed25519: L10n.t("ML-DSA-44 + Ed25519（加密存储）")
         case .yubikeyPIV: "YubiKey PIV"
         }
     }
@@ -27,6 +29,7 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
         case .softwareP384: .ecdsaP384
         case .softwareP521: .ecdsaP521
         case .softwareRSA: .rsa
+        case .softwareMLDSA44Ed25519: .mldsa44Ed25519
         default: .ecdsaP256
         }
     }
@@ -37,7 +40,7 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
 
     var canExportPrivateKey: Bool {
         switch self {
-        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
             true
         case .secureEnclaveP256, .yubikeyPIV:
             false
@@ -46,7 +49,7 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
 
     var isSoftware: Bool {
         switch self {
-        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
             true
         case .secureEnclaveP256, .yubikeyPIV:
             false
@@ -212,6 +215,8 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
             } else {
                 L10n.t("RSA · 可加密备份")
             }
+        case .softwareMLDSA44Ed25519:
+            L10n.t("ML-DSA-44 + Ed25519 · 可加密备份")
         case .yubikeyPIV:
             L10n.t("%@ · PIV 槽位 %@ · 私钥在硬件中", algorithm.displayName, pivSlot ?? "?")
         }

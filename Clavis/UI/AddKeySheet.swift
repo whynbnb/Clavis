@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 private enum AddMode: String, CaseIterable, Identifiable {
     case ecdsa
+    case mldsa
     case secureEnclave
     case importKey
     case yubiKey
@@ -14,6 +15,7 @@ private enum AddMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .ecdsa: "ECDSA"
+        case .mldsa: "ML-DSA"
         case .secureEnclave: "Secure Enclave"
         case .importKey: L10n.t("导入")
         case .yubiKey: "YubiKey"
@@ -248,7 +250,7 @@ struct AddKeySheet: View {
                 } else {
                     Label("私钥在本机安全隔区生成，固定使用 P-256；无法导出，备份只包含公钥。", systemImage: "cpu")
                         .font(.caption)
-                    Text("Secure Enclave 固定使用 P-256，属于硬件限制的兼容选项。若需要更长周期，请同时规划 ECDSA P-384/P-521 或后续 ML-DSA。")
+                    Text("Secure Enclave 固定使用 P-256，属于硬件限制的兼容选项。若需要更长周期，请改用 ECDSA P-384/P-521 或 ML-DSA-44 + Ed25519。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -267,6 +269,17 @@ struct AddKeySheet: View {
                 Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
                     .font(.caption)
                 Text("P-384 与 P-521 提供更高的安全强度。请确认服务器支持对应的 ecdsa-sha2 算法；兼容与过渡算法在「更多」中。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+        case .mldsa:
+            Section("ML-DSA") {
+                Label("OpenSSH 10.6+ 支持的 ML-DSA-44 + Ed25519 抗量子混合密钥。", systemImage: "atom")
+                    .font(.caption)
+                Label("软件密钥保存在 Keychain 中，每次使用前由 Clavis 要求本机认证。", systemImage: "key.horizontal")
+                    .font(.caption)
+                Text("服务器和客户端也需要支持 ssh-mldsa44-ed25519；旧系统请继续使用 ECDSA P-384/P-521。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -386,7 +399,7 @@ struct AddKeySheet: View {
                         .foregroundStyle(.secondary)
                 }
                 if legacyAlgorithm != .rsa {
-                    Text("NSA 2026-12-01 建议将 Ed25519 与 256 位椭圆曲线列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。新部署请选择 P-384/P-521，或等待 Clavis 支持 ML-DSA 混合密钥。")
+                    Text("NSA 2026-12-01 建议将 Ed25519 与 256 位椭圆曲线列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。新部署请选择 P-384/P-521，或使用 ML-DSA-44 + Ed25519。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -428,6 +441,7 @@ struct AddKeySheet: View {
         switch mode {
         case .secureEnclave: return "Secure Enclave \(date)"
         case .ecdsa: return "\(ecdsaCurve.algorithm.displayName) \(date)"
+        case .mldsa: return "ML-DSA-44 \(date)"
         case .importKey: return ""
         case .yubiKey: return "YubiKey \(date)"
         case .more:
@@ -480,6 +494,17 @@ struct AddKeySheet: View {
             case .ecdsa:
                 try await model.addSoftwareKey(
                     kind: ecdsaCurve.keyKind,
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: !readOnly,
+                    allowsExport: allowsExport
+                )
+            case .mldsa:
+                try await model.addSoftwareKey(
+                    kind: .softwareMLDSA44Ed25519,
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     comment: comment.trimmingCharacters(in: .whitespacesAndNewlines),
                     protection: protection,

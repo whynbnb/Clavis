@@ -230,6 +230,24 @@ actor SigningService {
             }
             return SSHKeyFormat.rsaSignature(signature, algorithm: algorithm.name)
 
+        case .softwareMLDSA44Ed25519:
+            var seed = try KeychainService.readSoftwareKey(id: record.id, context: context)
+            defer { seed.wipe() }
+            guard let publicKey = SSHKeyFormat.mldsa44Ed25519PublicKey(from: record.publicKeyBlob),
+                  let derivedPublicKey = try? MLDSA44.publicKey(fromSeed: seed),
+                  derivedPublicKey == publicKey else {
+                throw KeychainError.publicKeyMismatch
+            }
+            let rawSignature = try MLDSA44.signature(message: data, seed: seed)
+            guard MLDSA44.verify(
+                signature: rawSignature,
+                message: data,
+                publicKey: derivedPublicKey
+            ) else {
+                throw SigningError.invalidSignature
+            }
+            return SSHKeyFormat.mldsa44Ed25519Signature(rawSignature)
+
         case .yubikeyPIV:
             guard let slot = record.pivSlot else { throw SigningError.unsupportedKey }
             guard let pin, !pin.isEmpty else { throw SigningError.missingPIN }

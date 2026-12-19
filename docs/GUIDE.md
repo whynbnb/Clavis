@@ -41,6 +41,7 @@ boundary is per-signature approval plus LocalAuthentication, not the socket itse
 | Software Ed25519 | Keychain | Yes | Compatibility; existing keys keep working, but new keys should move on. |
 | Software P-256 | Keychain | Yes | Compatibility with older servers and clients. |
 | Software P-384 / P-521 | Keychain | Yes | Recommended for new keys. |
+| Software ML-DSA-44 + Ed25519 | Keychain | Yes | OpenSSH 10.6+ post-quantum hybrid; servers and clients must support `ssh-mldsa44-ed25519`. |
 | Software RSA 2048–4096 | Keychain | Yes | Signs with `rsa-sha2-256` / `rsa-sha2-512`. |
 | YubiKey PIV P-256/P-384/P-521 | Hardware | Public metadata only | The private key never leaves the card; the same card works on a new Mac. |
 
@@ -51,12 +52,13 @@ switched its default `ssh-keygen` key to P-384. Ed25519, P-256, and RSA (3072 bi
 or more) remain fully supported for compatibility and transition, but they are not
 the default choice for new deployments.
 
-OpenSSH 10.6 already ships the hybrid `ssh-mldsa44-ed25519` key type. Clavis does not
-yet import or sign with that format, so P-384/P-521 is the recommended interim choice
-until ML-DSA hybrid support lands.
+OpenSSH 10.6's hybrid `ssh-mldsa44-ed25519` (ML-DSA-44 + Ed25519) is fully supported:
+create it under **Add Key → ML-DSA**, or import, export, back up, and sign with it.
+Servers and clients must also support the algorithm; older systems can keep using
+ECDSA P-384/P-521.
 
 Import accepts passphrase-protected and unencrypted OpenSSH `openssh-key-v1`
-Ed25519, ECDSA P-256/P-384/P-521, and RSA 2048–4096 private keys. Enter the passphrase
+Ed25519, ECDSA P-256/P-384/P-521, RSA 2048–4096, and ML-DSA-44 + Ed25519 private keys. Enter the passphrase
 in the import sheet; it is used only for that decryption and is not stored. Every
 OpenSSH private-key cipher from `ssh -Q cipher` is supported: AES-128/192/256-CBC,
 AES-128/192/256-CTR, AES-128/256-GCM, ChaCha20-Poly1305, and legacy 3DES-CBC.
@@ -81,8 +83,8 @@ is fixed at creation:
 
 Clavis marks Ed25519, P-256, and RSA below 3072 bits as **Migration recommended**,
 because the 2026-12-01 NSA advisory lists them for replacement. Select the key and use
-**Generate Replacement Key…** to create an ECDSA P-384 key (or P-521 / RSA for legacy
-servers) with the same protection, policy, and approval settings.
+**Generate Replacement Key…** to create an ECDSA P-384 key (or P-521 / ML-DSA-44 / RSA for
+legacy servers) with the same protection, policy, and approval settings.
 
 The old key is never deleted automatically. The sheet shows the new public key and a
 four-step checklist: add it to `authorized_keys`, sign in once, remove the old line, then

@@ -72,6 +72,9 @@
 		F30A63736C8EA9188596256C /* AuditLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8430FEEACE2B3DD8D7121120 /* AuditLog.swift */; };
 		F49BD3F8B9E906D8D70A382F /* KeyStorePolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1114C9E0855A7D37E589FC27 /* KeyStorePolicyTests.swift */; };
 		F615250269B6512ED8C53FD3 /* KeyMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E8552FA0DA2CB7F1F74FDD9 /* KeyMigrationTests.swift */; };
+		950730ED5360788BAC031D20 /* MLDSA44Bridge.c in Sources */ = {isa = PBXBuildFile; fileRef = 1A53DF10CC6922AA20909AC9 /* MLDSA44Bridge.c */; };
+		709F39F4459D5B6E74F2CFE9 /* MLDSA44.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB81B65437F5BB296EA9B2EF /* MLDSA44.swift */; };
+		A7990C05D57EBFDE5D977046 /* MLDSA44Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD08A61E429F00739114C296 /* MLDSA44Tests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -153,6 +156,12 @@
 		EC35EA824F6A4C9D721A887A /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
 		ED34B4AAB8E54582D0C3E55A /* Blowfish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Blowfish.swift; sourceTree = "<group>"; };
 		FFF7475C1630601764E518AF /* SSHFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHFormatTests.swift; sourceTree = "<group>"; };
+		D7A7F0BCBE9118E9DB1E5943 /* ClavisCryptoBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ClavisCryptoBridge.h; sourceTree = "<group>"; };
+		F75F819AFDE9AFB5DA5E3046 /* MLDSA44Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MLDSA44Bridge.h; sourceTree = "<group>"; };
+		1A53DF10CC6922AA20909AC9 /* MLDSA44Bridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = MLDSA44Bridge.c; sourceTree = "<group>"; };
+		5551EAD3BB978CC655F8AC10 /* libcrux_internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = libcrux_internal.h; sourceTree = "<group>"; };
+		FB81B65437F5BB296EA9B2EF /* MLDSA44.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLDSA44.swift; sourceTree = "<group>"; };
+		FD08A61E429F00739114C296 /* MLDSA44Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLDSA44Tests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -185,6 +194,7 @@
 			children = (
 				DC1054BC2880E16092C8744B /* BcryptPBKDF.swift */,
 				ED34B4AAB8E54582D0C3E55A /* Blowfish.swift */,
+				FB81B65437F5BB296EA9B2EF /* MLDSA44.swift */,
 				EC35EA824F6A4C9D721A887A /* KeychainService.swift */,
 				1B1EA9080D6259C6FA8E845A /* KeyMigration.swift */,
 				641085CF63B0726D219C0AB1 /* KeyRecord.swift */,
@@ -220,6 +230,17 @@
 				BCCC3022741A8396E1B21DA5 /* DaemonApprovalCenter.swift */,
 			);
 			path = Agent;
+			sourceTree = "<group>";
+		};
+		F7D54D81E95E9FDD5678E226 /* Crypto */ = {
+			isa = PBXGroup;
+			children = (
+				D7A7F0BCBE9118E9DB1E5943 /* ClavisCryptoBridge.h */,
+				F75F819AFDE9AFB5DA5E3046 /* MLDSA44Bridge.h */,
+				1A53DF10CC6922AA20909AC9 /* MLDSA44Bridge.c */,
+				5551EAD3BB978CC655F8AC10 /* libcrux_internal.h */,
+			);
+			path = Crypto;
 			sourceTree = "<group>";
 		};
 		618D84A5CF0CD10A44DA8B47 /* Backup */ = {
@@ -283,6 +304,7 @@
 				6E8552FA0DA2CB7F1F74FDD9 /* KeyMigrationTests.swift */,
 				1114C9E0855A7D37E589FC27 /* KeyStorePolicyTests.swift */,
 				3975D2C40CD44CF04341683B /* LocalizationTests.swift */,
+				FD08A61E429F00739114C296 /* MLDSA44Tests.swift */,
 				263710CE15569C4EA1670E70 /* MenuBarAndControlTests.swift */,
 				4601E132C8111398E4F460DF /* OpenSSHKeyParserTests.swift */,
 				4BF7BDB19ABC92C7B26EBF59 /* PIVParsingTests.swift */,
@@ -298,6 +320,7 @@
 				E4CF20F0809491F4543430C1 /* App */,
 				552846C685DCA86905500F1C /* Auth */,
 				618D84A5CF0CD10A44DA8B47 /* Backup */,
+				F7D54D81E95E9FDD5678E226 /* Crypto */,
 				23E245E9B3390FA119C3357E /* Keys */,
 				77D100D22D580D259613F232 /* Resources */,
 				212E0FFFF3837098C44B73F0 /* Support */,
@@ -440,6 +463,8 @@
 				C3BF9AEE5D8E297CA810D078 /* AboutView.swift in Sources */,
 				1071E4AEC0B5D94A12F84581 /* ActivityView.swift in Sources */,
 				45AADAA6A2F1227D07F8F5E9 /* AddKeySheet.swift in Sources */,
+				950730ED5360788BAC031D20 /* MLDSA44Bridge.c in Sources */,
+				709F39F4459D5B6E74F2CFE9 /* MLDSA44.swift in Sources */,
 				A5D9AEB2C943ACECE2045B50 /* AgentDaemon.swift in Sources */,
 				C60ADA24E59FC3CF515576E8 /* AgentProtocol.swift in Sources */,
 				0FF16CDAAABBE80A599DE122 /* AgentServer.swift in Sources */,
@@ -502,6 +527,7 @@
 				F615250269B6512ED8C53FD3 /* KeyMigrationTests.swift in Sources */,
 				F49BD3F8B9E906D8D70A382F /* KeyStorePolicyTests.swift in Sources */,
 				8EA10417F5A9DE77060FD7B2 /* KeychainServiceTests.swift in Sources */,
+				A7990C05D57EBFDE5D977046 /* MLDSA44Tests.swift in Sources */,
 				561F3867A05A1C67343EF703 /* LocalizationTests.swift in Sources */,
 				745C5A6CB3D178328D705E03 /* MenuBarAndControlTests.swift in Sources */,
 				F00A853DE64CB1C8403346D6 /* OpenSSHKeyParserTests.swift in Sources */,
@@ -703,6 +729,7 @@
 		64B6351F32E6C615FA3C01B5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Clavis/Crypto/ClavisCryptoBridge.h";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Clavis/Resources/Clavis.entitlements;
@@ -727,6 +754,7 @@
 		D867B54AEF30107B5F5B0D20 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Clavis/Crypto/ClavisCryptoBridge.h";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Clavis/Resources/Clavis.entitlements;

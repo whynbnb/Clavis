@@ -68,7 +68,19 @@
 "Keychain / 可加密备份" = "Keychain / Encrypted Backup";
 "Keychain 模式" = "Keychain Mode";
 "MIT 开源" = "MIT";
-"NSA 2026-12-01 建议将 Ed25519 与 256 位椭圆曲线列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。新部署请选择 P-384/P-521，或等待 Clavis 支持 ML-DSA 混合密钥。" = "The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; upstream OpenSSH has also switched its default key to P-384. For new deployments, choose P-384/P-521, or wait for Clavis to support ML-DSA hybrid keys.";
+"ML-DSA-44 + Ed25519 · 可加密备份" = "ML-DSA-44 + Ed25519 · Encrypted backup";
+"ML-DSA-44 + Ed25519 是 OpenSSH 支持的抗量子混合密钥。" = "ML-DSA-44 + Ed25519 is a post-quantum hybrid key supported by OpenSSH.";
+"ML-DSA-44 + Ed25519（加密存储）" = "ML-DSA-44 + Ed25519 (Encrypted)";
+"ML-DSA-44 + Ed25519（抗量子）" = "ML-DSA-44 + Ed25519 (Post-quantum)";
+"ML-DSA-44 公钥与私钥不匹配。" = "ML-DSA-44 public key does not match the private key.";
+"ML-DSA-44 公钥无效。" = "Invalid ML-DSA-44 public key.";
+"ML-DSA-44 字段长度不正确。" = "Invalid ML-DSA-44 field length.";
+"ML-DSA-44 密钥种子无效。" = "Invalid ML-DSA-44 key seed.";
+"ML-DSA-44 私钥与公钥不匹配。" = "ML-DSA-44 private key does not match the public key.";
+"ML-DSA-44 签名失败。" = "ML-DSA-44 signing failed.";
+"NSA 2026-12-01 建议将 Ed25519 与 256 位椭圆曲线列入需替换清单；OpenSSH 上游也已把默认密钥改为 P-384。新部署请选择 P-384/P-521，或使用 ML-DSA-44 + Ed25519。" = "The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; upstream OpenSSH has also switched its default key to P-384. For new deployments, choose P-384/P-521 or use ML-DSA-44 + Ed25519.";
+"OpenSSH 10.6+ 支持的 ML-DSA-44 + Ed25519 抗量子混合密钥。" = "ML-DSA-44 + Ed25519 post-quantum hybrid key supported by OpenSSH 10.6+.";
+"OpenSSH 10.6+ 支持的抗量子混合密钥；确认服务器和客户端支持 ssh-mldsa44-ed25519。" = "Post-quantum hybrid key supported by OpenSSH 10.6+; confirm the server and client support ssh-mldsa44-ed25519.";
 "OpenSSH 私钥" = "OpenSSH Private Key";
 "P-256 · 可加密备份" = "P-256 · Encrypted backup";
 "P-256 · 私钥不可导出" = "P-256 · Private key not exportable";
@@ -116,7 +128,7 @@
 "SSH 配置" = "SSH Config";
 "SSH 配置（~/.ssh/config）" = "SSH Config (~/.ssh/config)";
 "Secure Enclave 只支持 P-256，无法就地升级算法。" = "Secure Enclave supports only P-256, so it cannot be upgraded in place.";
-"Secure Enclave 固定使用 P-256，属于硬件限制的兼容选项。若需要更长周期，请同时规划 ECDSA P-384/P-521 或后续 ML-DSA。" = "The Secure Enclave uses P-256, a compatibility choice limited by hardware. For a longer horizon, also plan for ECDSA P-384/P-521 or ML-DSA.";
+"Secure Enclave 固定使用 P-256，属于硬件限制的兼容选项。若需要更长周期，请改用 ECDSA P-384/P-521 或 ML-DSA-44 + Ed25519。" = "The Secure Enclave uses P-256, a compatibility choice limited by hardware. For a longer horizon, use ECDSA P-384/P-521 or ML-DSA-44 + Ed25519 instead.";
 "Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件。若需要更长周期，请同时规划 P-384/P-521 或后续 ML-DSA。" = "The Secure Enclave uses P-256. The algorithm is a compatibility choice, but the private key cannot be exported and is bound to the hardware. For a longer horizon, also plan for P-384/P-521 or ML-DSA.";
 "Secure Enclave 密钥只能存入 Data Protection Keychain，需要包含 com.apple.application-identifier 的 provisioning profile。当前是可手动签名的开发构建，请改用 ECDSA P-384 或导入 OpenSSH 私钥；正式签名后再使用 Secure Enclave。" = "Secure Enclave keys can only be stored in the Data Protection Keychain, which requires a provisioning profile containing com.apple.application-identifier. This is a manually signed development build; use ECDSA P-384 or import an OpenSSH private key, and switch to Secure Enclave with a properly signed build.";
 "Secure Enclave 密钥无法导出。备份只包含公钥；换 Mac 时需要重新生成并更新 authorized_keys。" = "Secure Enclave keys cannot be exported. Backups contain only the public key; moving to a new Mac requires generating a new key and updating authorized_keys.";
@@ -437,6 +449,7 @@
 "无法导入密钥：%@" = "Unable to import key: %@";
 "无法导出私钥" = "Unable to Export Private Key";
 "无法打开 PIV 应用：%@" = "Unable to open the PIV application: %@";
+"无法生成 ML-DSA-44 随机数。" = "Could not generate ML-DSA-44 randomness.";
 "无法生成 OpenSSH 私钥，密钥数据可能已损坏。" = "Could not generate the OpenSSH private key; the key data may be damaged.";
 "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "Could not register the background agent (%@). Allow Clavis in System Settings → Login Items & Extensions.";
 "无法解密私钥：口令派生参数无效。" = "Could not decrypt the private key: invalid passphrase derivation parameters.";
@@ -470,6 +483,7 @@
 "有 %@ 个签名请求等待确认。" = "%@ signature request(s) waiting for approval.";
 "有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 未连接时会保留界面进程，避免中断签名。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while. If the background agent is not connected, the interface process stays alive so signing is not interrupted.";
 "有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。" = "Show the menu bar icon for signature requests or actions, then hide it automatically after a while.";
+"服务器和客户端也需要支持 ssh-mldsa44-ed25519；旧系统请继续使用 ECDSA P-384/P-521。" = "The server and client must also support ssh-mldsa44-ed25519; keep using ECDSA P-384/P-521 for older systems.";
 "未加密私钥的 KDF 应为 none。" = "An unencrypted private key must use the none KDF.";
 "未找到后台 Agent 登录项，请把 Clavis 放在「应用程序」文件夹后重试。" = "The background agent login item was not found. Move Clavis to the Applications folder and try again.";
 "未知" = "Unknown";
@@ -738,6 +752,7 @@
 "需要先完成认证。" = "Authentication is required first.";
 "需要在系统设置中允许 Clavis 的登录项。" = "Allow Clavis in System Settings → Login Items.";
 "需要授权 Clavis 访问登录钥匙串中的私钥。" = "Authorize Clavis to access private keys in the login keychain.";
+"需要服务器和客户端支持 ssh-mldsa44-ed25519；旧系统可继续使用 P-384/P-521。" = "Servers and clients must support ssh-mldsa44-ed25519; older systems can keep using P-384/P-521.";
 "需要解锁后才能继续签名。" = "Unlock to continue signing.";
 "需重新登记" = "Needs Re-enrollment";
 "面板" = "Panel";

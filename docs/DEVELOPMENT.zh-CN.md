@@ -108,9 +108,11 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - Ed25519 / ECDSA P-256/P-384/P-521 / RSA 密钥 blob、指纹、signature blob
 - ECDSA DER → SSH `r || s` 转换（含验签）
 - Agent 协议解析与响应封装（防止重复 length prefix）
-- OpenSSH 私钥解析（Ed25519、ECDSA P-256/P-384/P-521、RSA）
+- OpenSSH 私钥解析（Ed25519、ECDSA P-256/P-384/P-521、RSA、ML-DSA-44 + Ed25519）
 - 带口令的 `openssh-key-v1` 导入（bcrypt_pbkdf + 全部 `ssh -Q cipher`：AES-CBC/CTR/GCM、ChaCha20-Poly1305、3DES-CBC）
 - OpenSSH 私钥导出 round-trip，并用系统 `ssh-keygen` 校验
+- ML-DSA-44 + Ed25519 生成、签名验签、导入导出、备份恢复，以及与系统 `ssh-keygen` 双向互操作
+- vendored libcrux（MIT）用于 ML-DSA-44，位于 `Clavis/Crypto/`
 - 单密钥导出权限的默认值与不可变性
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
 - 文件型 Keychain 无 UI 可读性探测、Access ACL 同时修复当前签名与 partition
@@ -126,7 +128,7 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
 
-当前 119 个测试通过。
+当前 122 个测试通过。
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

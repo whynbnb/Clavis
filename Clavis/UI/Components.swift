@@ -36,6 +36,8 @@ struct KeyKindBadge: View {
         case .secureEnclaveP256: "cpu"
         case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
             "key.horizontal"
+        case .softwareMLDSA44Ed25519:
+            "atom"
         case .yubikeyPIV: "creditcard"
         }
     }
@@ -45,6 +47,8 @@ struct KeyKindBadge: View {
         case .secureEnclaveP256: .teal
         case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
             .blue
+        case .softwareMLDSA44Ed25519:
+            .indigo
         case .yubikeyPIV: .purple
         }
     }

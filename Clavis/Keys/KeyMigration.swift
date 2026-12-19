@@ -40,6 +40,13 @@ extension KeyRecord {
                 detail: nil
             )
 
+        case .softwareMLDSA44Ed25519:
+            return KeyMigrationAdvice(
+                level: .current,
+                reason: L10n.t("ML-DSA-44 + Ed25519 是 OpenSSH 支持的抗量子混合密钥。"),
+                detail: L10n.t("需要服务器和客户端支持 ssh-mldsa44-ed25519；旧系统可继续使用 P-384/P-521。")
+            )
+
         case .softwareEd25519:
             return KeyMigrationAdvice(
                 level: .recommended,
@@ -104,6 +111,7 @@ extension KeyRecord {
 enum KeyRotationTarget: String, CaseIterable, Identifiable, Sendable {
     case p384
     case p521
+    case mldsa44Ed25519
     case rsa3072
     case rsa4096
 
@@ -113,6 +121,7 @@ enum KeyRotationTarget: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .p384: .softwareP384
         case .p521: .softwareP521
+        case .mldsa44Ed25519: .softwareMLDSA44Ed25519
         case .rsa3072, .rsa4096: .softwareRSA
         }
     }
@@ -129,6 +138,7 @@ enum KeyRotationTarget: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .p384: L10n.t("ECDSA P-384（推荐）")
         case .p521: L10n.t("ECDSA P-521（推荐）")
+        case .mldsa44Ed25519: L10n.t("ML-DSA-44 + Ed25519（抗量子）")
         case .rsa3072: L10n.t("RSA 3072（过渡）")
         case .rsa4096: L10n.t("RSA 4096（过渡）")
         }
@@ -138,6 +148,7 @@ enum KeyRotationTarget: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .p384: "P-384"
         case .p521: "P-521"
+        case .mldsa44Ed25519: "ML-DSA-44"
         case .rsa3072: "RSA-3072"
         case .rsa4096: "RSA-4096"
         }
@@ -149,6 +160,8 @@ enum KeyRotationTarget: String, CaseIterable, Identifiable, Sendable {
             return L10n.t("默认选择。P-384 提供约 192 位安全强度，OpenSSH 上游也已把默认密钥改为 P-384。")
         case .p521:
             return L10n.t("更高的安全强度，但签名和密钥略大；确认服务器和客户端支持 ecdsa-sha2-nistp521。")
+        case .mldsa44Ed25519:
+            return L10n.t("OpenSSH 10.6+ 支持的抗量子混合密钥；确认服务器和客户端支持 ssh-mldsa44-ed25519。")
         case .rsa3072:
             return L10n.t("仅用于尚不支持 ECDSA P-384/P-521 的旧系统。")
         case .rsa4096:

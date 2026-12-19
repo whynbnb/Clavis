@@ -22,11 +22,18 @@ final class KeyMigrationTests: XCTestCase {
     func testCurrentAlgorithmsAreNotFlagged() {
         let p384 = record(kind: .softwareP384, blob: ecdsaBlob(.p384))
         let p521 = record(kind: .softwareP521, blob: ecdsaBlob(.p521))
+        let mldsa = record(
+            kind: .softwareMLDSA44Ed25519,
+            blob: SSHKeyFormat.mldsa44Ed25519(publicKey: Data(repeating: 0x03, count: MLDSA44.combinedPublicKeyLength))
+        )
 
         XCTAssertEqual(p384.migrationAdvice.level, .current)
         XCTAssertEqual(p521.migrationAdvice.level, .current)
+        XCTAssertEqual(mldsa.migrationAdvice.level, .current)
         XCTAssertFalse(p384.migrationAdvice.level.needsAttention)
         XCTAssertFalse(p521.migrationAdvice.level.needsAttention)
+        XCTAssertFalse(mldsa.migrationAdvice.level.needsAttention)
+        XCTAssertEqual(mldsa.algorithm, .mldsa44Ed25519)
     }
 
     func testLegacyAlgorithmsAreRecommendedForMigration() {
@@ -76,6 +83,8 @@ final class KeyMigrationTests: XCTestCase {
     func testRotationTargetsMapToConcreteAlgorithms() {
         XCTAssertEqual(KeyRotationTarget.p384.keyKind, .softwareP384)
         XCTAssertEqual(KeyRotationTarget.p521.keyKind, .softwareP521)
+        XCTAssertEqual(KeyRotationTarget.mldsa44Ed25519.keyKind, .softwareMLDSA44Ed25519)
+        XCTAssertNil(KeyRotationTarget.mldsa44Ed25519.rsaBits)
         XCTAssertNil(KeyRotationTarget.p384.rsaBits)
         XCTAssertNil(KeyRotationTarget.p521.rsaBits)
         XCTAssertEqual(KeyRotationTarget.rsa3072.rsaBits, 3072)

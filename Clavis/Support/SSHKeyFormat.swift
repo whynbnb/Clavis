@@ -10,6 +10,7 @@ enum SSHKeyAlgorithm: String, Codable, Sendable, CaseIterable {
     case ecdsaP384 = "ecdsa-sha2-nistp384"
     case ecdsaP521 = "ecdsa-sha2-nistp521"
     case rsa = "ssh-rsa"
+    case mldsa44Ed25519 = "ssh-mldsa44-ed25519"
 
     var displayName: String {
         switch self {
@@ -18,6 +19,7 @@ enum SSHKeyAlgorithm: String, Codable, Sendable, CaseIterable {
         case .ecdsaP384: "ECDSA P-384"
         case .ecdsaP521: "ECDSA P-521"
         case .rsa: "RSA"
+        case .mldsa44Ed25519: "ML-DSA-44 + Ed25519"
         }
     }
 
@@ -93,6 +95,35 @@ enum SSHKeyFormat {
             return nil
         }
         return ecdsa(curve: .p256, x963: x963)
+    }
+
+    static func mldsa44Ed25519(publicKey: Data) -> Data {
+        precondition(publicKey.count == MLDSA44.combinedPublicKeyLength)
+        var writer = SSHWriter()
+        writer.write(string: SSHKeyAlgorithm.mldsa44Ed25519.rawValue)
+        writer.write(string: publicKey)
+        return writer.data
+    }
+
+    /// Extracts the 1344-byte composite public key from an
+    /// `ssh-mldsa44-ed25519` public key blob.
+    static func mldsa44Ed25519PublicKey(from keyBlob: Data) -> Data? {
+        var reader = SSHReader(keyBlob)
+        guard let type = try? reader.readStringUTF8(),
+              type == SSHKeyAlgorithm.mldsa44Ed25519.rawValue,
+              let publicKey = try? reader.readString(),
+              publicKey.count == MLDSA44.combinedPublicKeyLength else {
+            return nil
+        }
+        return publicKey
+    }
+
+    static func mldsa44Ed25519Signature(_ raw: Data) -> Data {
+        precondition(raw.count == MLDSA44.combinedSignatureLength)
+        var writer = SSHWriter()
+        writer.write(string: SSHKeyAlgorithm.mldsa44Ed25519.rawValue)
+        writer.write(string: raw)
+        return writer.data
     }
 
     static func rsa(n: Data, e: Data) -> Data {

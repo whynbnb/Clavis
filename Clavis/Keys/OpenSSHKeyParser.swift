@@ -266,9 +266,34 @@ enum OpenSSHKeyParser {
                 suggestedName: suggestName(comment: comment, type: "RSA-\(bits)")
             )
 
+        case SSHKeyAlgorithm.mldsa44Ed25519.rawValue:
+            let publicKey = try privateReader.readString()
+            var seed = try privateReader.readString()
+            defer { seed.wipe() }
+            let comment = (try? privateReader.readStringUTF8()) ?? ""
+            guard publicKey.count == MLDSA44.combinedPublicKeyLength,
+                  seed.count == MLDSA44.combinedSeedLength else {
+                throw KeychainError.invalidImportedKey(L10n.t("ML-DSA-44 字段长度不正确。"))
+            }
+            guard let derivedPublicKey = try? MLDSA44.publicKey(fromSeed: seed),
+                  derivedPublicKey == publicKey else {
+                throw KeychainError.invalidImportedKey(L10n.t("ML-DSA-44 公钥与私钥不匹配。"))
+            }
+            let keyBlob = SSHKeyFormat.mldsa44Ed25519(publicKey: publicKey)
+            guard keyBlob == publicBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("密钥文件中的公钥部分不一致。"))
+            }
+            return ImportedPrivateKey(
+                kind: .softwareMLDSA44Ed25519,
+                secret: SecureBytes(seed),
+                publicKeyBlob: keyBlob,
+                comment: comment,
+                suggestedName: suggestName(comment: comment, type: "ML-DSA-44 + Ed25519")
+            )
+
         default:
             throw KeychainError.invalidImportedKey(
-                L10n.t("暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521 与 RSA。", type)
+                L10n.t("暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521、RSA 与 ML-DSA-44 + Ed25519。", type)
             )
         }
     }
@@ -379,6 +404,18 @@ enum OpenSSHKeyExporter {
             writer.write(mpint: components.iqmp)
             writer.write(mpint: components.p)
             writer.write(mpint: components.q)
+
+        case .softwareMLDSA44Ed25519:
+            guard secret.count == MLDSA44.combinedSeedLength,
+                  let publicKey = SSHKeyFormat.mldsa44Ed25519PublicKey(from: publicKeyBlob),
+                  let derivedPublicKey = try? MLDSA44.publicKey(fromSeed: secret),
+                  derivedPublicKey == publicKey,
+                  SSHKeyFormat.mldsa44Ed25519(publicKey: derivedPublicKey) == publicKeyBlob else {
+                throw OpenSSHExportError.invalidKey
+            }
+            writer.write(string: SSHKeyAlgorithm.mldsa44Ed25519.rawValue)
+            writer.write(string: publicKey)
+            writer.write(string: secret)
 
         default:
             throw OpenSSHExportError.unsupportedKind

@@ -275,6 +275,45 @@ actor KeyStore {
     }
 
     @discardableResult
+    func addSoftwareMLDSA44Ed25519Key(
+        name: String,
+        comment: String,
+        protection: KeyProtection,
+        accessPolicy: KeyAccessPolicy = .ask,
+        approvalMode: NotificationMode? = nil,
+        policyEditable: Bool = false,
+        allowsExport: Bool = false
+    ) throws -> KeyRecord {
+        let id = UUID()
+        do {
+            return try mutate {
+                var seed = try MLDSA44.generateSeed()
+                defer { seed.wipe() }
+                let publicKey = try MLDSA44.publicKey(fromSeed: seed)
+                try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
+                let blob = SSHKeyFormat.mldsa44Ed25519(publicKey: publicKey)
+                let record = KeyRecord(
+                    id: id,
+                    name: name,
+                    comment: comment,
+                    kind: .softwareMLDSA44Ed25519,
+                    publicKeyBlob: blob,
+                    protection: protection,
+                    accessPolicy: accessPolicy,
+                    approvalMode: approvalMode,
+                    policyEditable: policyEditable,
+                    allowsExport: allowsExport
+                )
+                records.append(record)
+                return (record, true)
+            }
+        } catch {
+            try? KeychainService.deleteSoftwareKey(id: id)
+            throw error
+        }
+    }
+
+    @discardableResult
     func addImportedKey(
         _ imported: ImportedPrivateKey,
         name: String?,
@@ -440,7 +479,7 @@ actor KeyStore {
             switch record.kind {
             case .secureEnclaveP256:
                 try KeychainService.deleteSecureEnclaveKey(id: id)
-            case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+            case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
                 try KeychainService.deleteSoftwareKey(id: id)
             case .yubikeyPIV:
                 break
@@ -466,7 +505,7 @@ actor KeyStore {
                         records[index].needsReenrollment = !usable
                         changed = true
                     }
-                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
                     let present = KeychainService.softwareKeyExists(id: record.id)
                     if record.needsReenrollment == present {
                         records[index].needsReenrollment = !present
@@ -523,6 +562,12 @@ actor KeyStore {
                   KeychainService.rsaPublicKeyBlob(from: privateKey) == publicKeyBlob else {
                 throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥与公钥不匹配。"))
             }
+        case .softwareMLDSA44Ed25519:
+            guard seed.count == MLDSA44.combinedSeedLength,
+                  let publicKey = try? MLDSA44.publicKey(fromSeed: seed),
+                  SSHKeyFormat.mldsa44Ed25519(publicKey: publicKey) == publicKeyBlob else {
+                throw KeychainError.invalidImportedKey(L10n.t("ML-DSA-44 私钥与公钥不匹配。"))
+            }
         default:
             break
         }
@@ -571,7 +616,7 @@ actor KeyStore {
 
                 var needsReenrollment = false
                 switch key.kind {
-                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+                case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
                     if let seed = key.seed, !seed.isEmpty {
                         try Self.validateSoftwareSeed(
                             kind: key.kind,

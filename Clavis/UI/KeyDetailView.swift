@@ -107,6 +107,8 @@ struct KeyDetailView: View {
         case .secureEnclaveP256: "cpu"
         case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
             "key.horizontal.fill"
+        case .softwareMLDSA44Ed25519:
+            "atom"
         case .yubikeyPIV: "creditcard.fill"
         }
     }
@@ -467,7 +469,7 @@ struct KeyDetailView: View {
         switch record.kind {
         case .secureEnclaveP256:
             return L10n.t("私钥由 Secure Enclave 生成并绑定这台 Mac，Clavis 无法读取或导出。加密备份只包含公钥和元数据；迁移到新 Mac 时需要重新生成密钥并更新服务器。")
-        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
             if record.resolvedAllowsExport {
                 return L10n.t("私钥保存在 Keychain 中，使用 WhenUnlockedThisDeviceOnly 访问级别保护，并在每次使用前要求本机认证。创建时已允许导出，可导出 OpenSSH 私钥并包含在加密备份中。")
             }
