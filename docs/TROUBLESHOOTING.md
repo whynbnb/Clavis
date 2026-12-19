@@ -37,8 +37,9 @@ the panel. If the panel is closed, the request is treated as denied.
   affects the current import.
 - **Unsupported cipher** — every OpenSSH private-key cipher listed by `ssh -Q cipher`
   is supported; only future or non-OpenSSH algorithms report this error.
-- Only the `openssh-key-v1` format is accepted. PEM/PKCS#1/PKCS#8 keys from other tools
-  are not; convert them to OpenSSH format first.
+- `openssh-key-v1`, traditional PEM (PKCS#1 RSA / SEC1 EC), and PKCS#8 private keys
+  (unencrypted or passphrase-protected) are accepted. Other formats such as PuTTY `.ppk`
+  or OpenPGP are not.
 
 ## Keychain asks for authorization at startup or asks for the password repeatedly
 

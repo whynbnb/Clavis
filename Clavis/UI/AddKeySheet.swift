@@ -305,7 +305,7 @@ struct AddKeySheet: View {
                                 .allowsHitTesting(false)
                         }
                     }
-                Text("支持带口令的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥（openssh-key-v1）。口令只用于本次解密，不会保存。")
+                Text("支持带口令的 Ed25519、ECDSA P-256/P-384/P-521、RSA 与 ML-DSA-44 + Ed25519 私钥（openssh-key-v1、PEM/PKCS#8）。口令只用于本次解密，不会保存。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 SecureField("私钥口令（未加密则留空）", text: $importPassphrase)

@@ -98,6 +98,8 @@
 "P-521 私钥与公钥不匹配。" = "The P-521 private key does not match the public key.";
 "P-521（推荐）" = "P-521 (Recommended)";
 "PEM 内容不是有效的 Base64。" = "The PEM content is not valid Base64.";
+"PEM 私钥头信息无效。" = "Invalid PEM private key header.";
+"PEM 私钥数据已损坏。" = "The PEM private key data is damaged.";
 "PIN" = "PIN";
 "PIN 已锁定，请使用 YubiKey Manager 解锁。" = "The PIN is locked. Unlock it with YubiKey Manager.";
 "PIN 错误，剩余 %@ 次。" = "Incorrect PIN; %@ attempts remaining.";
@@ -110,6 +112,7 @@
 "PIV 槽位 %@ 没有密钥。" = "PIV slot %@ has no key.";
 "PIV 每次签名都需要 PIN，访问策略固定为每次询问。" = "Every PIV signature requires a PIN; the access policy is fixed to ask every time.";
 "PIV 私钥始终留在卡片中；Clavis 只保存公钥和槽位。" = "The PIV private key always stays on the card; Clavis stores only the public key and slot.";
+"PKCS#8 私钥格式无效。" = "Invalid PKCS#8 private key format.";
 "RSA 3072 位以上可作为过渡，仅用于尚不支持 ECDSA P-384/P-521 或 ML-DSA 的旧系统；2048 位只用于必须兼容的旧客户端。" = "RSA at 3072 bits or more can serve as a transition, only for older systems that do not yet support ECDSA P-384/P-521 or ML-DSA; 2048 bits is only for legacy clients that require it.";
 "RSA 3072（过渡）" = "RSA 3072 (Transition)";
 "RSA 4096（过渡）" = "RSA 4096 (Transition)";
@@ -118,6 +121,7 @@
 "RSA 密钥长度不足。" = "The RSA key is too short.";
 "RSA 密钥长度必须在 2048–4096 位之间。" = "RSA key size must be between 2048 and 4096 bits.";
 "RSA 私钥与公钥不匹配。" = "The RSA private key does not match the public key.";
+"RSA 私钥数据已损坏。" = "The RSA private key data is damaged.";
 "RSA-%@ · 可加密备份" = "RSA-%@ · Encrypted backup";
 "RSA-%@ 可用于过渡，但新密钥应优先选择 P-384/P-521。" = "RSA-%@ is acceptable for transition, but new keys should prefer P-384/P-521.";
 "RSA-%@ 的强度低于建议的 3072 位。" = "RSA-%@ is below the recommended 3072 bits.";
@@ -436,7 +440,7 @@
 "搜索名称、注释或指纹" = "Search name, comment, or fingerprint";
 "搜索密钥、客户端或事件" = "Search keys, clients, or events";
 "操作未生效，请稍后重试。" = "The action did not take effect. Try again in a moment.";
-"支持带口令的 Ed25519、ECDSA P-256/P-384/P-521 与 RSA 私钥（openssh-key-v1）。口令只用于本次解密，不会保存。" = "Supports passphrase-protected Ed25519, ECDSA P-256/P-384/P-521, and RSA private keys (openssh-key-v1). The passphrase is used only for this decryption and is not stored.";
+"支持带口令的 Ed25519、ECDSA P-256/P-384/P-521、RSA 与 ML-DSA-44 + Ed25519 私钥（openssh-key-v1、PEM/PKCS#8）。口令只用于本次解密，不会保存。" = "Supports passphrase-protected Ed25519, ECDSA P-256/P-384/P-521, RSA, and ML-DSA-44 + Ed25519 private keys (openssh-key-v1, PEM/PKCS#8). The passphrase is used only for this decryption and is not stored.";
 "文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。" = "File-based Keychain fallback: guarded by Clavis local authentication; Secure Enclave requires a provisioning profile.";
 "文件权限已设为 0600。请立即移动到安全位置，迁移完成后删除。" = "File permissions were set to 0600. Move it to a secure location immediately and delete it after migration.";
 "新密钥优先 ECDSA P-384/P-521。2026-12-01 NSA 建议已将 Ed25519 与 256 位椭圆曲线列入需替换清单；Ed25519、P-256 与 RSA 仅作兼容或过渡。" = "Prefer ECDSA P-384/P-521 for new keys. The 2026-12-01 NSA advisory lists Ed25519 and 256-bit elliptic curves for replacement; Ed25519, P-256, and RSA remain only for compatibility or transition.";
@@ -470,6 +474,8 @@
 "暂不支持 %@ 加密方式。" = "Unsupported cipher: %@.";
 "暂不支持 %@ 密钥派生方式。" = "Unsupported key derivation method: %@.";
 "暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521 与 RSA。" = "%@ is not supported yet. Ed25519, ECDSA P-256/P-384/P-521, and RSA are supported.";
+"暂不支持 PKCS#8 PRF：%@。" = "Unsupported PKCS#8 PRF: %@.";
+"暂不支持 PKCS#8 密钥算法：%@。" = "Unsupported PKCS#8 key algorithm: %@.";
 "曲线" = "Curve";
 "更多" = "More";
 "更改语言后会立即生效，所有窗口和确认面板都会同步切换。" = "Changes take effect immediately across all windows and approval panels.";

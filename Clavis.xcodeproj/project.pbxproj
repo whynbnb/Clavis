@@ -75,6 +75,8 @@
 		950730ED5360788BAC031D20 /* MLDSA44Bridge.c in Sources */ = {isa = PBXBuildFile; fileRef = 1A53DF10CC6922AA20909AC9 /* MLDSA44Bridge.c */; };
 		709F39F4459D5B6E74F2CFE9 /* MLDSA44.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB81B65437F5BB296EA9B2EF /* MLDSA44.swift */; };
 		A7990C05D57EBFDE5D977046 /* MLDSA44Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD08A61E429F00739114C296 /* MLDSA44Tests.swift */; };
+		65A92CE11C848F6AEE9BC609 /* PEMKeyParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACE09969884F6F85E8B14DE9 /* PEMKeyParser.swift */; };
+		1CC5E73E3128F29A20DD8C93 /* PEMKeyParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F642F6F2902E2BED853055E8 /* PEMKeyParserTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -162,6 +164,8 @@
 		5551EAD3BB978CC655F8AC10 /* libcrux_internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = libcrux_internal.h; sourceTree = "<group>"; };
 		FB81B65437F5BB296EA9B2EF /* MLDSA44.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLDSA44.swift; sourceTree = "<group>"; };
 		FD08A61E429F00739114C296 /* MLDSA44Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLDSA44Tests.swift; sourceTree = "<group>"; };
+		ACE09969884F6F85E8B14DE9 /* PEMKeyParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PEMKeyParser.swift; sourceTree = "<group>"; };
+		F642F6F2902E2BED853055E8 /* PEMKeyParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PEMKeyParserTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -200,6 +204,7 @@
 				641085CF63B0726D219C0AB1 /* KeyRecord.swift */,
 				CEACCD6E056DCC9EFEC08569 /* KeyStore.swift */,
 				26C554D8E8BDBC42BD88F943 /* OpenSSHCipher.swift */,
+				ACE09969884F6F85E8B14DE9 /* PEMKeyParser.swift */,
 				712AC28C89AA0E86F1B6BED0 /* OpenSSHKeyParser.swift */,
 				7A7C3F55EC17F1276D8639B8 /* PIVService.swift */,
 			);
@@ -307,6 +312,7 @@
 				FD08A61E429F00739114C296 /* MLDSA44Tests.swift */,
 				263710CE15569C4EA1670E70 /* MenuBarAndControlTests.swift */,
 				4601E132C8111398E4F460DF /* OpenSSHKeyParserTests.swift */,
+				F642F6F2902E2BED853055E8 /* PEMKeyParserTests.swift */,
 				4BF7BDB19ABC92C7B26EBF59 /* PIVParsingTests.swift */,
 				FFF7475C1630601764E518AF /* SSHFormatTests.swift */,
 			);
@@ -500,6 +506,7 @@
 				DD76AF30E1AFACFF2AE73961 /* MenuBarView.swift in Sources */,
 				8AC3CC2D91DA4E2CF8C0D932 /* NotificationService.swift in Sources */,
 				C81F481C8C35BEA9E792BF24 /* OpenSSHCipher.swift in Sources */,
+				65A92CE11C848F6AEE9BC609 /* PEMKeyParser.swift in Sources */,
 				51E122E6FE1CF2328D24A50E /* OpenSSHKeyParser.swift in Sources */,
 				7E15307E39AFE4D25C46F9CE /* OverviewView.swift in Sources */,
 				7427E98565E1F6628AD24939 /* PIVService.swift in Sources */,
@@ -531,6 +538,7 @@
 				561F3867A05A1C67343EF703 /* LocalizationTests.swift in Sources */,
 				745C5A6CB3D178328D705E03 /* MenuBarAndControlTests.swift in Sources */,
 				F00A853DE64CB1C8403346D6 /* OpenSSHKeyParserTests.swift in Sources */,
+				1CC5E73E3128F29A20DD8C93 /* PEMKeyParserTests.swift in Sources */,
 				000BE13C7A24089CA33CCE08 /* PIVParsingTests.swift in Sources */,
 				998BC5CDAE89ED8576D76FC0 /* SSHFormatTests.swift in Sources */,
 			);

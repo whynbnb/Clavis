@@ -61,8 +61,10 @@ Import accepts passphrase-protected and unencrypted OpenSSH `openssh-key-v1`
 Ed25519, ECDSA P-256/P-384/P-521, RSA 2048–4096, and ML-DSA-44 + Ed25519 private keys. Enter the passphrase
 in the import sheet; it is used only for that decryption and is not stored. Every
 OpenSSH private-key cipher from `ssh -Q cipher` is supported: AES-128/192/256-CBC,
-AES-128/192/256-CTR, AES-128/256-GCM, ChaCha20-Poly1305, and legacy 3DES-CBC.
-PEM/PKCS#1/PKCS#8 keys must still be converted to OpenSSH format first.
+AES-128/192/256-CTR, AES-128/256-GCM, ChaCha20-Poly1305, and legacy 3DES-CBC. Traditional
+PEM (PKCS#1 RSA / SEC1 EC, including legacy OpenSSL `Proc-Type`/`DEK-Info` encryption)
+and PKCS#8 (unencrypted or PBES2-encrypted with PBKDF2-HMAC-SHA1/224/256/384/512 and
+AES-CBC, AES-GCM, or 3DES-CBC) are also supported.
 
 Each key is created with an access policy and an approval mode. By default the key is
 **read-only**, so neither can be changed later. Turn off **Read-only After Creation**

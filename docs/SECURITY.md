@@ -116,9 +116,8 @@ YubiKey.
 
 ## Known limitations
 
-- Private-key containers other than `openssh-key-v1` (PEM/PKCS#1/PKCS#8) are not
-  supported, and neither are FIDO2 `sk-*` hardware keys; YubiKey hardware signing is
-  provided through PIV.
+- FIDO2 `sk-*` hardware keys are not supported; YubiKey hardware signing is provided
+  through PIV.
 - Secure Enclave private keys cannot be backed up; this is a hardware design constraint.
 - There is no remote approval; Clavis has no network access.
 - `ssh-add -x` can lock the agent; unlocking must be authenticated inside Clavis, and

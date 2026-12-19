@@ -14,6 +14,21 @@ struct ImportedPrivateKey: Sendable {
 /// optional passphrase; the passphrase is never stored.
 enum OpenSSHKeyParser {
     static func parse(pem: String, passphrase: String? = nil) throws -> ImportedPrivateKey {
+        let trimmedLines = pem.components(separatedBy: .newlines).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        if let beginLine = trimmedLines.first(where: {
+            $0.hasPrefix("-----BEGIN ") && $0.hasSuffix("-----")
+        }) {
+            let label = String(
+                beginLine
+                    .dropFirst("-----BEGIN ".count)
+                    .dropLast("-----".count)
+            )
+            if label != "OPENSSH PRIVATE KEY", PEMKeyParser.supportedLabels.contains(label) {
+                return try PEMKeyParser.parse(pem: pem, passphrase: passphrase)
+            }
+        }
         let body = pem
             .components(separatedBy: .newlines)
             .filter { !$0.hasPrefix("-----") }
@@ -298,7 +313,7 @@ enum OpenSSHKeyParser {
         }
     }
 
-    private static func suggestName(comment: String, type: String) -> String {
+    static func suggestName(comment: String, type: String) -> String {
         let trimmed = comment.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { return trimmed }
         return L10n.t("导入的 %@ 密钥", type)

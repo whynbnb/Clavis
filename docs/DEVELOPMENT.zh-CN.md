@@ -109,6 +109,7 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - ECDSA DER → SSH `r || s` 转换（含验签）
 - Agent 协议解析与响应封装（防止重复 length prefix）
 - OpenSSH 私钥解析（Ed25519、ECDSA P-256/P-384/P-521、RSA、ML-DSA-44 + Ed25519）
+- PEM/PKCS#1/SEC1/PKCS#8 导入（明文、OpenSSL 旧式 PEM 加密、PBES2/HMAC-SHA1/256/AES-CBC/GCM）
 - 带口令的 `openssh-key-v1` 导入（bcrypt_pbkdf + 全部 `ssh -Q cipher`：AES-CBC/CTR/GCM、ChaCha20-Poly1305、3DES-CBC）
 - OpenSSH 私钥导出 round-trip，并用系统 `ssh-keygen` 校验
 - ML-DSA-44 + Ed25519 生成、签名验签、导入导出、备份恢复，以及与系统 `ssh-keygen` 双向互操作
@@ -128,7 +129,7 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
 
-当前 122 个测试通过。
+当前 127 个测试通过。
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \
