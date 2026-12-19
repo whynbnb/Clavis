@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Darwin
 import Observation
 import Security
 import ServiceManagement
@@ -1248,14 +1249,16 @@ final class AppModel {
 
     // MARK: - Backup
 
-    func exportBackup(passphrase: String) async throws {
+    /// Returns false when the user cancels the save panel.
+    @discardableResult
+    func exportBackup(passphrase: String) async throws -> Bool {
         isBusy = true
         defer { isBusy = false }
         let data = try await backup.export(passphrase: passphrase)
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmm"
         let name = "Clavis-\(formatter.string(from: Date())).clavisbackup"
-        _ = try save(data: data, suggestedName: name)
+        return try save(data: data, suggestedName: name)
     }
 
     func importBackup(data: Data, passphrase: String) async throws -> BackupImportSummary {
@@ -1267,10 +1270,12 @@ final class AppModel {
         return summary
     }
 
-    func exportAuthorizedKeys() async throws {
+    /// Returns false when the user cancels the save panel.
+    @discardableResult
+    func exportAuthorizedKeys() async throws -> Bool {
         let text = await backup.authorizedKeysFile()
-        guard let data = text.data(using: .utf8) else { return }
-        _ = try save(data: data, suggestedName: "authorized_keys")
+        guard let data = text.data(using: .utf8) else { return false }
+        return try save(data: data, suggestedName: "authorized_keys")
     }
 
     func chooseBackupFile() -> Data? {
@@ -1299,10 +1304,37 @@ final class AppModel {
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        // Create/open with 0600 and tighten the mode before writing any secret
+        // bytes. Data.write(.atomic) creates the destination with the process
+        // umask (typically 0644) and only chmods afterwards, leaving a short
+        // window where exported private material is world-readable.
+        let fd = open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
+        guard fd >= 0 else {
+            throw BackupError.writeFailed(String(cString: strerror(errno)))
+        }
+        defer { close(fd) }
         do {
-            try data.write(to: url, options: [.atomic])
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            guard fchmod(fd, 0o600) == 0 else {
+                throw BackupError.writeFailed(String(cString: strerror(errno)))
+            }
+            try data.withUnsafeBytes { raw in
+                guard let base = raw.baseAddress else { return }
+                var written = 0
+                while written < raw.count {
+                    let result = write(fd, base.advanced(by: written), raw.count - written)
+                    if result > 0 {
+                        written += result
+                    } else if result < 0 && errno == EINTR {
+                        continue
+                    } else {
+                        throw BackupError.writeFailed(String(cString: strerror(errno)))
+                    }
+                }
+            }
+            _ = fsync(fd)
             return true
+        } catch let error as BackupError {
+            throw error
         } catch {
             throw BackupError.writeFailed(error.localizedDescription)
         }

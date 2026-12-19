@@ -216,7 +216,8 @@ struct BackupView: View {
         isExporting = true
         defer { isExporting = false }
         do {
-            try await model.exportBackup(passphrase: passphrase)
+            let saved = try await model.exportBackup(passphrase: passphrase)
+            guard saved else { return }
             passphrase = ""
             confirmPassphrase = ""
             model.report(L10n.t("备份已导出"), L10n.t("请把备份文件和口令分开保存。"))
@@ -243,7 +244,7 @@ struct BackupView: View {
 
     private func exportAuthorizedKeys() async {
         do {
-            try await model.exportAuthorizedKeys()
+            _ = try await model.exportAuthorizedKeys()
         } catch {
             model.report(L10n.t("导出失败"), error.localizedDescription)
         }
