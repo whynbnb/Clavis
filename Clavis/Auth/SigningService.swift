@@ -30,6 +30,8 @@ enum SigningError: LocalizedError, Equatable {
 actor SigningService {
     static let shared = SigningService()
 
+    nonisolated static let maxSignDataSize = 128 * 1024
+
     private struct Session {
         let context: LAContext
         var expiresAt: Date
@@ -125,7 +127,7 @@ actor SigningService {
     ) async throws -> Data {
         var pin = pin
         defer { pin?.wipe() }
-        guard data.count <= 128 * 1024 else { throw SigningError.invalidSignature }
+        guard data.count <= Self.maxSignDataSize else { throw SigningError.invalidSignature }
         pruneSessions()
         let active = try activeSession(record: record, clientKey: clientKey)
         defer {

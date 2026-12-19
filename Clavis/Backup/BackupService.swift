@@ -223,11 +223,16 @@ actor BackupService {
         }
         defer { plaintext.wipe() }
 
-        let payload: BackupPayload
+        var payload: BackupPayload
         do {
             payload = try JSONDecoder.clavis.decode(BackupPayload.self, from: plaintext)
         } catch {
             throw BackupError.corruptPayload
+        }
+        defer {
+            for index in payload.keys.indices {
+                payload.keys[index].seed?.wipe()
+            }
         }
         guard payload.version <= 2, payload.app == "Clavis" else { throw BackupError.invalidFormat }
 

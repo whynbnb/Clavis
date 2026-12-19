@@ -247,6 +247,9 @@ final class AgentDaemon {
         do {
             let server = AgentServer { [weak self] request, client in
                 let response = await service.handle(request, client: client)
+                if case .requestIdentities = request {
+                    return response
+                }
                 await MainActor.run {
                     self?.notifyDataChanged()
                 }

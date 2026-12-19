@@ -84,8 +84,12 @@ enum OpenSSHKeyParser {
             guard material.count == spec.keyLength + spec.ivLength else {
                 throw KeychainError.invalidImportedKey(L10n.t("无法解密私钥：派生密钥长度不正确。"))
             }
-            let key = Data(material.prefix(spec.keyLength))
-            let iv = Data(material.suffix(spec.ivLength))
+            var key = Data(material.prefix(spec.keyLength))
+            var iv = Data(material.suffix(spec.ivLength))
+            defer {
+                key.wipe()
+                iv.wipe()
+            }
 
             let decrypted: Data
             do {
@@ -210,10 +214,15 @@ enum OpenSSHKeyParser {
             let n = try privateReader.readString()
             let e = try privateReader.readString()
             var d = try privateReader.readString()
-            let iqmp = try privateReader.readString()
-            let p = try privateReader.readString()
-            let q = try privateReader.readString()
-            defer { d.wipe() }
+            var iqmp = try privateReader.readString()
+            var p = try privateReader.readString()
+            var q = try privateReader.readString()
+            defer {
+                d.wipe()
+                iqmp.wipe()
+                p.wipe()
+                q.wipe()
+            }
             let comment = (try? privateReader.readStringUTF8()) ?? ""
             let keyBlob = SSHKeyFormat.rsa(n: n, e: e)
             guard keyBlob == publicBlob else {

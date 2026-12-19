@@ -772,6 +772,7 @@ T = {
 "已生成替代密钥": "Replacement key created",
 "这个客户端待确认的请求过多，请稍后重试": "Too many pending requests from this client. Try again shortly.",
 "请求已取消": "Request cancelled",
+"待签名数据过大。": "Signature request data is too large.",
 "密钥已不可用或策略已变更": "The key is no longer available or its policy changed",
 
 # Keychain authorization state

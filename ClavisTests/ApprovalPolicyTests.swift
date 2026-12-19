@@ -56,20 +56,83 @@ final class ApprovalPolicyTests: XCTestCase {
         XCTAssertEqual(SigningService.sessionTTL(for: 300), 300)
     }
 
-    func testGeneralKeyUpdatePreservesAccessPolicy() {
+    func testGeneralKeyUpdatePreservesAccessPolicyAndRuntimeFields() {
+        let usedAt = Date(timeIntervalSince1970: 1_700_000_000)
         let existing = KeyRecord(
             name: "Test",
             kind: .softwareEd25519,
             publicKeyBlob: Data([0]),
             protection: .none,
-            accessPolicy: .ask
+            accessPolicy: .ask,
+            needsReenrollment: true,
+            lastUsedAt: usedAt
         )
         var incoming = existing
         incoming.accessPolicy = .allowSilent
+        incoming.needsReenrollment = false
+        incoming.lastUsedAt = nil
+        incoming.allowsExport = true
         let sanitized = KeyStore.sanitizedForUpdate(incoming, existing: existing)
         XCTAssertEqual(sanitized.accessPolicy, .ask)
         XCTAssertFalse(sanitized.isPolicyEditable)
         XCTAssertTrue(sanitized.isListedInAgent)
+        XCTAssertTrue(sanitized.needsReenrollment)
+        XCTAssertEqual(sanitized.lastUsedAt, usedAt)
+        XCTAssertNil(sanitized.allowsExport)
+    }
+
+    func testAgentServiceRejectsOversizedDataBeforeApproval() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClavisAgentServiceSizeTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let record = KeyRecord(
+            name: "large-test",
+            kind: .softwareEd25519,
+            publicKeyBlob: SSHKeyFormat.ed25519(publicKey: Data(repeating: 9, count: 32)),
+            protection: .none,
+            accessPolicy: .ask
+        )
+        let keysURL = directory.appendingPathComponent("keys.json")
+        try JSONEncoder.clavis.encode(KeyFile(version: 1, keys: [record])).write(to: keysURL)
+        let store = KeyStore(storageURL: keysURL)
+        let audit = AuditLog(storageURL: directory.appendingPathComponent("audit.jsonl"))
+        let flag = ApprovalCallFlag()
+        let service = AgentService(
+            keyStore: store,
+            signer: SigningService.shared,
+            audit: audit,
+            approval: { _ in
+                flag.called = true
+                return ApprovalDecision(
+                    action: .allowOnce,
+                    pin: nil,
+                    source: .automatic,
+                    detail: "should not be called"
+                )
+            }
+        )
+        let client = ClientIdentity(
+            pid: 4,
+            uid: getuid(),
+            executablePath: "/usr/bin/test",
+            signingIdentifier: nil,
+            teamIdentifier: nil
+        )
+        let response = await service.handle(
+            .sign(AgentSignRequestData(
+                keyBlob: record.publicKeyBlob,
+                data: Data(repeating: 0, count: SigningService.maxSignDataSize + 1),
+                flags: 0
+            )),
+            client: client
+        )
+        XCTAssertEqual(response, AgentProtocol.failure)
+        XCTAssertFalse(flag.called)
+        let events = await audit.snapshot()
+        XCTAssertEqual(events.first?.kind, .signDenied)
+        XCTAssertEqual(events.first?.detail, L10n.t("待签名数据过大。"))
     }
 
     func testPolicyRawValuesStayCompatibleWithBackups() {
@@ -364,4 +427,8 @@ final class ApprovalPolicyTests: XCTestCase {
 
 private final class AgentServiceBox: @unchecked Sendable {
     var service: AgentService?
+}
+
+private final class ApprovalCallFlag: @unchecked Sendable {
+    var called = false
 }

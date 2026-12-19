@@ -169,8 +169,13 @@ final class AgentServer: @unchecked Sendable {
             // Re-check per accepted socket: one accept wake-up can drain a
             // whole backlog, and a batch must not push us past the cap.
             stateLock.lock()
+            let stillListening = running && listenerFD == fd
             let atCapacity = connections.count >= maxConnections
             stateLock.unlock()
+            if !stillListening {
+                close(clientFD)
+                return
+            }
             if atCapacity {
                 close(clientFD)
                 continue
@@ -189,8 +194,15 @@ final class AgentServer: @unchecked Sendable {
                 }
             )
             stateLock.lock()
-            connections[clientFD] = connection
+            let canInsert = running && listenerFD == fd && connections.count < maxConnections
+            if canInsert {
+                connections[clientFD] = connection
+            }
             stateLock.unlock()
+            guard canInsert else {
+                close(clientFD)
+                return
+            }
             connection.start()
         }
     }

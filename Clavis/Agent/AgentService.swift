@@ -124,6 +124,20 @@ actor AgentService {
             return AgentProtocol.failure
         }
 
+        guard signRequest.data.count <= SigningService.maxSignDataSize else {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: L10n.t("待签名数据过大。")
+                )
+            )
+            return AgentProtocol.failure
+        }
+
         if record.kind.isSoftware,
            KeychainService.softwareKeyNeedsAuthentication(id: record.id) {
             await audit.append(

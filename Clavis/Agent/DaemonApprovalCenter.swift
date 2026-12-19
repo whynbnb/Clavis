@@ -316,9 +316,9 @@ final class DaemonApprovalCenter {
             // prevent signing.
             if !allow, let state = activeAuth[requestID] {
                 state.cancelled = true
-                var discarded = pin
-                discarded?.wipe()
             }
+            var discarded = pin
+            discarded?.wipe()
             return
         }
         entry.timeoutTask.cancel()

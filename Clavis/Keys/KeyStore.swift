@@ -132,7 +132,8 @@ actor KeyStore {
         do {
             return try mutate {
                 let privateKey = Curve25519.Signing.PrivateKey()
-                let seed = privateKey.rawRepresentation
+                var seed = privateKey.rawRepresentation
+                defer { seed.wipe() }
                 try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
                 let blob = SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation)
                 let record = KeyRecord(
@@ -192,7 +193,7 @@ actor KeyStore {
         let id = UUID()
         do {
             return try mutate {
-                let seed: Data
+                var seed: Data
                 let point: Data
                 switch curve {
                 case .p256:
@@ -208,6 +209,7 @@ actor KeyStore {
                     seed = privateKey.rawRepresentation
                     point = privateKey.publicKey.x963Representation
                 }
+                defer { seed.wipe() }
                 try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: protection)
                 let blob = SSHKeyFormat.ecdsa(curve: curve, x963: point)
                 let record = KeyRecord(
@@ -245,7 +247,8 @@ actor KeyStore {
         let id = UUID()
         do {
             return try mutate {
-                let der = try KeychainService.generateRSAKey(bits: bits)
+                var der = try KeychainService.generateRSAKey(bits: bits)
+                defer { der.wipe() }
                 guard let blob = SSHKeyFormat.rsaPublicKeyBlob(pkcs1: der) else {
                     throw KeychainError.invalidSeed
                 }
@@ -283,6 +286,8 @@ actor KeyStore {
     ) throws -> KeyRecord {
         let id = UUID()
         var rollbackID: UUID?
+        var importedSeed = imported.secret.data
+        defer { importedSeed.wipe() }
         do {
             return try mutate {
                 if let index = records.firstIndex(where: { $0.publicKeyBlob == imported.publicKeyBlob }) {
@@ -297,7 +302,7 @@ actor KeyStore {
                     }
                     try KeychainService.storeSoftwareKey(
                         id: existing.id,
-                        seed: imported.secret.data,
+                        seed: importedSeed,
                         protection: protection
                     )
                     rollbackID = existing.id
@@ -305,7 +310,7 @@ actor KeyStore {
                     records[index].needsReenrollment = false
                     return (records[index], true)
                 }
-                try KeychainService.storeSoftwareKey(id: id, seed: imported.secret.data, protection: protection)
+                try KeychainService.storeSoftwareKey(id: id, seed: importedSeed, protection: protection)
                 rollbackID = id
                 let record = KeyRecord(
                     id: id,
@@ -371,10 +376,18 @@ actor KeyStore {
     /// `updatePolicy` for an explicit, user-initiated policy change.
     nonisolated static func sanitizedForUpdate(_ record: KeyRecord, existing: KeyRecord) -> KeyRecord {
         var sanitized = record
+        sanitized.id = existing.id
+        sanitized.kind = existing.kind
+        sanitized.publicKeyBlob = existing.publicKeyBlob
+        sanitized.createdAt = existing.createdAt
+        sanitized.protection = existing.protection
         sanitized.accessPolicy = existing.accessPolicy
         sanitized.approvalMode = existing.approvalMode
         sanitized.policyEditable = existing.policyEditable
         sanitized.allowsExport = existing.allowsExport
+        sanitized.pivSlot = existing.pivSlot
+        sanitized.needsReenrollment = existing.needsReenrollment
+        sanitized.lastUsedAt = existing.lastUsedAt
         return sanitized
     }
 
