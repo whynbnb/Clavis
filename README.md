@@ -14,7 +14,7 @@
 
 Clavis is a local-first SSH agent for macOS. Private keys stay in the Secure Enclave, Keychain, or a YubiKey PIV, and every signature requires local confirmation. No network access, no telemetry, no cloud sync.
 
-> Vibe-coded with DeepSeek V4.1 Flash 1017 / OpenCode
+> Vibe-coded with DeepSeek V4.1 Flash 1214 / OpenCode / HITL
 
 ## Screenshots
 
