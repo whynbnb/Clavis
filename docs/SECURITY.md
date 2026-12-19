@@ -10,8 +10,8 @@ The SSH socket is a transport, not the security boundary.
 - **Keys at rest** — Secure Enclave private keys are not exportable; Keychain private keys
   have access control (Data Protection Keychain or the file-based fallback); PIV private
   keys stay on the card.
-- **Memory** — software keys are read only at the moment of signing and buffers are wiped
-  with `memset_s`; plaintext backup material is erased immediately.
+- **Memory** — software keys are read only briefly for signing and non-interactive access
+  checks and buffers are wiped with `memset_s`; plaintext backup material is erased immediately.
 - **Isolation** — App Sandbox, no network entitlement, socket `0600`, and independent
   policies per key.
 - **Authentication** — `LAContext` enforces the key's authentication mode;
@@ -24,6 +24,10 @@ The SSH socket is a transport, not the security boundary.
   are written to a local JSONL file.
 - **Locking** — manual lock, screen lock, and sleep immediately cancel pending requests
   and clear session grants and `LAContext` reuse.
+- **Keychain authorization** — startup and background probes never show a Keychain password
+  dialog. When authorization is needed the menu bar shows a not-authenticated state; the user
+  clicks Authenticate to trigger system authorization and repair legacy ACLs, avoiding startup
+  prompts and repeated password entry.
 
 ## Not protected
 

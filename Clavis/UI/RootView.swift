@@ -102,6 +102,9 @@ struct RootView: View {
         if !model.agentRunning {
             return "\(mode) · \(L10n.t("Agent 已停止"))"
         }
+        if model.authenticationRequired {
+            return "\(mode) · \(L10n.t("未认证"))"
+        }
         if model.locked {
             return "\(mode) · \(L10n.t("Agent 已锁定"))"
         }
@@ -196,17 +199,19 @@ struct RootView: View {
 
     private var statusTitle: String {
         if !model.agentRunning { return L10n.t("已停止") }
+        if model.authenticationRequired { return L10n.t("未认证") }
         return model.locked ? L10n.t("已锁定") : L10n.t("受保护")
     }
 
     private var statusIcon: String {
         if !model.agentRunning { return "circle.slash" }
+        if model.authenticationRequired { return "key.slash.fill" }
         return model.locked ? "exclamationmark.lock.fill" : "lock.shield.fill"
     }
 
     private var statusColor: Color {
         if !model.agentRunning { return .secondary }
-        return model.locked ? .orange : .green
+        return model.locked || model.authenticationRequired ? .orange : .green
     }
 
     private func openIntegrations(_ section: IntegrationSection) {

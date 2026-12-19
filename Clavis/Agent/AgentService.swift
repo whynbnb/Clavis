@@ -124,6 +124,21 @@ actor AgentService {
             return AgentProtocol.failure
         }
 
+        if record.kind.isSoftware,
+           KeychainService.softwareKeyNeedsAuthentication(id: record.id) {
+            await audit.append(
+                AuditEvent(
+                    kind: .signDenied,
+                    keyName: record.name,
+                    keyFingerprint: record.fingerprint,
+                    clientName: client.displayName,
+                    clientPID: client.pid,
+                    detail: L10n.t("需要先在菜单栏完成认证")
+                )
+            )
+            return AgentProtocol.failure
+        }
+
         let request = SignRequest(
             record: record,
             client: client,

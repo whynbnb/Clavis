@@ -20,23 +20,31 @@ final class MenuBarState {
     /// an auto-hiding mode. Controlled by Settings → Menu Bar.
     private(set) var keepsVisibleWhenLocked = true
     private(set) var isLocked = false
+    /// The login Keychain is locked or a legacy keychain ACL still needs an
+    /// explicit user authorization. No password prompt is shown for this; the
+    /// icon/banner tell the user to trigger 认证 themselves.
+    private(set) var authenticationRequired = false
+
+    private var needsAttention: Bool { isLocked || authenticationRequired }
 
     /// The icon is shown when the current mode wants it, or while the agent is
-    /// locked and the reminder setting is on.
+    /// locked / unauthenticated and the reminder setting is on.
     var isVisible: Bool {
         Self.isVisible(
             inserted: isInserted,
             locked: isLocked,
-            keepsVisibleWhenLocked: keepsVisibleWhenLocked
+            keepsVisibleWhenLocked: keepsVisibleWhenLocked,
+            authenticationRequired: authenticationRequired
         )
     }
 
     nonisolated static func isVisible(
         inserted: Bool,
         locked: Bool,
-        keepsVisibleWhenLocked: Bool
+        keepsVisibleWhenLocked: Bool,
+        authenticationRequired: Bool = false
     ) -> Bool {
-        inserted || (locked && keepsVisibleWhenLocked)
+        inserted || ((locked || authenticationRequired) && keepsVisibleWhenLocked)
     }
 
     /// Supplied by AppModel: true when it is safe to terminate the UI process.
@@ -64,10 +72,11 @@ final class MenuBarState {
             isInserted = true
             return
         }
-        // Changing the lock reminder while the agent is locked takes effect
-        // immediately: pin the icon without inserting it, or restore the
-        // normal hide/quit timer when the reminder is turned off.
-        if reminderChanged, isLocked {
+        // Changing the lock reminder while the agent is locked or
+        // unauthenticated takes effect immediately: pin the icon without
+        // inserting it, or restore the normal hide/quit timer when the
+        // reminder is turned off.
+        if reminderChanged, needsAttention {
             if keepsVisibleWhenLocked {
                 hideTask?.cancel()
                 hideTask = nil
@@ -93,14 +102,25 @@ final class MenuBarState {
     func setLocked(_ locked: Bool) {
         guard isLocked != locked else { return }
         isLocked = locked
+        updateAttentionReminder()
+    }
+
+    /// Called by AppModel when the Keychain access probe changes.
+    func setAuthenticationRequired(_ required: Bool) {
+        guard authenticationRequired != required else { return }
+        authenticationRequired = required
+        updateAttentionReminder()
+    }
+
+    private func updateAttentionReminder() {
         guard keepsVisibleWhenLocked else { return }
-        if locked {
+        if needsAttention {
             // Pause any pending hide or auto-quit so the reminder cannot
-            // disappear (or terminate the interface) while locked.
+            // disappear (or terminate the interface) while attention is needed.
             hideTask?.cancel()
             hideTask = nil
         } else {
-            // Resume the normal auto-hide/auto-quit schedule from unlock.
+            // Resume the normal auto-hide/auto-quit schedule after recovery.
             scheduleIdle()
         }
     }
@@ -157,9 +177,9 @@ final class MenuBarState {
         hideTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
-            // The lock reminder owns visibility now; setLocked(false) resumes
-            // this schedule after the user unlocks.
-            guard !(self.isLocked && self.keepsVisibleWhenLocked) else { return }
+            // The reminder owns visibility now; setLocked(false) /
+            // setAuthenticationRequired(false) resumes this schedule.
+            guard !(self.needsAttention && self.keepsVisibleWhenLocked) else { return }
             guard !self.menuOpen, self.pendingCount == 0 else {
                 self.scheduleIdle()
                 return

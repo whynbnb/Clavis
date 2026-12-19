@@ -56,17 +56,49 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             apply(isVisible: MenuBarState.shared.isVisible,
                   pending: MenuBarState.shared.pendingCount,
                   agentRunning: model.agentRunning,
-                  locked: model.locked)
+                  locked: model.locked,
+                  authenticationRequired: model.authenticationRequired)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeState() }
         }
     }
 
-    private func apply(isVisible: Bool, pending: Int, agentRunning: Bool, locked: Bool) {
+    nonisolated static func statusSymbolName(
+        agentRunning: Bool,
+        locked: Bool,
+        authenticationRequired: Bool
+    ) -> String {
+        if !agentRunning { return "circle.slash" }
+        if authenticationRequired { return "key.slash.fill" }
+        if locked { return "exclamationmark.lock.fill" }
+        return "key.horizontal.fill"
+    }
+
+    nonisolated static func statusDescription(
+        locked: Bool,
+        authenticationRequired: Bool
+    ) -> String {
+        if authenticationRequired {
+            return L10n.t("Clavis：未认证，需要授权钥匙串访问")
+        }
+        if locked {
+            return L10n.t("Clavis：Agent 已锁定，需要解锁")
+        }
+        return "Clavis"
+    }
+
+    private func apply(
+        isVisible: Bool,
+        pending: Int,
+        agentRunning: Bool,
+        locked: Bool,
+        authenticationRequired: Bool
+    ) {
         statusItem.isVisible = isVisible
-        statusItem.button?.toolTip = locked
-            ? L10n.t("Clavis：Agent 已锁定，需要解锁")
-            : "Clavis"
+        statusItem.button?.toolTip = Self.statusDescription(
+            locked: locked,
+            authenticationRequired: authenticationRequired
+        )
         guard isVisible else {
             closePopover()
             return
@@ -74,24 +106,29 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         statusItem.button?.image = statusImage(
             agentRunning: agentRunning,
             locked: locked,
+            authenticationRequired: authenticationRequired,
             pending: pending
         )
     }
 
-    private func statusImage(agentRunning: Bool, locked: Bool, pending: Int) -> NSImage {
-        let symbolName: String
-        if !agentRunning {
-            symbolName = "circle.slash"
-        } else if locked {
-            // A padlock with an exclamation mark is visually distinct from the
-            // unlocked key at menu bar size and says “unlock required”.
-            symbolName = "exclamationmark.lock.fill"
-        } else {
-            symbolName = "key.horizontal.fill"
-        }
-
-        let description = locked ? L10n.t("Clavis：Agent 已锁定，需要解锁") : "Clavis"
+    private func statusImage(
+        agentRunning: Bool,
+        locked: Bool,
+        authenticationRequired: Bool,
+        pending: Int
+    ) -> NSImage {
+        let symbolName = Self.statusSymbolName(
+            agentRunning: agentRunning,
+            locked: locked,
+            authenticationRequired: authenticationRequired
+        )
+        let description = Self.statusDescription(
+            locked: locked,
+            authenticationRequired: authenticationRequired
+        )
+        let fallbackName = authenticationRequired ? "key.slash" : "key.horizontal.fill"
         let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: description)
+            ?? NSImage(systemSymbolName: fallbackName, accessibilityDescription: description)
             ?? NSImage(size: NSSize(width: 18, height: 18))
         symbol.isTemplate = true
 
@@ -184,6 +221,13 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         let menu = NSMenu()
         menu.appearance = model.settings.appTheme.appearance
 
+        if model.authenticationRequired {
+            menu.addItem(menuItem(
+                L10n.t("认证钥匙串访问…"),
+                action: #selector(authenticateKeychain)
+            ))
+            menu.addItem(.separator())
+        }
         menu.addItem(stateItem(
             model.locked ? L10n.t("Agent 已锁定") : L10n.t("Agent 已解锁"),
             on: !model.locked,
@@ -269,6 +313,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         NSApp.setActivationPolicy(.regular)
         AppWindowBridge.shared.openAbout?()
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func authenticateKeychain() {
+        Task { await model.authenticateKeychain() }
     }
 
     @objc private func toggleUnlocked() {

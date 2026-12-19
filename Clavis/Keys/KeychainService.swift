@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import Security
 import LocalAuthentication
 import CryptoKit
@@ -11,6 +12,7 @@ enum KeychainError: LocalizedError {
     case secureEnclaveUnavailable
     case secureEnclaveRequiresProvisioning
     case invalidImportedKey(String)
+    case authenticationRequired
 
     var errorDescription: String? {
         switch self {
@@ -24,6 +26,8 @@ enum KeychainError: LocalizedError {
         case .secureEnclaveRequiresProvisioning:
             return L10n.t("Secure Enclave 密钥需要 Data Protection Keychain，请使用带 provisioning profile 的签名配置。")
         case let .invalidImportedKey(reason): return L10n.t("无法导入密钥：%@", reason)
+        case .authenticationRequired:
+            return L10n.t("需要先在菜单栏完成认证，授权 Clavis 访问登录钥匙串。")
         }
     }
 }
@@ -53,6 +57,29 @@ enum KeychainService {
         var merged = attributes
         merged.merge(scope) { _, new in new }
         return merged
+    }
+
+    private static let keychainInteractionLock = NSRecursiveLock()
+
+    /// Legacy file-keychain reads or metadata queries can show the system
+    /// password dialog when an item's ACL no longer trusts the current build.
+    /// Startup probes and signing reads must fail closed instead of surprising
+    /// the user with a modal dialog; only the explicit menu-bar authorization
+    /// flow is allowed to show that UI.
+    private static func withKeychainInteraction<T>(allowed: Bool, _ body: () -> T) -> T {
+        keychainInteractionLock.lock()
+        defer {
+            _ = SecKeychainSetUserInteractionAllowed(true)
+            keychainInteractionLock.unlock()
+        }
+        _ = SecKeychainSetUserInteractionAllowed(allowed)
+        return body()
+    }
+
+    private static func isAuthenticationFailure(_ status: OSStatus) -> Bool {
+        status == errSecInteractionNotAllowed
+            || status == errSecAuthFailed
+            || status == errSecUserCanceled
     }
 
     /// Access-control objects (`kSecAttrAccessControl`) belong to the data
@@ -150,11 +177,42 @@ enum KeychainService {
         }
     }
 
-    /// The ACL must also carry the app's partition in its partition list;
-    /// otherwise macOS prompts even when the app is listed as trusted. Update
-    /// the partition list in place, without touching other applications.
-    static func repairSoftwareKeyAccess() -> Bool {
-        guard !usesDataProtectionKeychain else { return true }
+    private struct ACLContents {
+        let applications: CFArray?
+        let description: CFString?
+        let prompt: SecKeychainPromptSelector
+    }
+
+    private static func copyACLContents(_ acl: SecACL) -> ACLContents? {
+        var applications: CFArray?
+        var description: CFString?
+        var prompt: SecKeychainPromptSelector = []
+        guard SecACLCopyContents(acl, &applications, &description, &prompt) == errSecSuccess else {
+            return nil
+        }
+        return ACLContents(applications: applications, description: description, prompt: prompt)
+    }
+
+    private static func currentTrustedApplication() -> SecTrustedApplication? {
+        var trusted: SecTrustedApplication?
+        guard SecTrustedApplicationCreateFromPath(nil, &trusted) == errSecSuccess else { return nil }
+        return trusted
+    }
+
+    private static func trustedApplicationData(_ application: SecTrustedApplication) -> Data? {
+        var data: CFData?
+        guard SecTrustedApplicationCopyData(application, &data) == errSecSuccess,
+              let data else { return nil }
+        return data as Data
+    }
+
+    private static func fileKeychainIsLocked() -> Bool {
+        var status: SecKeychainStatus = 0
+        guard SecKeychainGetStatus(nil, &status) == errSecSuccess else { return false }
+        return (status & SecKeychainStatus(kSecUnlockStateStatus)) == 0
+    }
+
+    private static func copySoftwareKeyItems() -> [SecKeychainItem]? {
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
@@ -163,70 +221,228 @@ enum KeychainService {
         ]
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess else { return status == errSecItemNotFound }
-        let items: [SecKeychainItem]
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess else { return nil }
         if let list = result as? [SecKeychainItem] {
-            items = list
-        } else if let item = result, CFGetTypeID(item) == SecKeychainItemGetTypeID() {
-            items = [item as! SecKeychainItem]
-        } else {
-            return false
+            return list
         }
-        var allRepaired = true
-        for item in items where !repairPartitionList(item) {
-            allRepaired = false
+        if let item = result, CFGetTypeID(item) == SecKeychainItemGetTypeID() {
+            return [item as! SecKeychainItem]
         }
-        return allRepaired
+        return nil
     }
 
-    private static func repairPartitionList(_ item: SecKeychainItem) -> Bool {
-        func fail(_ step: String, _ status: OSStatus) -> Bool {
-            ClavisLog.keys.error("Keychain partition repair \(step, privacy: .public) failed: \(status)")
+    private static func copyAccess(_ item: SecKeychainItem) -> SecAccess? {
+        var access: SecAccess?
+        guard SecKeychainItemCopyAccess(item, &access) == errSecSuccess, let access else {
+            return nil
+        }
+        return access
+    }
+
+    /// Ground-truth, non-interactive readability test for a legacy keychain
+    /// item. Never shows UI; the decrypted buffer is wiped immediately.
+    private static func itemAllowsReadWithoutUI(_ item: SecKeychainItem) -> Bool {
+        var length: UInt32 = 0
+        var data: UnsafeMutableRawPointer?
+        let status = SecKeychainItemCopyContent(item, nil, nil, &length, &data)
+        if let data {
+            if length > 0 {
+                _ = memset_s(data, Int(length), 0, Int(length))
+            }
+            _ = SecKeychainItemFreeContent(nil, data)
+        }
+        if status == errSecSuccess { return true }
+        if isAuthenticationFailure(status) { return false }
+        ClavisLog.keys.error("Keychain readability probe failed: \(status)")
+        return false
+    }
+
+    /// Applies both missing pieces in memory so `SecKeychainItemSetAccess` is
+    /// called once per item: trust the current app signature in the decrypt
+    /// ACL and include the current partition ID. `forceTrustCurrentApp` is
+    /// used when the readability probe failed: two builds from the same path
+    /// have identical `SecTrustedApplicationCopyData` (the path) even though
+    /// their stored requirement still belongs to the older signature.
+    static func updateAccess(
+        _ access: SecAccess,
+        forceTrustCurrentApp: Bool = false
+    ) -> Bool {
+        var aclList: CFArray?
+        guard SecAccessCopyACLList(access, &aclList) == errSecSuccess,
+              let acls = aclList as? [SecACL] else { return false }
+        let needed = currentPartitionIdentifiers()
+        let trusted = currentTrustedApplication()
+        let currentData = trusted.flatMap { trustedApplicationData($0) }
+        for acl in acls {
+            let auths = (SecACLCopyAuthorizations(acl) as? [String]) ?? []
+            guard let contents = copyACLContents(acl) else { return false }
+            if auths.contains("ACLAuthorizationPartitionID") {
+                guard !needed.isEmpty else { continue }
+                guard let description = contents.description,
+                      let data = decodeHex(description as String),
+                      var plist = try? PropertyListSerialization.propertyList(
+                          from: data,
+                          options: [],
+                          format: nil
+                      ) as? [String: Any] else { return false }
+                var partitions = plist["Partitions"] as? [String] ?? []
+                let missing = needed.filter { !partitions.contains($0) }
+                guard !missing.isEmpty else { continue }
+                partitions.append(contentsOf: missing)
+                plist["Partitions"] = partitions
+                guard let newData = try? PropertyListSerialization.data(
+                    fromPropertyList: plist,
+                    format: .xml,
+                    options: 0
+                ) else { return false }
+                let hex = newData.map { String(format: "%02x", $0) }.joined()
+                guard SecACLSetContents(
+                    acl,
+                    contents.applications,
+                    hex as CFString,
+                    contents.prompt
+                ) == errSecSuccess else { return false }
+            } else if auths.contains("ACLAuthorizationDecrypt"),
+                      let trusted,
+                      let description = contents.description,
+                      let applications = contents.applications {
+                let apps = (applications as? [SecTrustedApplication]) ?? []
+                if !forceTrustCurrentApp,
+                   let currentData,
+                   apps.contains(where: { trustedApplicationData($0) == currentData }) {
+                    continue
+                }
+                var updated = apps
+                updated.append(trusted)
+                guard SecACLSetContents(
+                    acl,
+                    updated as CFArray,
+                    description,
+                    contents.prompt
+                ) == errSecSuccess else { return false }
+            }
+        }
+        return true
+    }
+
+    /// True when the file keychain is locked or at least one of the given
+    /// software-key items cannot be read without showing a password dialog.
+    /// Never prompts and never modifies anything.
+    static func softwareKeysNeedAuthentication(ids: [UUID]) -> Bool {
+        guard !usesDataProtectionKeychain else { return false }
+        return withKeychainInteraction(allowed: false) {
+            if fileKeychainIsLocked() { return true }
+            for id in ids where softwareKeyNeedsAuthenticationUnlocked(id: id) {
+                return true
+            }
             return false
         }
-        let needed = currentPartitionIdentifiers()
-        guard !needed.isEmpty else { return true }
-        var access: SecAccess?
-        let accessStatus = SecKeychainItemCopyAccess(item, &access)
-        guard accessStatus == errSecSuccess, let access else { return fail("copyAccess", accessStatus) }
-        var aclList: CFArray?
-        let listStatus = SecAccessCopyACLList(access, &aclList)
-        guard listStatus == errSecSuccess, let acls = aclList as? [SecACL] else {
-            return fail("copyACLList", listStatus)
+    }
+
+    /// Per-key variant used by the agent before waiting for approval so a
+    /// stale ACL fails closed with a clear audit message instead of showing a
+    /// surprise password dialog.
+    static func softwareKeyNeedsAuthentication(id: UUID) -> Bool {
+        guard !usesDataProtectionKeychain else { return false }
+        return withKeychainInteraction(allowed: false) {
+            if fileKeychainIsLocked() { return true }
+            return softwareKeyNeedsAuthenticationUnlocked(id: id)
         }
-        guard let partitionACL = acls.first(where: {
-            (SecACLCopyAuthorizations($0) as? [String])?.contains("ACLAuthorizationPartitionID") == true
-        }) else {
-            // No partition ACL: the normal app ACL is the best we can do.
-            return true
+    }
+
+    /// Must be called with interaction disabled (or from a context that
+    /// already holds the lock). Never shows UI.
+    private static func softwareKeyNeedsAuthenticationUnlocked(id: UUID) -> Bool {
+        let query = base([
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: id.uuidString.lowercased(),
+            kSecReturnRef: true,
+            kSecMatchLimit: kSecMatchLimitOne
+        ])
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else {
+            return isAuthenticationFailure(status)
         }
-        var applications: CFArray?
-        var description: CFString?
-        var prompt: SecKeychainPromptSelector = []
-        let contentsStatus = SecACLCopyContents(partitionACL, &applications, &description, &prompt)
-        guard contentsStatus == errSecSuccess, let description,
-              let data = decodeHex(description as String),
-              var plist = try? PropertyListSerialization.propertyList(
-                from: data,
-                options: [],
-                format: nil
-              ) as? [String: Any] else { return fail("copyContents", contentsStatus) }
-        var partitions = plist["Partitions"] as? [String] ?? []
-        let missing = needed.filter { !partitions.contains($0) }
-        guard !missing.isEmpty else { return true }
-        partitions.append(contentsOf: missing)
-        plist["Partitions"] = partitions
-        guard let newData = try? PropertyListSerialization.data(
-            fromPropertyList: plist,
-            format: .xml,
-            options: 0
-        ) else { return false }
-        let hex = newData.map { String(format: "%02x", $0) }.joined()
-        let setContentsStatus = SecACLSetContents(partitionACL, applications, hex as CFString, prompt)
-        guard setContentsStatus == errSecSuccess else { return fail("setContents", setContentsStatus) }
-        let setAccessStatus = SecKeychainItemSetAccess(item, access)
-        guard setAccessStatus == errSecSuccess else { return fail("setAccess", setAccessStatus) }
-        return true
+        guard let result, CFGetTypeID(result) == SecKeychainItemGetTypeID() else {
+            return false
+        }
+        let item = result as! SecKeychainItem
+        return !itemAllowsReadWithoutUI(item)
+    }
+
+    private static func softwareKeychainItem(id: UUID) -> SecKeychainItem? {
+        let query = base([
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: id.uuidString.lowercased(),
+            kSecReturnRef: true,
+            kSecMatchLimit: kSecMatchLimitOne
+        ])
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let result, CFGetTypeID(result) == SecKeychainItemGetTypeID() else {
+            return nil
+        }
+        return (result as! SecKeychainItem)
+    }
+
+    /// Explicit, user-initiated authorization. This is the only keychain path
+    /// allowed to show the system password dialog (when the keychain is locked
+    /// or an old item ACL still needs to be repaired). It runs only after the
+    /// user clicks 认证 in the menu bar or app, never during startup.
+    static func repairSoftwareKeyAccess(ids: [UUID]) -> Bool {
+        guard !usesDataProtectionKeychain else { return true }
+        keychainInteractionLock.lock()
+        defer {
+            _ = SecKeychainSetUserInteractionAllowed(true)
+            keychainInteractionLock.unlock()
+        }
+
+        _ = SecKeychainSetUserInteractionAllowed(false)
+        if fileKeychainIsLocked() {
+            _ = SecKeychainSetUserInteractionAllowed(true)
+            let unlockStatus = SecKeychainUnlock(nil, 0, nil, true)
+            guard unlockStatus == errSecSuccess else {
+                ClavisLog.keys.error("Keychain unlock failed: \(unlockStatus)")
+                return false
+            }
+            _ = SecKeychainSetUserInteractionAllowed(false)
+        }
+
+        // Only probe and repair the keys Clavis actually knows about. Orphaned
+        // keychain items (for example from deleted test keys) must not trigger
+        // extra authorization dialogs.
+        var failing: [SecKeychainItem] = []
+        for id in ids {
+            guard let item = softwareKeychainItem(id: id) else { continue }
+            if !itemAllowsReadWithoutUI(item) {
+                failing.append(item)
+            }
+        }
+        guard !failing.isEmpty else { return true }
+
+        _ = SecKeychainSetUserInteractionAllowed(true)
+        var allRepaired = true
+        for item in failing {
+            guard let access = copyAccess(item) else {
+                allRepaired = false
+                continue
+            }
+            guard updateAccess(access, forceTrustCurrentApp: true) else {
+                allRepaired = false
+                continue
+            }
+            let status = SecKeychainItemSetAccess(item, access)
+            if status != errSecSuccess {
+                ClavisLog.keys.error("Keychain ACL repair failed: \(status)")
+                allRepaired = false
+            }
+        }
+        return allRepaired
     }
 
     private static func currentPartitionIdentifiers() -> [String] {
@@ -279,10 +495,16 @@ enum KeychainService {
         if let context, supportsAccessControl {
             query[kSecUseAuthenticationContext] = context
         }
+        if supportsAccessControl {
+            query[kSecUseAuthenticationUI] = kSecUseAuthenticationUIFail
+        }
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        let status = withKeychainInteraction(allowed: false) {
+            SecItemCopyMatching(query as CFDictionary, &result)
+        }
         guard status == errSecSuccess else {
             if status == errSecItemNotFound { throw KeychainError.missingItem }
+            if isAuthenticationFailure(status) { throw KeychainError.authenticationRequired }
             throw KeychainError.status(status, L10n.t("读取软件密钥"))
         }
         guard let data = result as? Data, !data.isEmpty else { throw KeychainError.invalidSeed }
@@ -310,7 +532,19 @@ enum KeychainService {
             kSecMatchLimit: kSecMatchLimitOne
         ])
         var result: CFTypeRef?
-        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
+        let status = withKeychainInteraction(allowed: false) {
+            SecItemCopyMatching(query as CFDictionary, &result)
+        }
+        switch status {
+        case errSecSuccess:
+            return true
+        case errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled:
+            // The keychain is locked or the ACL needs user authorization.
+            // Do not misreport a protected key as missing/disabled.
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: - Secure Enclave

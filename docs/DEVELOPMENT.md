@@ -116,6 +116,7 @@ Unit tests cover:
 - OpenSSH private key export round-trip, including validation with system `ssh-keygen`
 - Per-key export permission defaults and immutability
 - Protected software-key write/read under the file-based Keychain fallback (regression for `-34018`)
+- Non-interactive file-Keychain readability probe and ACL repair for current signature + partition
 - PBKDF2 known vectors, AES-GCM backup round-trip
 - PIV uncompressed point parsing for P-256/P-384/P-521
 - End-to-end encrypted backup export → delete source keys → restore → sign/export
@@ -124,7 +125,7 @@ Unit tests cover:
 - Menu bar modes, menu-bar approval flags, and the control-channel message format
 - Localization resources, format placeholders, and theme appearances
 
-93 tests currently pass.
+97 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

@@ -13,6 +13,11 @@ struct MenuBarView: View {
             header
             Divider()
 
+            if model.authenticationRequired {
+                unauthenticatedBanner
+                Divider()
+            }
+
             if model.locked && model.agentRunning {
                 lockedBanner
                 Divider()
@@ -43,6 +48,7 @@ struct MenuBarView: View {
     private var statusSubtitle: String {
         let mode = model.settings.agentRuntimeMode.displayName
         if !model.agentRunning { return "\(mode) · \(L10n.t("Agent 已停止"))" }
+        if model.authenticationRequired { return "\(mode) · \(L10n.t("未认证"))" }
         if model.locked { return "\(mode) · \(L10n.t("Agent 已锁定"))" }
         if model.usingDaemon, !model.daemonConnected {
             return "\(mode) · \(L10n.t("后台重连中"))"
@@ -50,11 +56,17 @@ struct MenuBarView: View {
         return "\(mode) · \(L10n.t("Agent 运行中"))"
     }
 
+    private var headerSymbol: String {
+        if model.authenticationRequired { return "key.slash.fill" }
+        if model.locked { return "exclamationmark.lock.fill" }
+        return "key.horizontal.fill"
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: model.locked ? "exclamationmark.lock.fill" : "key.horizontal.fill")
+            Image(systemName: headerSymbol)
                 .font(.title2)
-                .foregroundStyle(model.locked ? .orange : Color.accentColor)
+                .foregroundStyle(model.locked || model.authenticationRequired ? .orange : Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Clavis").font(.headline)
                 Text(statusSubtitle)
@@ -76,6 +88,30 @@ struct MenuBarView: View {
             .buttonStyle(.borderless)
             .font(.caption.weight(.medium))
         }
+    }
+
+    private var unauthenticatedBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "key.slash.fill")
+                .font(.callout)
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.t("未认证"))
+                    .font(.callout.weight(.semibold))
+                Text(L10n.t("需要授权 Clavis 访问登录钥匙串中的私钥。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Button(L10n.t("认证")) {
+                Task { await model.authenticateKeychain() }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .disabled(model.isBusy)
+        }
+        .padding(10)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var lockedBanner: some View {

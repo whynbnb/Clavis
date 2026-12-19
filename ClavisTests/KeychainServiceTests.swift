@@ -94,4 +94,60 @@ final class KeychainServiceTests: XCTestCase {
         try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: .none)
         XCTAssertEqual(try KeychainService.readSoftwareKey(id: id, context: nil), seed)
     }
+
+    func testFreshSoftwareKeyNeedsNoAuthorization() throws {
+        let id = UUID()
+        let seed = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+        defer { try? KeychainService.deleteSoftwareKey(id: id) }
+        try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: .userPresence)
+        XCTAssertFalse(KeychainService.softwareKeyNeedsAuthentication(id: id))
+        XCTAssertEqual(try KeychainService.readSoftwareKey(id: id, context: nil), seed)
+    }
+
+    func testMissingSoftwareKeyIsNotTreatedAsUnauthenticated() {
+        XCTAssertFalse(KeychainService.softwareKeyNeedsAuthentication(id: UUID()))
+    }
+
+    func testAccessRepairTrustsCurrentAppWithoutTouchingKeychain() throws {
+        var trusted: SecTrustedApplication?
+        XCTAssertEqual(
+            SecTrustedApplicationCreateFromPath(
+                "/System/Library/CoreServices/Finder.app",
+                &trusted
+            ),
+            errSecSuccess
+        )
+        let otherApp = try XCTUnwrap(trusted)
+        var accessRef: SecAccess?
+        XCTAssertEqual(
+            SecAccessCreate("clavis-test" as CFString, [otherApp] as CFArray, &accessRef),
+            errSecSuccess
+        )
+        let access = try XCTUnwrap(accessRef)
+
+        XCTAssertEqual(try decryptApplications(in: access).count, 1)
+        XCTAssertTrue(KeychainService.updateAccess(access, forceTrustCurrentApp: true))
+        XCTAssertEqual(try decryptApplications(in: access).count, 2)
+        // A second pass without forcing must not append duplicate entries.
+        XCTAssertTrue(KeychainService.updateAccess(access))
+        XCTAssertEqual(try decryptApplications(in: access).count, 2)
+    }
+
+    private func decryptApplications(in access: SecAccess) throws -> [SecTrustedApplication] {
+        var aclList: CFArray?
+        XCTAssertEqual(SecAccessCopyACLList(access, &aclList), errSecSuccess)
+        let acls = try XCTUnwrap(aclList as? [SecACL])
+        let decryptACL = try XCTUnwrap(acls.first { acl in
+            ((SecACLCopyAuthorizations(acl) as? [String]) ?? [])
+                .contains("ACLAuthorizationDecrypt")
+        })
+        var applications: CFArray?
+        var description: CFString?
+        var prompt: SecKeychainPromptSelector = []
+        XCTAssertEqual(
+            SecACLCopyContents(decryptACL, &applications, &description, &prompt),
+            errSecSuccess
+        )
+        return try XCTUnwrap(applications as? [SecTrustedApplication])
+    }
 }

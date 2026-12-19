@@ -43,6 +43,15 @@ enum KeyKind: String, Codable, Sendable, CaseIterable {
             false
         }
     }
+
+    var isSoftware: Bool {
+        switch self {
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA:
+            true
+        case .secureEnclaveP256, .yubikeyPIV:
+            false
+        }
+    }
 }
 
 enum KeyProtection: String, Codable, Sendable, CaseIterable {

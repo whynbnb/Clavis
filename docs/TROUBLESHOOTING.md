@@ -39,12 +39,20 @@ the panel. If the panel is closed, the request is treated as denied.
   re-encrypted first: `ssh-keygen -p -Z aes256-ctr -f ~/.ssh/id_ed25519`.
 - Only the `openssh-key-v1` format is accepted. PEM/PKCS#1 keys from other tools are not.
 
-## Keychain asks for authorization after a rebuild
+## Keychain asks for authorization at startup or asks for the password repeatedly
 
-Ad-hoc designated requirements use the binary cdhash, which changes on every rebuild.
-Enter the login keychain password and click "Always Allow" on the first key read; keys and
-backups are unaffected. Use a stable developer certificate or provisioning profile to
-reduce prompts.
+Clavis no longer shows the login-keychain password dialog automatically at startup, and
+never shows it before login completes. Startup only performs a read-only probe with no UI.
+If the login keychain is locked, or an old key ACL does not trust the current build, the menu
+bar shows **Not Authenticated**. Only clicking **Authenticate** in the popover or right-click
+menu triggers the system authorization and repairs both the current signature and partition
+in one write; later reads do not prompt again. Signing with that key fails closed and is
+recorded in the activity log until authentication completes.
+
+If several legacy keys exist, the first Authenticate action may ask for the login keychain
+password once per legacy key; this happens only once. Ad-hoc designated requirements use the
+binary cdhash, which changes on every rebuild; keep a stable developer certificate (with the
+same Team and Bundle ID) for long-lived Keychain grants. Keys and backups are unaffected.
 
 ## Launch at login fails
 

@@ -767,6 +767,22 @@ T = {
 "已生成替代密钥": "Replacement key created",
 "这个客户端待确认的请求过多，请稍后重试": "Too many pending requests from this client. Try again shortly.",
 
+# Keychain authorization state
+"未认证": "Not Authenticated",
+"Clavis：未认证，需要授权钥匙串访问": "Clavis: Not authenticated — keychain access required",
+"需要授权 Clavis 访问登录钥匙串中的私钥。": "Authorize Clavis to access private keys in the login keychain.",
+"认证": "Authenticate",
+"认证钥匙串访问…": "Authenticate Keychain Access…",
+"无法完成认证": "Authentication Failed",
+"未能获得钥匙串访问权限。请在系统提示中输入登录密码并允许访问。": "Could not obtain keychain access. Enter your login password and allow access in the system prompt.",
+"需要先在菜单栏完成认证": "Authenticate from the menu bar first",
+"需要先在菜单栏完成认证，授权 Clavis 访问登录钥匙串。": "Authenticate from the menu bar first to authorize Clavis to access the login keychain.",
+"锁定或未认证时显示菜单栏图标": "Show Menu Bar Icon When Locked or Not Authenticated",
+"Agent 锁定或钥匙串未认证期间保持菜单栏图标可见，提醒你解锁或完成认证；恢复后按当前显示方式自动隐藏。": "Keep the menu bar icon visible while the agent is locked or the keychain is not authenticated, reminding you to unlock or authenticate; normal auto-hide resumes afterwards.",
+"未认证：需要授权 Clavis 访问登录钥匙串中的私钥。": "Not authenticated: authorize Clavis to access private keys in the login keychain.",
+"已认证：Clavis 可以读取钥匙串中的软件密钥。": "Authenticated: Clavis can read software keys from the keychain.",
+"启动时不会自动弹出登录钥匙串密码框；需要授权时只在菜单栏显示未认证状态，由你主动触发认证。": "Startup never shows a login-keychain password prompt automatically; when authorization is needed the menu bar shows a not-authenticated state and you trigger it yourself.",
+
 }
 
 def esc(s):

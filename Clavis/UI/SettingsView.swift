@@ -159,8 +159,8 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Toggle("未解锁时显示菜单栏图标", isOn: $settings.showMenuBarWhenLocked)
-                Text("Agent 锁定期间保持菜单栏图标可见，提醒你需要解锁；解锁后按当前显示方式自动隐藏。")
+                Toggle("锁定或未认证时显示菜单栏图标", isOn: $settings.showMenuBarWhenLocked)
+                Text("Agent 锁定或钥匙串未认证期间保持菜单栏图标可见，提醒你解锁或完成认证；恢复后按当前显示方式自动隐藏。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -424,6 +424,27 @@ struct SettingsView: View {
 
     private var securityTab: some View {
         Form {
+            Section("钥匙串访问") {
+                HStack {
+                    Label(
+                        model.authenticationRequired
+                            ? L10n.t("未认证：需要授权 Clavis 访问登录钥匙串中的私钥。")
+                            : L10n.t("已认证：Clavis 可以读取钥匙串中的软件密钥。"),
+                        systemImage: model.authenticationRequired ? "key.slash.fill" : "key.fill"
+                    )
+                    .foregroundStyle(model.authenticationRequired ? .orange : .secondary)
+                    Spacer()
+                    if model.authenticationRequired {
+                        Button(L10n.t("认证")) {
+                            Task { await model.authenticateKeychain() }
+                        }
+                        .disabled(model.isBusy)
+                    }
+                }
+                Text("启动时不会自动弹出登录钥匙串密码框；需要授权时只在菜单栏显示未认证状态，由你主动触发认证。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("安全模型") {
                 SecurityCheckRow(title: L10n.t("App Sandbox"), detail: L10n.t("应用运行在沙盒中，没有 network client 权限。"))
                 SecurityCheckRow(title: L10n.t("Keychain / Secure Enclave"), detail: L10n.t("软件密钥使用 WhenUnlockedThisDeviceOnly 并由本机认证把关；硬件密钥不可导出。"))

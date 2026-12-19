@@ -9,7 +9,7 @@ Clavis 只遵循一条原则：**只有经过本机确认才会签名**。SSH so
 
 - **静态密钥** —— Secure Enclave 私钥不可导出；Keychain 私钥带访问控制（Data Protection
   Keychain 或文件型回退）；PIV 私钥留在卡内。
-- **内存** —— 软件密钥只在签名瞬间读取，缓冲区用 `memset_s` 清零；备份明文导出后立即擦除。
+- **内存** —— 软件密钥只在签名与无 UI 的访问检查时短暂读取，缓冲区用 `memset_s` 清零；备份明文导出后立即擦除。
 - **隔离** —— App Sandbox、无网络 entitlement、socket `0600`、每个密钥独立策略。
 - **认证** —— `LAContext` 按密钥的认证方式执行；`.biometryCurrentSet` 只接受当前录入的
   指纹。即使文件型 Keychain 回退不接受 access control，应用内的 LocalAuthentication
@@ -20,6 +20,8 @@ Clavis 只遵循一条原则：**只有经过本机确认才会签名**。SSH so
 - **审计** —— 签名、拒绝、超时、锁定、密钥增删、备份导入导出都写入本地 JSONL。
 - **锁定** —— 手动锁定、锁屏、睡眠会立即取消所有待确认请求，并清除会话授权和
   `LAContext` 复用。
+- **钥匙串授权** —— 启动和后台探测不会显示 Keychain 密码框；需要授权时只在菜单栏显示
+  未认证状态，由用户点击「认证」触发系统授权并修复旧 ACL，避免启动弹窗和每次签名多次输入密码。
 
 ## 不保护
 

@@ -30,6 +30,15 @@ final class AppModel {
             MenuBarState.shared.setLocked(locked)
         }
     }
+    /// The login Keychain is locked or an old file-keychain ACL does not trust
+    /// this build yet. Startup only probes without UI; the user triggers the
+    /// authorization explicitly from the menu bar or app.
+    var authenticationRequired = false {
+        didSet {
+            guard authenticationRequired != oldValue else { return }
+            MenuBarState.shared.setAuthenticationRequired(authenticationRequired)
+        }
+    }
     var socketPath = AppPaths.socketURL.path
     var agentError: String?
     var notificationStatus: UNAuthorizationStatus = .notDetermined
@@ -58,6 +67,7 @@ final class AppModel {
     @ObservationIgnored private var pendingDaemonLock = false
     @ObservationIgnored private var appliedRuntimeMode: AgentRuntimeMode?
     @ObservationIgnored private var runtimeModeTask: Task<Void, Never>?
+    @ObservationIgnored private var lastProbedSoftwareKeyIDs: [UUID] = []
 
     init() {
         #if DEBUG
@@ -295,26 +305,62 @@ final class AppModel {
         }
         #endif
 
-        // Repair stale keychain ACLs only after the agent is up. The System
-        // authorization prompt can block for many seconds, and it must not
-        // delay SSH signing at launch.
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-            Task.detached(priority: .utility) {
-                if KeychainService.repairSoftwareKeyAccess() {
-                    ClavisLog.ui.info("Keychain ACL verified")
-                } else {
-                    ClavisLog.ui.error("Keychain ACL update failed")
-                }
-            }
-        }
+        // Keychain ACL repair used to run automatically here. On a locked or
+        // freshly reinstalled system that system authorization dialog could
+        // collide with login and repeat on every launch. Startup now only
+        // performs the read-only probe in `refresh()`; authorization is
+        // triggered explicitly by the user from the menu bar or app.
     }
 
     func refresh() async {
         try? await keyStore.refreshAvailability()
         keys = await keyStore.all()
         activities = await audit.snapshot()
+        refreshKeychainAuthenticationState()
         if !usingDaemon {
             locked = await agent.isLocked
+        }
+    }
+
+    private var softwareKeyIDs: [UUID] {
+        keys.filter { $0.kind.isSoftware }.map(\.id)
+    }
+
+    private func refreshKeychainAuthenticationState(force: Bool = false) {
+        let ids = softwareKeyIDs
+        guard force || ids != lastProbedSoftwareKeyIDs else { return }
+        lastProbedSoftwareKeyIDs = ids
+        let required = KeychainService.softwareKeysNeedAuthentication(ids: ids)
+        if required != authenticationRequired {
+            if required {
+                ClavisLog.keys.info("Keychain needs user authorization")
+            } else {
+                ClavisLog.keys.info("Keychain authorization ready")
+            }
+        }
+        authenticationRequired = required
+    }
+
+    /// User-initiated Keychain authorization. Runs only after an explicit tap
+    /// on 认证 so macOS may show its password dialog once for locked keychains
+    /// or legacy items whose ACL still belongs to an older build.
+    func authenticateKeychain() async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        let ids = softwareKeyIDs
+        let repaired = await Task.detached(priority: .userInitiated) {
+            KeychainService.repairSoftwareKeyAccess(ids: ids)
+        }.value
+        refreshKeychainAuthenticationState(force: true)
+        if !repaired || authenticationRequired {
+            if !repaired {
+                ClavisLog.ui.error("Keychain authorization did not complete for every item")
+            }
+            report(
+                L10n.t("无法完成认证"),
+                L10n.t("未能获得钥匙串访问权限。请在系统提示中输入登录密码并允许访问。")
+            )
         }
     }
 
@@ -1511,6 +1557,7 @@ final class AppModel {
             Task { @MainActor in
                 self?.refreshLaunchAtLogin()
                 self?.refreshBackgroundAgentLoginStatus()
+                self?.refreshKeychainAuthenticationState(force: true)
             }
         })
     }

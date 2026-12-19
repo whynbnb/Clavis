@@ -12,6 +12,9 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 hero
+                if model.authenticationRequired {
+                    authenticationBanner
+                }
                 HStack(spacing: 14) {
                     statCard(value: "\(model.activeKeyCount)", label: L10n.t("可用密钥"), icon: "key.horizontal.fill", tint: .blue)
                     statCard(value: "\(approval.pendingCount)", label: L10n.t("等待确认"), icon: "hand.raised.fill", tint: approval.pendingCount > 0 ? .orange : .secondary)
@@ -112,6 +115,30 @@ struct OverviewView: View {
             .padding(24)
         }
         .frame(minHeight: 168)
+    }
+
+    private var authenticationBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "key.slash.fill").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.t("未认证")).font(.subheadline.weight(.semibold))
+                Text(L10n.t("需要授权 Clavis 访问登录钥匙串中的私钥。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(L10n.t("认证")) {
+                Task { await model.authenticateKeychain() }
+            }
+            .controlSize(.small)
+            .disabled(model.isBusy)
+        }
+        .padding(14)
+        .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(.orange.opacity(0.25), lineWidth: 1)
+        }
     }
 
     private func statCard(value: String, label: String, icon: String, tint: Color) -> some View {

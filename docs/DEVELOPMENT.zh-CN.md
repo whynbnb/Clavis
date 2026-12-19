@@ -113,6 +113,7 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - OpenSSH 私钥导出 round-trip，并用系统 `ssh-keygen` 校验
 - 单密钥导出权限的默认值与不可变性
 - 文件型 Keychain 回退下带保护的软件密钥写入 / 读回（回归 `-34018`）
+- 文件型 Keychain 无 UI 可读性探测、Access ACL 同时修复当前签名与 partition
 - PBKDF2 已知向量、AES-GCM 备份 round-trip
 - PIV 未压缩点解析（P-256/P-384/P-521）
 - 加密备份端到端导出 → 删除源密钥 → 恢复 → 实际签名/导出
@@ -121,7 +122,7 @@ Agent 继续监听。`ssh-add -l` 和真实签名都通过 agent socket。
 - 菜单栏模式、菜单栏确认标记、control channel 消息格式
 - 本地化资源、格式占位符、主题外观
 
-当前 93 个测试通过。
+当前 97 个测试通过。
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

@@ -126,6 +126,60 @@ final class MenuBarAndControlTests: XCTestCase {
         ))
     }
 
+    @MainActor
+    func testUnauthenticatedReminderKeepsMenuBarVisible() {
+        XCTAssertTrue(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: true,
+            authenticationRequired: true
+        ))
+        XCTAssertFalse(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: false,
+            authenticationRequired: true
+        ))
+        XCTAssertTrue(MenuBarState.isVisible(
+            inserted: true,
+            locked: false,
+            keepsVisibleWhenLocked: true,
+            authenticationRequired: true
+        ))
+        XCTAssertEqual(
+            MenuBarController.statusSymbolName(
+                agentRunning: true,
+                locked: false,
+                authenticationRequired: true
+            ),
+            "key.slash.fill"
+        )
+        XCTAssertEqual(
+            MenuBarController.statusSymbolName(
+                agentRunning: true,
+                locked: true,
+                authenticationRequired: true
+            ),
+            "key.slash.fill"
+        )
+        XCTAssertEqual(
+            MenuBarController.statusSymbolName(
+                agentRunning: false,
+                locked: true,
+                authenticationRequired: true
+            ),
+            "circle.slash"
+        )
+        XCTAssertEqual(
+            MenuBarController.statusDescription(locked: true, authenticationRequired: true),
+            L10n.t("Clavis：未认证，需要授权钥匙串访问")
+        )
+        XCTAssertEqual(
+            MenuBarController.statusDescription(locked: true, authenticationRequired: false),
+            L10n.t("Clavis：Agent 已锁定，需要解锁")
+        )
+    }
+
     func testLastWindowCloseQuitsOnlyWithoutResidentMenuBar() {
         XCTAssertFalse(AppModel.shouldQuitAfterLastWindowClosed(
             menuBarResident: true,
