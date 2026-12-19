@@ -362,18 +362,25 @@ private final class AgentConnection: @unchecked Sendable {
             return
         }
         let payload = pending.removeFirst()
+        let handler = self.handler
+        let client = self.client
+        let queue = self.queue
 
+        // Do not retain the connection for the whole handler await. If the
+        // client disconnects and the connection is closed, the pending task
+        // must not keep the socket/connection state alive until the handler
+        // (for example LocalAuthentication) finally returns.
         handlerTask = Task { [weak self] in
-            guard let self else { return }
             let response: Data
             do {
                 let request = try AgentProtocol.parse(payload)
-                response = await self.handler(request, self.client)
+                response = await handler(request, client)
             } catch {
                 ClavisLog.agent.error("Malformed agent request: \(String(describing: error), privacy: .public)")
                 response = AgentProtocol.failure
             }
-            self.queue.async {
+            queue.async { [weak self] in
+                guard let self else { return }
                 self.handlerTask = nil
                 guard !self.closed else { return }
                 self.lastActivity = Date()

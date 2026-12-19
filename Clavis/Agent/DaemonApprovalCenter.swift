@@ -466,7 +466,13 @@ final class DaemonApprovalCenter {
         let deadline = Date().addingTimeInterval(15)
         while Date() < deadline {
             if hasUIClient() { return true }
-            try? await Task.sleep(nanoseconds: 120_000_000)
+            do {
+                try await Task.sleep(nanoseconds: 120_000_000)
+            } catch {
+                // Cancellation means the SSH client went away; stop polling
+                // instead of spinning on an immediately failing sleep.
+                return false
+            }
         }
         return hasUIClient()
     }

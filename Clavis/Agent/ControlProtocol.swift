@@ -466,7 +466,13 @@ final class ControlClient {
                 }
                 closeChannel()
             }
-            try? await Task.sleep(nanoseconds: 150_000_000)
+            do {
+                try await Task.sleep(nanoseconds: 150_000_000)
+            } catch {
+                connected = false
+                lastError = L10n.t("后台 Agent 未运行。")
+                return false
+            }
         }
         connected = false
         lastError = L10n.t("后台 Agent 未运行。")
@@ -663,7 +669,11 @@ enum DaemonLauncher {
         let deadline = Date().addingTimeInterval(max(timeout, 0))
         while Date() < deadline {
             if !isRunning() { return }
-            try? await Task.sleep(nanoseconds: 100_000_000)
+            do {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            } catch {
+                return
+            }
         }
     }
 
