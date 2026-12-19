@@ -68,6 +68,7 @@ final class AppModel {
     @ObservationIgnored private var appliedRuntimeMode: AgentRuntimeMode?
     @ObservationIgnored private var runtimeModeTask: Task<Void, Never>?
     @ObservationIgnored private var lastProbedSoftwareKeyIDs: [UUID] = []
+    @ObservationIgnored private var lastKeychainProbeAt: Date?
 
     init() {
         #if DEBUG
@@ -328,9 +329,17 @@ final class AppModel {
 
     private func refreshKeychainAuthenticationState(force: Bool = false) {
         let ids = softwareKeyIDs
-        guard force || ids != lastProbedSoftwareKeyIDs else { return }
+        let now = Date()
+        let idsChanged = ids != lastProbedSoftwareKeyIDs
+        let probeExpired = lastKeychainProbeAt.map {
+            now.timeIntervalSince($0) >= 5
+        } ?? true
+        guard force || idsChanged || authenticationRequired || probeExpired else { return }
         lastProbedSoftwareKeyIDs = ids
-        let required = KeychainService.softwareKeysNeedAuthentication(ids: ids)
+        lastKeychainProbeAt = now
+        let required = ids.isEmpty
+            ? false
+            : KeychainService.softwareKeysNeedAuthentication(ids: ids)
         if required != authenticationRequired {
             if required {
                 ClavisLog.keys.info("Keychain needs user authorization")
@@ -339,6 +348,12 @@ final class AppModel {
             }
         }
         authenticationRequired = required
+    }
+
+    /// Synchronous, explicit re-probe used when the user opens a place that
+    /// displays the state (menu bar panel/menu, Settings → Security).
+    func refreshKeychainAuthenticationNow() {
+        refreshKeychainAuthenticationState(force: true)
     }
 
     /// User-initiated Keychain authorization. Runs only after an explicit tap

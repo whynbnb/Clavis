@@ -330,7 +330,7 @@ enum KeychainService {
     /// software-key items cannot be read without showing a password dialog.
     /// Never prompts and never modifies anything.
     static func softwareKeysNeedAuthentication(ids: [UUID]) -> Bool {
-        guard !usesDataProtectionKeychain else { return false }
+        guard !usesDataProtectionKeychain, !ids.isEmpty else { return false }
         return withKeychainInteraction(allowed: false) {
             if fileKeychainIsLocked() { return true }
             for id in ids where softwareKeyNeedsAuthenticationUnlocked(id: id) {
@@ -395,7 +395,7 @@ enum KeychainService {
     /// or an old item ACL still needs to be repaired). It runs only after the
     /// user clicks 认证 in the menu bar or app, never during startup.
     static func repairSoftwareKeyAccess(ids: [UUID]) -> Bool {
-        guard !usesDataProtectionKeychain else { return true }
+        guard !usesDataProtectionKeychain, !ids.isEmpty else { return true }
         keychainInteractionLock.lock()
         defer {
             _ = SecKeychainSetUserInteractionAllowed(true)

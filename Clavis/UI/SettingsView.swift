@@ -463,6 +463,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { model.refreshKeychainAuthenticationNow() }
     }
 
     private var notificationStatusLabel: String {

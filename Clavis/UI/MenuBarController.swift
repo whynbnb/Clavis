@@ -218,6 +218,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     // MARK: - Right-click menu
 
     private func showMenu() {
+        model.refreshKeychainAuthenticationNow()
         let menu = NSMenu()
         menu.appearance = model.settings.appTheme.appearance
 

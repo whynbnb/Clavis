@@ -38,6 +38,7 @@ struct MenuBarView: View {
         .padding(14)
         .frame(width: 340)
         .onAppear {
+            model.refreshKeychainAuthenticationNow()
             MenuBarState.shared.setMenuOpen(true)
         }
         .onDisappear {
