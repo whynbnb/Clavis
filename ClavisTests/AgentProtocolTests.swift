@@ -159,6 +159,64 @@ final class AgentProtocolTests: XCTestCase {
         XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(nil))
     }
 
+    func testClientOriginChainAndSigningDetail() {
+        let client = ClientIdentity(
+            pid: 100,
+            uid: getuid(),
+            executablePath: "/usr/bin/ssh",
+            signingIdentifier: "com.apple.ssh",
+            teamIdentifier: "APPLE123",
+            codeHash: Data([1, 2]),
+            ancestors: [
+                ProcessAncestor(pid: 200, executablePath: "/bin/zsh"),
+                ProcessAncestor(
+                    pid: 300,
+                    executablePath: "/Applications/Visual Studio Code.app/Contents/MacOS/Electron"
+                ),
+            ]
+        )
+        XCTAssertEqual(client.processIdentityLabel, "ssh · PID 100")
+        XCTAssertEqual(client.signingDetail, "com.apple.ssh · Team APPLE123")
+        XCTAssertEqual(
+            client.originChainLabel,
+            "Visual Studio Code (PID 300) → zsh (PID 200) → ssh (PID 100)"
+        )
+
+        let unsigned = ClientIdentity(
+            pid: 7,
+            uid: getuid(),
+            executablePath: "/tmp/custom-agent",
+            signingIdentifier: nil,
+            teamIdentifier: nil,
+            codeHash: nil
+        )
+        XCTAssertNil(unsigned.signingDetail)
+        XCTAssertEqual(unsigned.originChainLabel, "custom-agent (PID 7)")
+    }
+
+    func testClientIdentityDecodesWithoutAncestry() throws {
+        let json = Data("""
+        {"pid":12,"uid":501,"executablePath":"/usr/bin/ssh"}
+        """.utf8)
+        let decoded = try JSONDecoder.clavis.decode(ClientIdentity.self, from: json)
+        XCTAssertEqual(decoded.pid, 12)
+        XCTAssertNil(decoded.ancestors)
+        XCTAssertEqual(decoded.originChainLabel, "ssh (PID 12)")
+    }
+
+    func testResolvesProcessAncestryFromKernel() throws {
+        let parent = ClientIdentityResolver.parentPID(of: getpid())
+        XCTAssertEqual(parent, getppid())
+        let identity = try XCTUnwrap(ClientIdentityResolver.resolve(pid: getpid()))
+        XCTAssertEqual(identity.pid, getpid())
+        if let parent, parent > 1 {
+            if let first = identity.resolvedAncestors.first {
+                XCTAssertEqual(first.pid, parent)
+            }
+            XCTAssertTrue(identity.originChainLabel.hasSuffix("(PID \(getpid()))"))
+        }
+    }
+
     func testLockAndUnlockRequestsParse() throws {
         guard case .lock = try AgentProtocol.parse(Data([SSHAgentMessageType.lock.rawValue])) else {
             return XCTFail("expected lock")

@@ -403,10 +403,12 @@ final class ApprovalCenter {
         if menuBarRequested {
             MenuBarState.shared.noteActivity()
             if settings.notificationsEnabled && notificationsAuthorized {
+                var bodyLines = NotificationService.detailLines(for: request)
+                bodyLines.append(L10n.t("点击菜单栏的 Clavis 图标进行确认。"))
                 NotificationService.shared.postInfo(
                     title: L10n.t("Clavis 签名请求"),
-                    body: L10n.t("点击菜单栏的 Clavis 图标进行确认：%@ → %@",
-                                 request.client.displayName, request.record.name),
+                    body: bodyLines.joined(separator: "\n"),
+                    subtitle: NotificationService.subtitle(for: request),
                     sound: settings.soundEnabled
                 )
             } else if settings.soundEnabled {

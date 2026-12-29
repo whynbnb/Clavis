@@ -458,7 +458,7 @@ struct SettingsView: View {
                         ? L10n.t("Data Protection Keychain：ACL 生效，支持 Secure Enclave。")
                         : L10n.t("文件型 Keychain 回退：由 Clavis 本机认证把关；Secure Enclave 需要 provisioning profile。")
                 )
-                SecurityCheckRow(title: L10n.t("客户端识别"), detail: L10n.t("通过 LOCAL_PEERPID 与代码签名识别连接进程，并写入审计日志。"))
+                SecurityCheckRow(title: L10n.t("客户端识别"), detail: L10n.t("通过 LOCAL_PEERPID、进程路径与父进程链和代码签名识别连接进程，并写入审计日志。"))
                 SecurityCheckRow(title: L10n.t("最小内存暴露"), detail: L10n.t("私钥只在签名期间短暂解锁，缓冲区主动清零。"))
             }
         }

@@ -87,6 +87,37 @@ enum AgentProtocol {
 
 // MARK: - Client identity
 
+/// A snapshot of one parent process in the connection's ancestry, captured
+/// from kernel process APIs when the agent accepted the socket. Nothing here
+/// comes from environment variables or arguments controlled by the client.
+struct ProcessAncestor: Sendable, Hashable, Codable {
+    let pid: Int32
+    let executablePath: String
+
+    var executableName: String {
+        let name = (executablePath as NSString).lastPathComponent
+        return name.isEmpty ? "PID \(pid)" : name
+    }
+
+    /// Prefer the outer `.app` name (for a terminal, IDE, or agent app) over a
+    /// helper-process executable name so the origin stays recognizable.
+    var appBundleName: String? {
+        guard let component = URL(fileURLWithPath: executablePath)
+            .pathComponents
+            .first(where: { $0.hasSuffix(".app") }) else { return nil }
+        let name = (component as NSString).deletingPathExtension
+        return name.isEmpty ? nil : name
+    }
+
+    var displayLabel: String {
+        appBundleName ?? executableName
+    }
+
+    var processLabel: String {
+        "\(displayLabel) (PID \(pid))"
+    }
+}
+
 struct ClientIdentity: Sendable, Hashable, Codable {
     let pid: Int32
     let uid: uid_t
@@ -96,11 +127,38 @@ struct ClientIdentity: Sendable, Hashable, Codable {
     /// The code directory hash. Two processes carrying the same hash run the
     /// same signed binary even if the app was copied to another path.
     var codeHash: Data? = nil
+    /// Immediate parent first, then older ancestors. Optional so control
+    /// messages from older builds still decode.
+    var ancestors: [ProcessAncestor]? = nil
 
     var displayName: String {
         let name = (executablePath as NSString).lastPathComponent
         if name.isEmpty { return "PID \(pid)" }
         return name
+    }
+
+    var processIdentityLabel: String {
+        "\(displayName) · PID \(pid)"
+    }
+
+    var resolvedAncestors: [ProcessAncestor] {
+        ancestors ?? []
+    }
+
+    /// Outermost ancestor first, ending with the process that connected to the
+    /// agent socket: `Terminal (PID 1) → zsh (PID 2) → ssh (PID 3)`.
+    var originChainLabel: String {
+        let chain = resolvedAncestors.reversed().map(\.processLabel)
+            + ["\(displayName) (PID \(pid))"]
+        return chain.joined(separator: " → ")
+    }
+
+    var signingDetail: String? {
+        guard let signingIdentifier, !signingIdentifier.isEmpty else { return nil }
+        if let teamIdentifier, !teamIdentifier.isEmpty {
+            return "\(signingIdentifier) · Team \(teamIdentifier)"
+        }
+        return signingIdentifier
     }
 
     var subsystemLabel: String {
@@ -180,8 +238,43 @@ enum ClientIdentityResolver {
             executablePath: path,
             signingIdentifier: signingIdentifier,
             teamIdentifier: teamIdentifier,
-            codeHash: codeHash
+            codeHash: codeHash,
+            ancestors: processAncestors(of: pid)
         )
+    }
+
+    /// Parent PID directly from the kernel process table.
+    static func parentPID(of pid: pid_t) -> pid_t? {
+        guard pid > 0 else { return nil }
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: CChar.self, capacity: size) {
+                sysctl(&mib, UInt32(mib.count), $0, &size, nil, 0)
+            }
+        }
+        guard result == 0, size > 0 else { return nil }
+        let parent = info.kp_eproc.e_ppid
+        return parent > 0 && parent != pid ? parent : nil
+    }
+
+    /// Walk the process tree up to a small limit. Stop on launchd (PID 1),
+    /// inaccessible ancestors, or a cycle instead of guessing.
+    static func processAncestors(of pid: pid_t, limit: Int = 8) -> [ProcessAncestor] {
+        var result: [ProcessAncestor] = []
+        var visited: Set<pid_t> = [pid]
+        var current = pid
+        while result.count < limit,
+              let parent = parentPID(of: current),
+              parent > 1,
+              !visited.contains(parent) {
+            guard let path = executablePath(pid: parent) else { break }
+            visited.insert(parent)
+            result.append(ProcessAncestor(pid: parent, executablePath: path))
+            current = parent
+        }
+        return result
     }
 
     static func executablePath(pid: pid_t) -> String? {

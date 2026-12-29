@@ -47,7 +47,7 @@ struct ApprovalView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.requiresPIN ? L10n.t("硬件密钥签名请求") : L10n.t("SSH 签名请求"))
                     .font(.title3.weight(.semibold))
-                Text(request.client.displayName)
+                Text(request.client.processIdentityLabel)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -71,8 +71,25 @@ struct ApprovalView: View {
             row(L10n.t("算法"), value: request.record.algorithm.displayName, secondary: request.record.fingerprint)
             row(
                 L10n.t("客户端"),
-                value: request.client.summary,
-                secondary: request.client.subsystemLabel
+                value: request.client.displayName,
+                secondary: "PID \(request.client.pid)"
+            )
+            row(
+                L10n.t("可执行文件"),
+                value: request.client.executablePath,
+                secondary: nil,
+                lineLimit: 3
+            )
+            row(
+                L10n.t("进程来源"),
+                value: request.client.originChainLabel,
+                secondary: nil,
+                lineLimit: 3
+            )
+            row(
+                L10n.t("代码签名"),
+                value: request.client.signingDetail ?? L10n.t("无签名信息"),
+                secondary: nil
             )
             row(
                 L10n.t("待签名数据"),
@@ -84,7 +101,12 @@ struct ApprovalView: View {
         .background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private func row(_ title: String, value: String, secondary: String?) -> some View {
+    private func row(
+        _ title: String,
+        value: String,
+        secondary: String?,
+        lineLimit: Int = 2
+    ) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.caption.weight(.medium))
@@ -92,7 +114,8 @@ struct ApprovalView: View {
             Text(value)
                 .font(.body.weight(.medium))
                 .textSelection(.enabled)
-                .lineLimit(2)
+                .lineLimit(lineLimit)
+                .truncationMode(.middle)
             if let secondary, !secondary.isEmpty {
                 Text(secondary)
                     .font(.caption.monospaced())
@@ -136,7 +159,7 @@ struct ApprovalView: View {
             Image(systemName: "exclamationmark.shield")
                 .foregroundStyle(.orange)
             Text(L10n.t("允许意味着 %@ 可以使用此密钥完成一次身份认证。请确认该客户端是你正在使用的程序。",
-                        request.client.displayName))
+                        request.client.processIdentityLabel))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

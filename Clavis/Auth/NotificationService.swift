@@ -68,6 +68,27 @@ final class NotificationService {
         }
     }
 
+    /// Process identity shared by approval, menu-bar, and success notifications.
+    nonisolated static func subtitle(for request: SignRequest) -> String {
+        "\(request.client.processIdentityLabel) → \(request.record.name)"
+    }
+
+    /// Stable facts captured from kernel process APIs and code signing at
+    /// connection time. Path and origin chain identify the actual process even
+    /// when an AI coding agent or shell spawned it.
+    nonisolated static func detailLines(for request: SignRequest) -> [String] {
+        var lines = [
+            L10n.t("路径：%@", request.client.executablePath),
+            L10n.t("进程来源：%@", request.client.originChainLabel),
+        ]
+        if let signing = request.client.signingDetail {
+            lines.append(L10n.t("签名：%@", signing))
+        } else {
+            lines.append(L10n.t("签名：未签名或无法读取"))
+        }
+        return lines
+    }
+
     func postSignRequest(_ request: SignRequest, timeout: TimeInterval, settings: SettingsSnapshot) {
         guard settings.notificationsEnabled,
               request.record.resolvedApprovalMode.includesNotification else { return }
@@ -75,9 +96,11 @@ final class NotificationService {
 
         let content = UNMutableNotificationContent()
         content.title = L10n.t("Clavis 签名请求")
-        content.subtitle = "\(request.client.displayName) → \(request.record.name)"
-        content.body = "\(request.record.algorithm.displayName) · \(request.record.fingerprint.prefix(24))…\n"
-            + L10n.t("点击“允许”后仍需完成本机认证。")
+        content.subtitle = Self.subtitle(for: request)
+        var bodyLines = Self.detailLines(for: request)
+        bodyLines.append("\(request.record.algorithm.displayName) · \(request.record.fingerprint.prefix(24))…")
+        bodyLines.append(L10n.t("点击“允许”后仍需完成本机认证。"))
+        content.body = bodyLines.joined(separator: "\n")
         content.categoryIdentifier = Self.categoryID
         content.threadIdentifier = Self.requestThreadIdentifier
         content.userInfo = ["requestID": request.id.uuidString]
@@ -111,8 +134,11 @@ final class NotificationService {
 
         let content = UNMutableNotificationContent()
         content.title = L10n.t("连接成功")
-        content.subtitle = "\(request.client.displayName) → \(request.record.name)"
-        content.body = L10n.t("已使用密钥「%@」完成 SSH 认证。", request.record.name)
+        content.subtitle = Self.subtitle(for: request)
+        var bodyLines = [L10n.t("已使用密钥「%@」完成 SSH 认证。", request.record.name)]
+        bodyLines.append(contentsOf: Self.detailLines(for: request))
+        bodyLines.append("\(request.record.algorithm.displayName) · \(request.record.fingerprint.prefix(24))…")
+        content.body = bodyLines.joined(separator: "\n")
         content.threadIdentifier = Self.successThreadIdentifier
         content.userInfo = ["kind": Self.successKind]
         content.interruptionLevel = .active
@@ -133,9 +159,18 @@ final class NotificationService {
         }
     }
 
-    func postInfo(title: String, body: String, identifier: String = UUID().uuidString, sound: Bool = false) {
+    func postInfo(
+        title: String,
+        body: String,
+        subtitle: String? = nil,
+        identifier: String = UUID().uuidString,
+        sound: Bool = false
+    ) {
         let content = UNMutableNotificationContent()
         content.title = title
+        if let subtitle, !subtitle.isEmpty {
+            content.subtitle = subtitle
+        }
         content.body = body
         content.interruptionLevel = .active
         if sound {

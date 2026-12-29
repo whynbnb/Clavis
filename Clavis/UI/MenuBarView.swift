@@ -173,16 +173,30 @@ private struct MenuBarRequestCard: View {
                 Image(systemName: request.requiresPIN ? "key.fill" : "signature")
                     .foregroundStyle(.orange)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(request.client.displayName)
+                    Text(request.client.processIdentityLabel)
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
-                    Text(L10n.t("%@ → %@", request.client.displayName, request.record.name))
+                    Text(L10n.t("%@ → %@", request.client.processIdentityLabel, request.record.name))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Spacer()
             }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(request.client.executablePath)
+                    .help(request.client.executablePath)
+                if !request.client.resolvedAncestors.isEmpty {
+                    Text(request.client.originChainLabel)
+                        .help(request.client.originChainLabel)
+                }
+                Text(request.client.signingDetail ?? L10n.t("无签名信息"))
+            }
+            .font(.system(size: 9, design: .monospaced))
+            .foregroundStyle(.tertiary)
+            .lineLimit(1)
+            .truncationMode(.middle)
 
             HStack(spacing: 6) {
                 Text(request.record.algorithm.displayName)

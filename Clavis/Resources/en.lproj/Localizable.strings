@@ -198,6 +198,7 @@
 "从服务器移除旧密钥对应的 authorized_keys 行。" = "Remove the old key's line from authorized_keys on the server.";
 "从未" = "Never";
 "仓库" = "Repository";
+"代码签名" = "Code Signature";
 "任何能连接 agent socket 的本地进程都可以触发这个密钥的签名。" = "Any local process that can reach the agent socket can trigger signatures with this key.";
 "任何能连接 agent socket 的本地进程都可以触发这个密钥的签名；若要求认证，仍需通过 Touch ID / 密码。" = "Any local process that can connect to the agent socket can trigger signatures with this key; if authentication is required, Touch ID / password is still enforced.";
 "优先 Touch ID，失败时允许使用 macOS 登录密码。" = "Prefer Touch ID; allow the macOS login password as a fallback.";
@@ -275,6 +276,7 @@
 "可以生成软件 P-384/P-521 密钥作为替代；新私钥由 Keychain 保护，而不是 Secure Enclave。" = "Generate a software P-384/P-521 key instead; its private key is protected by the Keychain rather than the Secure Enclave.";
 "可修改" = "Editable";
 "可导出" = "Exportable";
+"可执行文件" = "Executable";
 "可用密钥" = "Available Keys";
 "名称" = "Name";
 "名称与注释" = "Name and Comment";
@@ -485,6 +487,7 @@
 "无法读取备份" = "Unable to Read Backup";
 "无法进行认证：%@" = "Unable to authenticate: %@";
 "无法锁定，请稍后重试。" = "Could not lock the agent. Try again in a moment.";
+"无签名信息" = "No signing information";
 "旧密钥不会自动删除" = "The old key is not deleted automatically";
 "旧密钥指纹" = "Old Key Fingerprint";
 "旧密钥没有被删除；请先确认新密钥可以登录服务器。" = "The old key was not deleted; confirm the new key can sign in to the server first.";
@@ -579,6 +582,7 @@
 "清空" = "Clear";
 "清空全部活动记录？" = "Clear all activity?";
 "点击“允许”后仍需完成本机认证。" = "Clicking “Allow” still requires local authentication.";
+"点击菜单栏的 Clavis 图标进行确认。" = "Click the Clavis menu bar icon to confirm.";
 "点击菜单栏的 Clavis 图标进行确认：%@ → %@" = "Click the Clavis menu bar icon to confirm: %@ → %@";
 "版本" = "Version";
 "版本 %@ (%@)" = "Version %@ (%@)";
@@ -656,6 +660,8 @@
 "签名请求可以直接在通知横幅上允许或拒绝；点击允许后仍需完成本机认证。" = "Signature requests can be allowed or denied directly from the notification banner; allowing still requires local authentication.";
 "签名请求已过期" = "Signature Request Expired";
 "签名请求超时" = "Signature Request Timed Out";
+"签名：%@" = "Signature: %@";
+"签名：未签名或无法读取" = "Signature: Unsigned or unreadable";
 "算法" = "Algorithm";
 "管理" = "Management";
 "类型" = "Type";
@@ -717,6 +723,7 @@
 "读取软件密钥" = "Read software key";
 "超时后请求会被拒绝，通知也会移除。" = "Requests are denied after the timeout and notifications are removed.";
 "跟随系统" = "Follow System";
+"路径：%@" = "Path: %@";
 "身份信息" = "Identity";
 "软件内 Agent 已停止" = "In-app agent stopped";
 "软件内 Agent 运行中" = "In-app agent running";
@@ -757,6 +764,8 @@
 "这张 YubiKey 使用 %@，属于当前推荐算法。" = "This YubiKey uses %@, which is currently recommended.";
 "这张 YubiKey 使用 P-256 PIV 槽位。" = "This YubiKey uses a P-256 PIV slot.";
 "这项设置只影响使用“Touch ID 或登录密码”创建的密钥；“仅 Touch ID”密钥始终只接受生物识别。" = "This only affects keys created with “Touch ID or Login Password”; “Touch ID Only” keys always require biometrics.";
+"进程来源" = "Process Origin";
+"进程来源：%@" = "Process origin: %@";
 "连接成功" = "Connection Successful";
 "连接成功后发送通知" = "Send a notification after a successful connection";
 "连接成功通知" = "Connection Success Notifications";
@@ -778,7 +787,7 @@
 "通知操作" = "Notification Action";
 "通知权限" = "Notification Permission";
 "通知来源" = "Notification";
-"通过 LOCAL_PEERPID 与代码签名识别连接进程，并写入审计日志。" = "Identifies connecting processes via LOCAL_PEERPID and code signing, and writes them to the audit log.";
+"通过 LOCAL_PEERPID、进程路径与父进程链和代码签名识别连接进程，并写入审计日志。" = "Identifies connecting processes via LOCAL_PEERPID, process paths and ancestry, and code signing, and writes them to the audit log.";
 "通过 agent 协议锁定" = "Locked via the agent protocol";
 "通过通知拒绝" = "Denied via notification";
 "重启" = "Restart";
