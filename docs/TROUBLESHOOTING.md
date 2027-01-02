@@ -77,6 +77,8 @@ same Team and Bundle ID) for long-lived Keychain grants. Keys and backups are un
 - **Hidden Until Needed** and **Quit After Use** hide the icon after the display duration.
   A new signature request or opening Clavis shows it again.
 - **Quit After Use** also ends the UI process only when the background agent is connected; otherwise Clavis keeps the UI process alive so signing continues.
+- If the agent is completely unavailable, the menu bar icon is forced visible with a red
+  warning and Retry / Quit controls.
 - Check that Clavis is running and no second copy is holding the single-instance lock.
 
 ## The background agent is not running separately
@@ -85,6 +87,11 @@ When a debugger is attached (for example, **Run** in Xcode), Clavis keeps the ag
 in-process. A sandboxed child process of a debugged app can abort in `libsecinit` before
 `main`. Run the app from Finder or a Release build to exercise the separate background
 process.
+
+After upgrading the app, an old daemon may still be running. Opening the new version
+detects the old build and replaces it by re-registering Clavis's own login item. If automatic
+replacement fails, the menu bar shows **Agent Unavailable** with **Retry** and **Quit
+Completely** controls.
 
 ## Still stuck?
 

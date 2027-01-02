@@ -133,7 +133,7 @@ Unit tests cover:
 - Menu bar modes, menu-bar approval flags, and the control-channel message format
 - Localization resources, format placeholders, and theme appearances
 
-137 tests currently pass.
+141 tests currently pass.
 
 ```bash
 xcodebuild -project Clavis.xcodeproj -scheme Clavis \

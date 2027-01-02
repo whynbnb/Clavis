@@ -170,6 +170,10 @@ the socket open, answers `ssh-add -l`, and performs signing after approval.
 - **Lock reminder** (enabled by default) keeps the icon visible while the agent is locked or the
   keychain is not authenticated, so the warning stays in the menu bar even in an auto-hiding mode.
   Auto-hide and auto-quit resume afterwards, and turning the setting off restores the normal behavior.
+- **Agent unavailable**: when the agent is enabled but neither the background daemon nor the in-app
+  fallback can serve signing, the menu bar forces an unavailable icon and red warning, regardless of
+  auto-hide mode or the lock-reminder switch. The popover and right-click menu offer **Retry**,
+  **Quit App**, and **Quit Completely**; the UI never auto-quits while the agent is unavailable.
 - **Not-authenticated state**: startup performs a read-only probe with no UI, so a login-keychain
   password dialog never appears automatically (and never before you have logged in). If the login
   keychain is locked or an old key ACL does not trust this build, the menu bar shows **Not
@@ -179,7 +183,10 @@ the socket open, answers `ssh-add -l`, and performs signing after approval.
   log until authentication completes.
 - **Background** mode registers Clavis's own LaunchAgent automatically; macOS may ask you to
   allow it under Login Items. Opening Clavis immediately restarts the background agent when
-  it is not running. The right-click **Launch at Login** item toggles the main app at login instead.
+  it is not running. After an in-place app upgrade, the new version detects the old daemon that is
+  still running, unregisters and re-registers Clavis's own login item to stop it, and starts a fresh
+  daemon without requiring a logout or manual toggle. The right-click **Launch at Login** item
+  toggles the main app at login instead.
 - When a new signature request needs a UI, the agent wakes Clavis in background mode, so the
   main window stays hidden and only the menu bar/notification appears.
 - If the UI cannot be started, the request **fails closed** and is denied.
