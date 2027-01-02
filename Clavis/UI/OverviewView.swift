@@ -73,7 +73,7 @@ struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Clavis SSH Agent")
                         .font(.system(size: 27, weight: .bold, design: .rounded))
-                    Text(model.agentUnavailable
+                    Text(model.hasAgentIssue
                          ? model.agentUnavailableReason
                          : (model.agentRunning
                             ? (model.locked
@@ -85,16 +85,18 @@ struct OverviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
                         Label(
-                            model.agentUnavailable
-                                ? L10n.t("Agent 不可用")
+                            model.hasAgentIssue
+                                ? model.agentIssueTitle
                                 : (model.agentRunning ? L10n.t("运行中") : L10n.t("已停止")),
                             systemImage: model.agentUnavailable
-                                ? "exclamationmark.triangle.fill"
-                                : (model.agentRunning ? "bolt.fill" : "pause.fill")
+                                ? "circle.slash"
+                                : (model.hasAgentIssue
+                                    ? "exclamationmark.triangle.fill"
+                                    : (model.agentRunning ? "bolt.fill" : "pause.fill"))
                         )
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(
-                                model.agentUnavailable
+                                model.hasAgentIssue
                                     ? Color.red
                                     : (model.agentRunning ? Color.green : Color.secondary)
                             )

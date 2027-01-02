@@ -13,7 +13,7 @@ struct MenuBarView: View {
             header
             Divider()
 
-            if model.agentUnavailable {
+            if model.hasAgentIssue {
                 unavailableBanner
                 Divider()
             }
@@ -53,7 +53,7 @@ struct MenuBarView: View {
 
     private var statusSubtitle: String {
         let mode = model.settings.agentRuntimeMode.displayName
-        if model.agentUnavailable { return "\(mode) · \(L10n.t("Agent 不可用"))" }
+        if model.hasAgentIssue { return "\(mode) · \(model.agentIssueTitle)" }
         if !model.agentRunning { return "\(mode) · \(L10n.t("Agent 已停止"))" }
         if model.authenticationRequired { return "\(mode) · \(L10n.t("未认证"))" }
         if model.locked { return "\(mode) · \(L10n.t("Agent 已锁定"))" }
@@ -65,6 +65,7 @@ struct MenuBarView: View {
 
     private var headerSymbol: String {
         if model.agentUnavailable { return "circle.slash" }
+        if model.hasAgentIssue { return "exclamationmark.triangle.fill" }
         if model.authenticationRequired { return "key.slash.fill" }
         if model.locked { return "exclamationmark.lock.fill" }
         return "key.horizontal.fill"
@@ -75,7 +76,7 @@ struct MenuBarView: View {
             Image(systemName: headerSymbol)
                 .font(.title2)
                 .foregroundStyle(
-                    model.agentUnavailable
+                    model.hasAgentIssue
                         ? Color.red
                         : (model.locked || model.authenticationRequired ? Color.orange : Color.accentColor)
                 )
@@ -109,7 +110,7 @@ struct MenuBarView: View {
                     .font(.callout)
                     .foregroundStyle(.red)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.t("Agent 不可用"))
+                    Text(model.agentIssueTitle)
                         .font(.callout.weight(.semibold))
                     Text(model.agentUnavailableReason)
                         .font(.caption)

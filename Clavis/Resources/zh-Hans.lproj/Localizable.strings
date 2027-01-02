@@ -25,6 +25,7 @@
 "Agent 已启动" = "Agent 已启动";
 "Agent 已解锁" = "Agent 已解锁";
 "Agent 已锁定" = "Agent 已锁定";
+"Agent 异常" = "Agent 异常";
 "Agent 当前未运行。启动后客户端才能使用密钥。" = "Agent 当前未运行。启动后客户端才能使用密钥。";
 "Agent 未运行" = "Agent 未运行";
 "Agent 由系统后台进程运行。关闭窗口或退出 Clavis 后仍可签名；打开 Clavis 时会主动启动后台 Agent。" = "Agent 由系统后台进程运行。关闭窗口或退出 Clavis 后仍可签名；打开 Clavis 时会主动启动后台 Agent。";
@@ -44,6 +45,7 @@
 "Clavis 签名请求" = "Clavis 签名请求";
 "Clavis：Agent 不可用" = "Clavis：Agent 不可用";
 "Clavis：Agent 已锁定，需要解锁" = "Clavis：Agent 已锁定，需要解锁";
+"Clavis：Agent 异常" = "Clavis：Agent 异常";
 "Clavis：未认证，需要授权钥匙串访问" = "Clavis：未认证，需要授权钥匙串访问";
 "Data Protection Keychain：ACL 生效，支持 Secure Enclave。" = "Data Protection Keychain：ACL 生效，支持 Secure Enclave。";
 "ECDSA P-256（兼容）" = "ECDSA P-256（兼容）";
@@ -287,6 +289,7 @@
 "后台 Agent 已启动" = "后台 Agent 已启动";
 "后台 Agent 已暂停监听" = "后台 Agent 已暂停监听";
 "后台 Agent 已连接" = "后台 Agent 已连接";
+"后台 Agent 替换失败" = "后台 Agent 替换失败";
 "后台 Agent 未就绪" = "后台 Agent 未就绪";
 "后台 Agent 未运行" = "后台 Agent 未运行";
 "后台 Agent 未运行。" = "后台 Agent 未运行。";
@@ -479,6 +482,7 @@
 "无法导入证书" = "无法导入证书";
 "无法导出私钥" = "无法导出私钥";
 "无法打开 PIV 应用：%@" = "无法打开 PIV 应用：%@";
+"无法替换旧版后台 Agent，请点击重试或完全退出 Clavis。" = "无法替换旧版后台 Agent，请点击重试或完全退出 Clavis。";
 "无法生成 ML-DSA-44 随机数。" = "无法生成 ML-DSA-44 随机数。";
 "无法生成 OpenSSH 私钥，密钥数据可能已损坏。" = "无法生成 OpenSSH 私钥，密钥数据可能已损坏。";
 "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。";

@@ -226,7 +226,7 @@ struct SettingsView: View {
     }
 
     private var runtimeStatusColor: Color {
-        if model.agentUnavailable { return .red }
+        if model.hasAgentIssue { return .red }
         switch model.settings.agentRuntimeMode {
         case .inApp:
             return model.agentRunning ? .green : .secondary
@@ -237,7 +237,7 @@ struct SettingsView: View {
     }
 
     private var runtimeStatusText: String {
-        if model.agentUnavailable { return L10n.t("Agent 不可用") }
+        if model.hasAgentIssue { return model.agentIssueTitle }
         switch model.settings.agentRuntimeMode {
         case .inApp:
             return model.agentRunning
@@ -277,14 +277,14 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button(model.agentUnavailable ? L10n.t("重试启动 Agent") : L10n.t("重启 Agent")) {
-                        if model.agentUnavailable {
+                    Button(model.hasAgentIssue ? L10n.t("重试启动 Agent") : L10n.t("重启 Agent")) {
+                        if model.hasAgentIssue {
                             model.retryAgent()
                         } else {
                             model.restartAgent()
                         }
                     }
-                    .disabled(!model.agentRunning && !model.agentUnavailable)
+                    .disabled(!model.agentRunning && !model.hasAgentIssue)
                 }
             }
 
@@ -321,7 +321,7 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                     if let error = model.backgroundAgentLoginError {
                         loginItemErrorLine(error)
-                    } else if model.agentUnavailable {
+                    } else if model.hasAgentIssue {
                         loginItemErrorLine(model.agentUnavailableReason)
                     }
                     if model.backgroundAgentLoginStatus == .requiresApproval {

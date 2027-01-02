@@ -28,22 +28,28 @@ final class MenuBarState {
     /// serve signing while the user expects an agent. The menu bar icon is
     /// forced visible so the failure and a way to quit are always reachable.
     private(set) var unavailable = false
+    /// Any agent error that needs the user (failed background-agent
+    /// replacement, login-item error, daemon error while a fallback serves).
+    /// Errors outrank hidden menu-bar modes: normal operation stays hidden,
+    /// but an error always reveals the icon until it is resolved.
+    private(set) var hasError = false
 
     private var needsAttention: Bool { isLocked || authenticationRequired }
     private var pinnedByAttention: Bool {
-        unavailable || (needsAttention && keepsVisibleWhenLocked)
+        unavailable || hasError || (needsAttention && keepsVisibleWhenLocked)
     }
 
     /// The icon is shown when the current mode wants it, while the agent is
     /// locked / unauthenticated and the reminder setting is on, or whenever
-    /// the agent is completely unavailable.
+    /// the agent is unavailable or has an error.
     var isVisible: Bool {
         Self.isVisible(
             inserted: isInserted,
             locked: isLocked,
             keepsVisibleWhenLocked: keepsVisibleWhenLocked,
             authenticationRequired: authenticationRequired,
-            unavailable: unavailable
+            unavailable: unavailable,
+            hasError: hasError
         )
     }
 
@@ -52,9 +58,11 @@ final class MenuBarState {
         locked: Bool,
         keepsVisibleWhenLocked: Bool,
         authenticationRequired: Bool = false,
-        unavailable: Bool = false
+        unavailable: Bool = false,
+        hasError: Bool = false
     ) -> Bool {
         unavailable
+            || hasError
             || inserted
             || ((locked || authenticationRequired) && keepsVisibleWhenLocked)
     }
@@ -84,7 +92,7 @@ final class MenuBarState {
             isInserted = true
             return
         }
-        if unavailable {
+        if unavailable || hasError {
             hideTask?.cancel()
             hideTask = nil
             return
@@ -134,6 +142,14 @@ final class MenuBarState {
     func setUnavailable(_ unavailable: Bool) {
         guard self.unavailable != unavailable else { return }
         self.unavailable = unavailable
+        updateAttentionReminder()
+    }
+
+    /// Called by AppModel for any agent error that should outrank hidden
+    /// menu-bar modes while it remains unresolved.
+    func setError(_ hasError: Bool) {
+        guard self.hasError != hasError else { return }
+        self.hasError = hasError
         updateAttentionReminder()
     }
 

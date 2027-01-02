@@ -38,6 +38,16 @@ final class AppModel {
         didSet {
             guard agentUnavailable != oldValue else { return }
             MenuBarState.shared.setUnavailable(agentUnavailable)
+            refreshMenuBarError()
+        }
+    }
+    /// Set when an old/incompatible background agent could not be replaced.
+    /// Kept separate from `agentUnavailable` because the in-process fallback
+    /// may still be serving SSH while the background agent replacement failed.
+    private(set) var daemonReplacementError: String? {
+        didSet {
+            guard daemonReplacementError != oldValue else { return }
+            refreshMenuBarError()
         }
     }
     var locked = false {
@@ -56,7 +66,12 @@ final class AppModel {
         }
     }
     var socketPath = AppPaths.socketURL.path
-    var agentError: String?
+    var agentError: String? {
+        didSet {
+            guard agentError != oldValue else { return }
+            refreshMenuBarError()
+        }
+    }
     var notificationStatus: UNAuthorizationStatus = .notDetermined
     var launchAtLogin = false
     var launchAtLoginStatus: SMAppService.Status = .notRegistered
@@ -68,7 +83,12 @@ final class AppModel {
     var backgroundAgentAtLogin = false
     var backgroundAgentLoginStatus: SMAppService.Status = .notRegistered
     var backgroundAgentLoginPending = false
-    var backgroundAgentLoginError: String?
+    var backgroundAgentLoginError: String? {
+        didSet {
+            guard backgroundAgentLoginError != oldValue else { return }
+            refreshMenuBarError()
+        }
+    }
     var isBusy = false
     var alertTitle = "Clavis"
     var alertMessage: String?
@@ -445,7 +465,8 @@ final class AppModel {
     /// Pure availability policy: the agent is unavailable only when it should
     /// be running but neither backend is serving SSH. An intentionally stopped
     /// agent (`agentEnabled == false`) and the initial startup window are not
-    /// availability failures.
+    /// availability failures. Errors such as a failed replacement are tracked
+    /// separately so the menu bar shows them even while the fallback serves.
     nonisolated static func isAgentUnavailable(
         backendStarted: Bool,
         agentEnabled: Bool,
@@ -461,6 +482,17 @@ final class AppModel {
         return reported == current
     }
 
+    /// Error priority for the menu bar: normal hidden modes stay hidden, but
+    /// an agent error must force the icon visible until resolved.
+    nonisolated static func hasMenuBarError(
+        backendStarted: Bool,
+        agentEnabled: Bool,
+        agentUnavailable: Bool,
+        hasExplicitError: Bool
+    ) -> Bool {
+        backendStarted && agentEnabled && (agentUnavailable || hasExplicitError)
+    }
+
     private func refreshAgentUnavailable() {
         let unavailable = Self.isAgentUnavailable(
             backendStarted: backendStarted,
@@ -470,13 +502,51 @@ final class AppModel {
         if agentUnavailable != unavailable {
             agentUnavailable = unavailable
         }
+        refreshMenuBarError()
     }
 
-    var agentUnavailableReason: String {
+    private func refreshMenuBarError() {
+        let hasExplicitError = explicitAgentError != nil
+        MenuBarState.shared.setError(Self.hasMenuBarError(
+            backendStarted: backendStarted,
+            agentEnabled: settings.agentEnabled,
+            agentUnavailable: agentUnavailable,
+            hasExplicitError: hasExplicitError
+        ))
+    }
+
+    private var explicitAgentError: String? {
+        guard settings.agentEnabled else { return nil }
         if let error = backgroundAgentLoginError, !error.isEmpty {
             return error
         }
+        if let error = daemonReplacementError, !error.isEmpty {
+            return error
+        }
         if let error = agentError, !error.isEmpty {
+            return error
+        }
+        return nil
+    }
+
+    /// True for any agent issue that must be surfaced in the menu bar,
+    /// including a failed daemon replacement while the in-process fallback
+    /// still serves signing.
+    var hasAgentIssue: Bool {
+        guard backendStarted, settings.agentEnabled else { return false }
+        return agentUnavailable || explicitAgentError != nil
+    }
+
+    var agentIssueTitle: String {
+        if agentUnavailable { return L10n.t("Agent 不可用") }
+        if let error = daemonReplacementError, !error.isEmpty {
+            return L10n.t("后台 Agent 替换失败")
+        }
+        return L10n.t("Agent 异常")
+    }
+
+    var agentUnavailableReason: String {
+        if let error = explicitAgentError {
             return error
         }
         if settings.agentRuntimeMode == .background {
@@ -517,6 +587,7 @@ final class AppModel {
         usingDaemon = false
         daemonConnected = false
         lastDaemonAgentRunning = nil
+        daemonReplacementError = nil
         if settings.agentEnabled {
             if localServer == nil { startLocalAgent() }
         } else {
@@ -603,7 +674,12 @@ final class AppModel {
     /// being relaunched, so re-register it once to bootstrap it again.
     private func bootstrapBackgroundAgent(forceRestart: Bool = false) async {
         guard settings.agentRuntimeMode == .background else { return }
-        guard !bootstrapInFlight else { return }
+        guard !bootstrapInFlight else {
+            if forceRestart, !control.connected {
+                daemonReplacementError = L10n.t("无法替换旧版后台 Agent，请点击重试或完全退出 Clavis。")
+            }
+            return
+        }
         bootstrapInFlight = true
         defer { bootstrapInFlight = false }
 
@@ -663,9 +739,13 @@ final class AppModel {
             usingDaemon = true
             daemonConnected = true
             agentError = nil
+            daemonReplacementError = nil
             setLoginItemError(nil, for: .backgroundAgent)
         } else {
             agentError = control.lastError ?? L10n.t("后台 Agent 未运行。")
+            if forceRestart {
+                daemonReplacementError = L10n.t("无法替换旧版后台 Agent，请点击重试或完全退出 Clavis。")
+            }
             if DaemonLauncher.isRunning() {
                 // The socket is alive but we still could not complete a
                 // handshake; leave a note so the recovery path can retire it.
@@ -790,6 +870,7 @@ final class AppModel {
         agentRunning = settings.agentEnabled
         lastDaemonAgentRunning = settings.agentEnabled
         agentError = nil
+        daemonReplacementError = nil
         setLoginItemError(nil, for: .backgroundAgent)
         control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
         control.send(ControlMessage(kind: .reloadKeys))

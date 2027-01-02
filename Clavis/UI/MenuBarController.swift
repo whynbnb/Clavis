@@ -57,6 +57,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                   pending: MenuBarState.shared.pendingCount,
                   agentRunning: model.agentRunning,
                   agentUnavailable: model.agentUnavailable,
+                  agentError: model.hasAgentIssue,
                   locked: model.locked,
                   authenticationRequired: model.authenticationRequired)
         } onChange: { [weak self] in
@@ -68,9 +69,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         agentRunning: Bool,
         locked: Bool,
         authenticationRequired: Bool,
-        unavailable: Bool = false
+        unavailable: Bool = false,
+        agentError: Bool = false
     ) -> String {
         if unavailable || !agentRunning { return "circle.slash" }
+        if agentError { return "exclamationmark.triangle.fill" }
         if authenticationRequired { return "key.slash.fill" }
         if locked { return "exclamationmark.lock.fill" }
         return "key.horizontal.fill"
@@ -79,10 +82,14 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     nonisolated static func statusDescription(
         locked: Bool,
         authenticationRequired: Bool,
-        unavailable: Bool = false
+        unavailable: Bool = false,
+        agentError: Bool = false
     ) -> String {
         if unavailable {
             return L10n.t("Clavis：Agent 不可用")
+        }
+        if agentError {
+            return L10n.t("Clavis：Agent 异常")
         }
         if authenticationRequired {
             return L10n.t("Clavis：未认证，需要授权钥匙串访问")
@@ -98,6 +105,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         pending: Int,
         agentRunning: Bool,
         agentUnavailable: Bool,
+        agentError: Bool,
         locked: Bool,
         authenticationRequired: Bool
     ) {
@@ -105,7 +113,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         statusItem.button?.toolTip = Self.statusDescription(
             locked: locked,
             authenticationRequired: authenticationRequired,
-            unavailable: agentUnavailable
+            unavailable: agentUnavailable,
+            agentError: agentError
         )
         guard isVisible else {
             closePopover()
@@ -114,6 +123,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         statusItem.button?.image = statusImage(
             agentRunning: agentRunning,
             agentUnavailable: agentUnavailable,
+            agentError: agentError,
             locked: locked,
             authenticationRequired: authenticationRequired,
             pending: pending
@@ -123,6 +133,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private func statusImage(
         agentRunning: Bool,
         agentUnavailable: Bool,
+        agentError: Bool,
         locked: Bool,
         authenticationRequired: Bool,
         pending: Int
@@ -131,16 +142,20 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             agentRunning: agentRunning,
             locked: locked,
             authenticationRequired: authenticationRequired,
-            unavailable: agentUnavailable
+            unavailable: agentUnavailable,
+            agentError: agentError
         )
         let description = Self.statusDescription(
             locked: locked,
             authenticationRequired: authenticationRequired,
-            unavailable: agentUnavailable
+            unavailable: agentUnavailable,
+            agentError: agentError
         )
         let fallbackName = agentUnavailable
             ? "circle.slash"
-            : (authenticationRequired ? "key.slash" : "key.horizontal.fill")
+            : (agentError
+                ? "exclamationmark.triangle"
+                : (authenticationRequired ? "key.slash" : "key.horizontal.fill"))
         let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: description)
             ?? NSImage(systemSymbolName: fallbackName, accessibilityDescription: description)
             ?? NSImage(size: NSSize(width: 18, height: 18))
@@ -236,7 +251,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         let menu = NSMenu()
         menu.appearance = model.settings.appTheme.appearance
 
-        if model.agentUnavailable {
+        if model.hasAgentIssue {
             menu.addItem(menuItem(
                 L10n.t("重试启动 Agent"),
                 action: #selector(retryAgent)

@@ -25,6 +25,7 @@
 "Agent 已启动" = "Agent Started";
 "Agent 已解锁" = "Agent Unlocked";
 "Agent 已锁定" = "Agent locked";
+"Agent 异常" = "Agent Error";
 "Agent 当前未运行。启动后客户端才能使用密钥。" = "The agent is not running. Start it before clients can use your keys.";
 "Agent 未运行" = "Agent Not Running";
 "Agent 由系统后台进程运行。关闭窗口或退出 Clavis 后仍可签名；打开 Clavis 时会主动启动后台 Agent。" = "The agent runs as a system background process. Signing keeps working after you close the window or quit Clavis; opening Clavis actively starts the background agent.";
@@ -44,6 +45,7 @@
 "Clavis 签名请求" = "Clavis Signature Request";
 "Clavis：Agent 不可用" = "Clavis: Agent unavailable";
 "Clavis：Agent 已锁定，需要解锁" = "Clavis: Agent locked, unlock required";
+"Clavis：Agent 异常" = "Clavis: Agent error";
 "Clavis：未认证，需要授权钥匙串访问" = "Clavis: Not authenticated — keychain access required";
 "Data Protection Keychain：ACL 生效，支持 Secure Enclave。" = "Data Protection Keychain: ACLs are enforced and Secure Enclave is supported.";
 "ECDSA P-256（兼容）" = "ECDSA P-256 (Compatibility)";
@@ -287,6 +289,7 @@
 "后台 Agent 已启动" = "Background agent started";
 "后台 Agent 已暂停监听" = "Background agent stopped listening";
 "后台 Agent 已连接" = "Background agent connected";
+"后台 Agent 替换失败" = "Background Agent Replacement Failed";
 "后台 Agent 未就绪" = "Background agent is not ready";
 "后台 Agent 未运行" = "Background agent is not running";
 "后台 Agent 未运行。" = "The background agent is not running.";
@@ -479,6 +482,7 @@
 "无法导入证书" = "Could Not Import Certificate";
 "无法导出私钥" = "Unable to Export Private Key";
 "无法打开 PIV 应用：%@" = "Unable to open the PIV application: %@";
+"无法替换旧版后台 Agent，请点击重试或完全退出 Clavis。" = "Could not replace the older background agent. Click Retry or Quit Clavis completely.";
 "无法生成 ML-DSA-44 随机数。" = "Could not generate ML-DSA-44 randomness.";
 "无法生成 OpenSSH 私钥，密钥数据可能已损坏。" = "Could not generate the OpenSSH private key; the key data may be damaged.";
 "无法登记后台 Agent（%@），请在系统设置的「登录项与扩展」中允许 Clavis。" = "Could not register the background agent (%@). Allow Clavis in System Settings → Login Items & Extensions.";

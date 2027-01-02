@@ -169,6 +169,80 @@ final class MenuBarAndControlTests: XCTestCase {
         )
     }
 
+    func testMenuBarErrorOutranksHiddenMode() {
+        // Hidden mode keeps the icon hidden while normal.
+        XCTAssertFalse(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: false,
+            authenticationRequired: false,
+            unavailable: false,
+            hasError: false
+        ))
+        // Any error (for example failed background-agent replacement while
+        // the fallback still serves) forces the icon visible.
+        XCTAssertTrue(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: false,
+            authenticationRequired: false,
+            unavailable: false,
+            hasError: true
+        ))
+        XCTAssertEqual(
+            MenuBarController.statusSymbolName(
+                agentRunning: true,
+                locked: false,
+                authenticationRequired: false,
+                unavailable: false,
+                agentError: true
+            ),
+            "exclamationmark.triangle.fill"
+        )
+        XCTAssertEqual(
+            MenuBarController.statusDescription(
+                locked: false,
+                authenticationRequired: false,
+                unavailable: false,
+                agentError: true
+            ),
+            L10n.t("Clavis：Agent 异常")
+        )
+    }
+
+    func testAgentIssueErrorPriorityPolicy() {
+        XCTAssertFalse(AppModel.hasMenuBarError(
+            backendStarted: false,
+            agentEnabled: true,
+            agentUnavailable: false,
+            hasExplicitError: true
+        ))
+        XCTAssertFalse(AppModel.hasMenuBarError(
+            backendStarted: true,
+            agentEnabled: false,
+            agentUnavailable: false,
+            hasExplicitError: true
+        ))
+        XCTAssertFalse(AppModel.hasMenuBarError(
+            backendStarted: true,
+            agentEnabled: true,
+            agentUnavailable: false,
+            hasExplicitError: false
+        ))
+        XCTAssertTrue(AppModel.hasMenuBarError(
+            backendStarted: true,
+            agentEnabled: true,
+            agentUnavailable: false,
+            hasExplicitError: true
+        ))
+        XCTAssertTrue(AppModel.hasMenuBarError(
+            backendStarted: true,
+            agentEnabled: true,
+            agentUnavailable: true,
+            hasExplicitError: false
+        ))
+    }
+
     func testAgentAvailabilityPolicy() {
         // Before backend startup completes there is no failure banner yet.
         XCTAssertFalse(AppModel.isAgentUnavailable(
