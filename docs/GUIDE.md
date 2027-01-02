@@ -170,10 +170,13 @@ the socket open, answers `ssh-add -l`, and performs signing after approval.
 - **Lock reminder** (enabled by default) keeps the icon visible while the agent is locked or the
   keychain is not authenticated, so the warning stays in the menu bar even in an auto-hiding mode.
   Auto-hide and auto-quit resume afterwards, and turning the setting off restores the normal behavior.
-- **Agent unavailable**: when the agent is enabled but neither the background daemon nor the in-app
-  fallback can serve signing, the menu bar forces an unavailable icon and red warning, regardless of
-  auto-hide mode or the lock-reminder switch. The popover and right-click menu offer **Retry**,
-  **Quit App**, and **Quit Completely**; the UI never auto-quits while the agent is unavailable.
+- **Agent unavailable / errors first**: when the agent is enabled but neither the background daemon
+  nor the in-app fallback can serve signing, the menu bar forces an unavailable icon and red warning.
+  A failed background-agent replacement, login-item error, or background connection error also forces
+  an error icon and explanation even while the in-app fallback still signs. Error notices override
+  auto-hide modes and the lock-reminder switch; in normal operation hidden modes still hide the icon.
+  The popover and right-click menu offer **Retry**, **Quit App**, and **Quit Completely**; the UI
+  never auto-quits while the agent is unavailable or has an error.
 - **Not-authenticated state**: startup performs a read-only probe with no UI, so a login-keychain
   password dialog never appears automatically (and never before you have logged in). If the login
   keychain is locked or an old key ACL does not trust this build, the menu bar shows **Not

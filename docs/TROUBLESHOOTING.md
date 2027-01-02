@@ -90,8 +90,9 @@ process.
 
 After upgrading the app, an old daemon may still be running. Opening the new version
 detects the old build and replaces it by re-registering Clavis's own login item. If automatic
-replacement fails, the menu bar shows **Agent Unavailable** with **Retry** and **Quit
-Completely** controls.
+replacement fails, the menu bar forces **Background Agent Replacement Failed** with the reason
+even while the in-app fallback still signs (errors outrank hidden menu-bar modes; normal
+operation stays hidden), plus **Retry** and **Quit Completely** controls.
 
 ## Still stuck?
 
