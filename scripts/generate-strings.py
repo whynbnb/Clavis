@@ -860,8 +860,14 @@ T = {
 "待签名数据过大。": "Signature request data is too large.",
 "密钥已不可用或策略已变更": "The key is no longer available or its policy changed",
 
-# Keychain authorization state
+# Keychain authorization state / agent availability
 "未认证": "Not Authenticated",
+"Clavis：Agent 不可用": "Clavis: Agent unavailable",
+"Agent 不可用": "Agent Unavailable",
+"重试": "Retry",
+"重试启动 Agent": "Retry Starting Agent",
+"后台 Agent 没有运行，软件内备用 Agent 也未能启动。": "The background agent is not running and the in-app fallback agent could not start.",
+"软件内 Agent 未能启动。": "The in-app agent could not start.",
 "Clavis：未认证，需要授权钥匙串访问": "Clavis: Not authenticated — keychain access required",
 "需要授权 Clavis 访问登录钥匙串中的私钥。": "Authorize Clavis to access private keys in the login keychain.",
 "认证": "Authenticate",

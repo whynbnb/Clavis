@@ -22,9 +22,24 @@ final class AppModel {
 
     var keys: [KeyRecord] = []
     var activities: [AuditEvent] = []
-    var agentRunning = false
+    var agentRunning = false {
+        didSet {
+            guard agentRunning != oldValue else { return }
+            refreshAgentUnavailable()
+        }
+    }
     var daemonConnected = false
     var usingDaemon = false
+    /// True when the user wants an agent but neither the background daemon
+    /// nor the in-process fallback is serving SSH. The menu bar forces its
+    /// icon visible in this state so the failure and quit controls are always
+    /// reachable.
+    private(set) var agentUnavailable = false {
+        didSet {
+            guard agentUnavailable != oldValue else { return }
+            MenuBarState.shared.setUnavailable(agentUnavailable)
+        }
+    }
     var locked = false {
         didSet {
             guard locked != oldValue else { return }
@@ -70,6 +85,11 @@ final class AppModel {
     @ObservationIgnored private var runtimeModeTask: Task<Void, Never>?
     @ObservationIgnored private var lastProbedSoftwareKeyIDs: [UUID] = []
     @ObservationIgnored private var lastKeychainProbeAt: Date?
+    @ObservationIgnored private var backendStarted = false
+    @ObservationIgnored private var lastDaemonAgentRunning: Bool?
+    @ObservationIgnored private var daemonBuild: String?
+    @ObservationIgnored private var bootstrapInFlight = false
+    @ObservationIgnored private var recoveryTask: Task<Void, Never>?
 
     init() {
         #if DEBUG
@@ -227,6 +247,8 @@ final class AppModel {
 
         control.onConnect = { [weak self] in
             guard let self else { return }
+            self.recoveryTask?.cancel()
+            self.recoveryTask = nil
             self.applyDaemonSettings()
             if self.pendingDaemonLock {
                 self.pendingDaemonLock = false
@@ -237,6 +259,9 @@ final class AppModel {
         control.onDisconnect = { [weak self] in
             guard let self else { return }
             self.daemonConnected = false
+            self.lastDaemonAgentRunning = nil
+            self.daemonBuild = nil
+            self.refreshAgentUnavailable()
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard let self, !self.control.connected else { return }
@@ -248,20 +273,24 @@ final class AppModel {
                     if self.settings.agentEnabled, self.localServer == nil {
                         self.startLocalAgent()
                     }
+                    self.refreshAgentUnavailable()
                     return
                 }
-                guard self.settings.agentEnabled else { return }
-                if DaemonLauncher.retireStaleDaemonIfNeeded() {
-                    try? await Task.sleep(for: .milliseconds(300))
+                guard self.settings.agentEnabled else {
+                    self.refreshAgentUnavailable()
+                    return
                 }
                 // Keep signing available while the daemon is down. If a
                 // replacement daemon appears, `applyDaemonSettings` stops this
-                // in-process server again.
+                // in-process server again. The recovery task below retires a
+                // stale daemon and re-bootstraps the LaunchAgent.
                 if self.localServer == nil {
                     self.usingDaemon = false
                     self.startLocalAgent()
                 }
                 self.control.beginReconnecting()
+                self.refreshAgentUnavailable()
+                self.scheduleBackgroundAgentRecovery()
             }
         }
         control.onMessage = { [weak self] message in
@@ -307,6 +336,7 @@ final class AppModel {
         #endif
 
         await startBackend()
+        refreshAgentUnavailable()
 
         #if DEBUG
         // QA hook: exercise the live runtime-mode switch the same way the
@@ -407,9 +437,62 @@ final class AppModel {
         }
     }
 
+    private func markBackendStarted() {
+        backendStarted = true
+        refreshAgentUnavailable()
+    }
+
+    /// Pure availability policy: the agent is unavailable only when it should
+    /// be running but neither backend is serving SSH. An intentionally stopped
+    /// agent (`agentEnabled == false`) and the initial startup window are not
+    /// availability failures.
+    nonisolated static func isAgentUnavailable(
+        backendStarted: Bool,
+        agentEnabled: Bool,
+        agentRunning: Bool
+    ) -> Bool {
+        backendStarted && agentEnabled && !agentRunning
+    }
+
+    /// A daemon must announce exactly this app's build. Older daemons do not
+    /// report a build at all, so they are replaced too.
+    nonisolated static func isCurrentDaemonBuild(reported: String?, current: String?) -> Bool {
+        guard let reported, let current else { return false }
+        return reported == current
+    }
+
+    private func refreshAgentUnavailable() {
+        let unavailable = Self.isAgentUnavailable(
+            backendStarted: backendStarted,
+            agentEnabled: settings.agentEnabled,
+            agentRunning: agentRunning
+        )
+        if agentUnavailable != unavailable {
+            agentUnavailable = unavailable
+        }
+    }
+
+    var agentUnavailableReason: String {
+        if let error = backgroundAgentLoginError, !error.isEmpty {
+            return error
+        }
+        if let error = agentError, !error.isEmpty {
+            return error
+        }
+        if settings.agentRuntimeMode == .background {
+            if let error = control.lastError, !error.isEmpty {
+                return error
+            }
+            return L10n.t("后台 Agent 没有运行，软件内备用 Agent 也未能启动。")
+        }
+        return L10n.t("软件内 Agent 未能启动。")
+    }
+
     /// In-app mode: the agent must live and die with this process, so any
     /// daemon left from a previous session is stopped and unregistered.
     private func enterInAppRuntime() async {
+        recoveryTask?.cancel()
+        recoveryTask = nil
         let daemonWasRunning = control.connected || DaemonLauncher.isRunning()
         if control.connected {
             _ = control.send(ControlMessage(kind: .shutdown))
@@ -421,66 +504,127 @@ final class AppModel {
             await DaemonLauncher.waitUntilStopped(timeout: 2)
         }
         if Task.isCancelled { return }
+        // App Sandbox can deny kill(2) to the LaunchAgent. Unregistering
+        // Clavis's own login item also stops the daemon, so do that before
+        // binding the in-process socket rather than racing the old process.
+        var unregistered = false
+        if DaemonLauncher.isRunning() || DaemonLauncher.daemonPID() != nil {
+            _ = await setBackgroundAgentRegistered(false)
+            unregistered = true
+            await DaemonLauncher.waitUntilStopped(timeout: 2)
+            if Task.isCancelled { return }
+        }
         usingDaemon = false
         daemonConnected = false
+        lastDaemonAgentRunning = nil
         if settings.agentEnabled {
             if localServer == nil { startLocalAgent() }
         } else {
             stopLocalAgent()
         }
+        markBackendStarted()
         if Task.isCancelled { return }
         // A registered login item would relaunch the daemon at the next login,
         // which contradicts “in-app only”. Only Clavis's own item is touched.
         // This runs after the local socket starts because BTM can be slow.
-        _ = await setBackgroundAgentRegistered(false)
+        if !unregistered {
+            _ = await setBackgroundAgentRegistered(false)
+        }
+        refreshAgentUnavailable()
     }
 
     /// Background mode: attach to the daemon, or ask launchd to bootstrap it
     /// immediately. The in-process server keeps signing available until the
     /// handshake succeeds.
     private func enterBackgroundRuntime() async {
-        if await control.connect(timeout: 0.5) {
-            if Task.isCancelled { return }
-            usingDaemon = true
-            daemonConnected = true
-            applyDaemonSettings()
-            return
-        }
-        if Task.isCancelled { return }
+        recoveryTask?.cancel()
+        recoveryTask = nil
 
-        // A daemon left behind by an older copy/build cannot pass the control
-        // handshake. Retire it and wait for its sockets to be released.
-        if DaemonLauncher.retireStaleDaemonIfNeeded() {
-            await DaemonLauncher.waitUntilStopped(timeout: 2)
+        // After an in-place upgrade the old daemon still runs from the same
+        // executable path. Retire it before attempting the handshake.
+        var forceRestart = DaemonLauncher.retireStaleDaemonIfNeeded()
+        if forceRestart {
+            await DaemonLauncher.waitUntilStopped(timeout: 1)
             if Task.isCancelled { return }
+        }
+
+        if await control.connect(timeout: forceRestart ? 0.2 : 0.5) {
+            if Task.isCancelled { return }
+            if !forceRestart, Self.isCurrentDaemonBuild(
+                reported: daemonBuild,
+                current: DaemonLauncher.currentBuildIdentity
+            ) {
+                applyDaemonSettings()
+                markBackendStarted()
+                return
+            }
+            // The daemon accepted the handshake but is from an older build
+            // (or predates build reporting). Replace it instead of keeping an
+            // outdated process alive after the app was updated.
+            usingDaemon = false
+            daemonConnected = false
+            lastDaemonAgentRunning = nil
+            control.disconnect(reconnect: false)
+            forceRestart = true
+            if DaemonLauncher.retireStaleDaemonIfNeeded(force: true) {
+                await DaemonLauncher.waitUntilStopped(timeout: 1)
+                if Task.isCancelled { return }
+            }
+        } else if Task.isCancelled {
+            return
+        } else {
+            // A daemon that accepted and then rejected the handshake is from
+            // an incompatible copy/build (for example an older daemon left
+            // behind by an in-place update). Retire it before falling back.
+            let rejected = control.lastPeerRejected
+            if rejected, !forceRestart {
+                forceRestart = true
+                if DaemonLauncher.retireStaleDaemonIfNeeded(force: true) {
+                    await DaemonLauncher.waitUntilStopped(timeout: 1)
+                    if Task.isCancelled { return }
+                }
+            }
         }
 
         usingDaemon = false
         daemonConnected = false
+        lastDaemonAgentRunning = nil
         if settings.agentEnabled, localServer == nil {
             startLocalAgent()
         }
+        markBackendStarted()
         control.beginReconnecting()
-        await bootstrapBackgroundAgent()
+        await bootstrapBackgroundAgent(forceRestart: forceRestart)
+        refreshAgentUnavailable()
     }
 
     /// Starts the registered LaunchAgent right away instead of waiting for the
     /// next login. A cleanly stopped agent stays loaded in launchd without
     /// being relaunched, so re-register it once to bootstrap it again.
-    private func bootstrapBackgroundAgent() async {
+    private func bootstrapBackgroundAgent(forceRestart: Bool = false) async {
+        guard settings.agentRuntimeMode == .background else { return }
+        guard !bootstrapInFlight else { return }
+        bootstrapInFlight = true
+        defer { bootstrapInFlight = false }
+
         let status = await LoginItemWorker.shared.status(.backgroundAgent)
         guard !Task.isCancelled else { return }
         switch status {
         case .enabled:
-            if !DaemonLauncher.isRunning() {
+            if !forceRestart, !DaemonLauncher.isRunning() {
                 // A daemon may be in the middle of launchd's RunAtLoad start;
                 // its pid file appears before the control socket.
                 if DaemonLauncher.daemonPID() != nil {
                     try? await Task.sleep(for: .milliseconds(800))
                 }
             }
-            if !DaemonLauncher.isRunning() {
+            if forceRestart || !DaemonLauncher.isRunning() {
                 _ = await setBackgroundAgentRegistered(false)
+                if forceRestart {
+                    // Unregistering is the sandbox-allowed way to stop a
+                    // stale LaunchAgent that rejected our control channel.
+                    await DaemonLauncher.waitUntilStopped(timeout: 2)
+                }
                 guard !Task.isCancelled else { return }
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
@@ -509,7 +653,7 @@ final class AppModel {
             break
         }
 
-        let deadline = Date().addingTimeInterval(8)
+        let deadline = Date().addingTimeInterval(10)
         while Date() < deadline, !control.connected {
             guard !Task.isCancelled else { return }
             try? await Task.sleep(for: .milliseconds(200))
@@ -518,8 +662,87 @@ final class AppModel {
         if control.connected {
             usingDaemon = true
             daemonConnected = true
+            agentError = nil
+            setLoginItemError(nil, for: .backgroundAgent)
         } else {
-            agentError = control.lastError
+            agentError = control.lastError ?? L10n.t("后台 Agent 未运行。")
+            if DaemonLauncher.isRunning() {
+                // The socket is alive but we still could not complete a
+                // handshake; leave a note so the recovery path can retire it.
+                ClavisLog.agent.error("Background agent did not accept control handshake")
+            }
+        }
+        refreshAgentUnavailable()
+    }
+
+    /// User-initiated retry from the menu bar unavailable banner or Settings.
+    func retryAgent() {
+        switch settings.agentRuntimeMode {
+        case .inApp:
+            Task { [weak self] in
+                await self?.enterInAppRuntime()
+            }
+        case .background:
+            if settings.agentEnabled {
+                scheduleBackgroundAgentRecovery(delay: 0)
+            } else {
+                refreshAgentUnavailable()
+            }
+        }
+    }
+
+    /// Re-bootstrap a background daemon after it exits or rejects the channel.
+    /// This is what makes a newly installed app pick up a fresh daemon without
+    /// requiring a logout or a manual toggle in System Settings.
+    private func scheduleBackgroundAgentRecovery(delay: TimeInterval = 1.5) {
+        recoveryTask?.cancel()
+        recoveryTask = Task { [weak self] in
+            if delay > 0 {
+                do {
+                    try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                } catch {
+                    return
+                }
+            }
+            guard !Task.isCancelled, let self else { return }
+            guard self.settings.agentRuntimeMode == .background,
+                  self.settings.agentEnabled,
+                  !self.control.connected else { return }
+            let stale = DaemonLauncher.retireStaleDaemonIfNeeded(
+                force: self.control.lastPeerRejected
+            )
+            if stale {
+                await DaemonLauncher.waitUntilStopped(timeout: 1)
+                guard !Task.isCancelled else { return }
+            }
+            await self.bootstrapBackgroundAgent(forceRestart: stale || self.control.lastPeerRejected)
+        }
+    }
+
+    func quitApplication() {
+        NSApp.terminate(nil)
+    }
+
+    func quitEverything() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let sent = (self.usingDaemon && self.daemonConnected)
+                ? self.control.send(ControlMessage(kind: .shutdown))
+                : false
+            if sent {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            } else {
+                // The control channel may be reconnecting or rejected. App
+                // Sandbox can deny kill(2), so fall back to unregistering
+                // Clavis's own login item, which also stops the LaunchAgent.
+                DaemonLauncher.requestShutdown()
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                if DaemonLauncher.isRunning() || DaemonLauncher.daemonPID() != nil {
+                    _ = await self.setBackgroundAgentRegistered(false)
+                    await DaemonLauncher.waitUntilStopped(timeout: 1)
+                }
+            }
+            NSApp.terminate(nil)
         }
     }
 
@@ -553,16 +776,25 @@ final class AppModel {
     }
 
     private func applyDaemonSettings() {
-        if localServer != nil {
-            // The daemon owns the socket once it is reachable.
-            stopLocalAgent()
-        }
         usingDaemon = true
         daemonConnected = true
+        if localServer != nil {
+            // The daemon owns the socket once it is reachable. Keep the
+            // effective running flag aligned with the daemon status instead of
+            // letting stopLocalAgent() briefly mark the agent stopped.
+            stopLocalAgent(keepRunningState: true)
+        }
+        // The daemon will confirm with `.status`; start optimistically so the
+        // handover does not flash an unavailable warning while the local
+        // server releases the socket and the daemon starts listening.
+        agentRunning = settings.agentEnabled
+        lastDaemonAgentRunning = settings.agentEnabled
         agentError = nil
+        setLoginItemError(nil, for: .backgroundAgent)
         control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
         control.send(ControlMessage(kind: .reloadKeys))
         control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled))
+        refreshAgentUnavailable()
     }
 
     func startAgent() {
@@ -636,10 +868,12 @@ final class AppModel {
         }
     }
 
-    private func stopLocalAgent() {
+    private func stopLocalAgent(keepRunningState: Bool = false) {
         localServer?.stop()
         localServer = nil
-        agentRunning = false
+        if !keepRunningState {
+            agentRunning = false
+        }
         Task { await audit.append(AuditEvent(kind: .agentStopped, detail: L10n.t("应用内临时 Agent 已停止"))) }
     }
 
@@ -664,6 +898,7 @@ final class AppModel {
         if appliedRuntimeMode != settings.agentRuntimeMode {
             appliedRuntimeMode = settings.agentRuntimeMode
             scheduleRuntimeModeChange()
+            refreshAgentUnavailable()
             return
         }
 
@@ -671,12 +906,14 @@ final class AppModel {
             _ = control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
             if control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled)) {
                 agentRunning = settings.agentEnabled
+                lastDaemonAgentRunning = settings.agentEnabled
             }
         } else if settings.agentEnabled, localServer == nil {
             startLocalAgent()
         } else if !settings.agentEnabled, localServer != nil {
             stopLocalAgent()
         }
+        refreshAgentUnavailable()
     }
 
     private func scheduleRuntimeModeChange() {
@@ -738,7 +975,9 @@ final class AppModel {
         case .status:
             usingDaemon = true
             daemonConnected = true
+            daemonBuild = message.daemonBuild
             if let running = message.agentRunning {
+                lastDaemonAgentRunning = running
                 // During the handover the daemon briefly reports “not
                 // listening” before the in-process server releases the
                 // socket. Keep the UI stable while the local server still
@@ -753,6 +992,7 @@ final class AppModel {
                 }
                 self.locked = locked
             }
+            refreshAgentUnavailable()
 
         case .signRequest:
             guard let request = message.request else { return }
@@ -810,11 +1050,14 @@ final class AppModel {
         if let key = NSApp.keyWindow, key.attachedSheet != nil { return false }
         // “Quit after use” must never stop the last running agent. If the
         // separate background agent does not own the socket, keep this UI
-        // process alive so the in-process agent continues serving SSH.
+        // process alive so the in-process agent continues serving SSH. When
+        // the agent is completely unavailable, keep the menu bar (and its
+        // quit controls) visible instead of disappearing.
         return Self.allowsAutoQuit(
             agentEnabled: settings.agentEnabled,
             usingDaemon: usingDaemon,
-            daemonConnected: daemonConnected
+            daemonConnected: daemonConnected,
+            agentUnavailable: agentUnavailable
         )
     }
 
@@ -823,9 +1066,10 @@ final class AppModel {
     nonisolated static func allowsAutoQuit(
         agentEnabled: Bool,
         usingDaemon: Bool,
-        daemonConnected: Bool
+        daemonConnected: Bool,
+        agentUnavailable: Bool = false
     ) -> Bool {
-        !agentEnabled || (usingDaemon && daemonConnected)
+        !agentEnabled || (!agentUnavailable && usingDaemon && daemonConnected)
     }
 
     /// Closing the last window only ends the UI process when the menu bar is

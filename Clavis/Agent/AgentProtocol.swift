@@ -286,6 +286,25 @@ enum ClientIdentityResolver {
         return path.isEmpty ? nil : path
     }
 
+    /// Kernel process start time from the process table.
+    static func processStartTime(pid: pid_t) -> Date? {
+        guard pid > 0 else { return nil }
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: CChar.self, capacity: size) {
+                sysctl(&mib, UInt32(mib.count), $0, &size, nil, 0)
+            }
+        }
+        guard result == 0, size > 0 else { return nil }
+        let start = info.kp_proc.p_starttime
+        guard start.tv_sec > 0 || start.tv_usec > 0 else { return nil }
+        return Date(
+            timeIntervalSince1970: TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000
+        )
+    }
+
     /// Only the Clavis process itself may drive the control channel.
     ///
     /// The UI and the background agent are the same signed executable. Their
@@ -317,30 +336,54 @@ enum ClientIdentityResolver {
         return peerPath == ownPath
     }
 
-    /// True when a *rejected* control peer still looks like another copy of
-    /// Clavis. App Sandbox can hide the code signature of a copy outside this
-    /// app's container (`signingIdentifier == nil`), so the bundle layout is
-    /// the only remaining signal. Such a peer is never granted control, but
-    /// the daemon should step aside so the copy the user just launched can
-    /// start its own agent. Worst case a local process can ask for a restart.
+    /// True when a *rejected* control peer still looks like another copy or
+    /// another build of Clavis. App Sandbox can hide the code signature of a
+    /// copy outside this app's container (`signingIdentifier == nil`), so the
+    /// bundle layout is the only remaining signal. Such a peer is never granted
+    /// control, but the daemon should step aside so the copy the user just
+    /// launched can start its own agent. Worst case a local process can ask for
+    /// a restart.
+    ///
+    /// An in-place update keeps the executable path unchanged, so a same-path
+    /// peer from another build is only distinguishable by its code directory
+    /// hash. That mismatch must still retire the old daemon; otherwise the new
+    /// UI can never hand over to a fresh daemon after an upgrade.
     static func looksLikeStaleClavisPeer(_ identity: ClientIdentity?) -> Bool {
+        isStaleClavisPeer(
+            identity,
+            ownPath: canonicalPath(Bundle.main.executableURL),
+            ownHash: ownCodeHash,
+            bundleIdentifier: Bundle.main.bundleIdentifier
+        )
+    }
+
+    static func isStaleClavisPeer(
+        _ identity: ClientIdentity?,
+        ownPath: String?,
+        ownHash: Data?,
+        bundleIdentifier: String?
+    ) -> Bool {
         guard let identity, !identity.executablePath.isEmpty else { return false }
-        let peerPath = URL(fileURLWithPath: identity.executablePath)
-            .resolvingSymlinksInPath()
-            .standardizedFileURL
-            .path
-        if let ownPath = Bundle.main.executableURL?
-            .resolvingSymlinksInPath()
-            .standardizedFileURL
-            .path,
-           peerPath == ownPath {
-            return false
-        }
+        let peerPath = canonicalPath(identity.executablePath)
         guard peerPath.hasSuffix("/Contents/MacOS/Clavis") else { return false }
         if let signing = identity.signingIdentifier {
-            return signing == Bundle.main.bundleIdentifier
+            guard let bundleIdentifier, signing == bundleIdentifier else { return false }
+        }
+        if let ownPath, peerPath == canonicalPath(ownPath) {
+            // Same executable path: only a different code hash proves this is
+            // an older build mapped into memory after an in-place update.
+            guard let peerHash = identity.codeHash, let ownHash else { return false }
+            return peerHash != ownHash
         }
         return true
+    }
+
+    private static func canonicalPath(_ url: URL?) -> String? {
+        url?.resolvingSymlinksInPath().standardizedFileURL.path
+    }
+
+    private static func canonicalPath(_ path: String) -> String {
+        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     /// The current process's code directory hash, used to authenticate the

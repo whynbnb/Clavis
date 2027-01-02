@@ -126,6 +126,95 @@ final class MenuBarAndControlTests: XCTestCase {
         ))
     }
 
+    func testUnavailableAgentForcesMenuBarVisible() {
+        // Completely unavailable must stay visible even when the lock
+        // reminder is off and the mode would normally hide the icon.
+        XCTAssertTrue(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: false,
+            authenticationRequired: false,
+            unavailable: true
+        ))
+        XCTAssertTrue(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: true,
+            authenticationRequired: false,
+            unavailable: true
+        ))
+        XCTAssertFalse(MenuBarState.isVisible(
+            inserted: false,
+            locked: false,
+            keepsVisibleWhenLocked: false,
+            authenticationRequired: false,
+            unavailable: false
+        ))
+        XCTAssertEqual(
+            MenuBarController.statusSymbolName(
+                agentRunning: true,
+                locked: false,
+                authenticationRequired: false,
+                unavailable: true
+            ),
+            "circle.slash"
+        )
+        XCTAssertEqual(
+            MenuBarController.statusDescription(
+                locked: false,
+                authenticationRequired: false,
+                unavailable: true
+            ),
+            L10n.t("Clavis：Agent 不可用")
+        )
+    }
+
+    func testAgentAvailabilityPolicy() {
+        // Before backend startup completes there is no failure banner yet.
+        XCTAssertFalse(AppModel.isAgentUnavailable(
+            backendStarted: false,
+            agentEnabled: true,
+            agentRunning: false
+        ))
+        // Intentionally stopped is not an availability failure.
+        XCTAssertFalse(AppModel.isAgentUnavailable(
+            backendStarted: true,
+            agentEnabled: false,
+            agentRunning: false
+        ))
+        XCTAssertFalse(AppModel.isAgentUnavailable(
+            backendStarted: true,
+            agentEnabled: true,
+            agentRunning: true
+        ))
+        XCTAssertTrue(AppModel.isAgentUnavailable(
+            backendStarted: true,
+            agentEnabled: true,
+            agentRunning: false
+        ))
+    }
+
+    func testStaleDaemonBuildDetection() {
+        XCTAssertTrue(DaemonLauncher.isStaleBuild(recorded: "1.4|4|abc", current: "1.4|5|def"))
+        XCTAssertFalse(DaemonLauncher.isStaleBuild(recorded: "1.4|5|abc", current: "1.4|5|abc"))
+        // Older daemons did not write a build file; other checks handle them.
+        XCTAssertFalse(DaemonLauncher.isStaleBuild(recorded: nil, current: "1.4|5|abc"))
+
+        XCTAssertTrue(AppModel.isCurrentDaemonBuild(
+            reported: "1.4|5|abc",
+            current: "1.4|5|abc"
+        ))
+        XCTAssertFalse(AppModel.isCurrentDaemonBuild(
+            reported: "1.4|4|old",
+            current: "1.4|5|abc"
+        ))
+        // A daemon that does not report its build predates build reporting.
+        XCTAssertFalse(AppModel.isCurrentDaemonBuild(
+            reported: nil,
+            current: "1.4|5|abc"
+        ))
+    }
+
     @MainActor
     func testUnauthenticatedReminderKeepsMenuBarVisible() {
         XCTAssertTrue(MenuBarState.isVisible(
@@ -217,6 +306,14 @@ final class MenuBarAndControlTests: XCTestCase {
             agentEnabled: false,
             usingDaemon: false,
             daemonConnected: false
+        ))
+        // Never auto-quit away the menu bar while the agent is unavailable:
+        // the icon carries the failure notice and quit controls.
+        XCTAssertFalse(AppModel.allowsAutoQuit(
+            agentEnabled: true,
+            usingDaemon: true,
+            daemonConnected: true,
+            agentUnavailable: true
         ))
     }
 

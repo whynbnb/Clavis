@@ -136,7 +136,7 @@ final class AgentProtocolTests: XCTestCase {
             )
         }
 
-        // The daemon itself (same executable path) is never “stale”.
+        // The daemon itself (same executable path, same build) is never “stale”.
         XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(
             identity(path: ownPath, signing: bundleID)
         ))
@@ -157,6 +157,72 @@ final class AgentProtocolTests: XCTestCase {
             identity(path: "/usr/bin/curl", signing: nil)
         ))
         XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(nil))
+    }
+
+    func testInPlaceUpgradeSamePathIsDetectedByBuildHash() {
+        let path = "/Applications/Clavis.app/Contents/MacOS/Clavis"
+        let bundleID = "me.whynbnb.Clavis"
+        let oldBuild = ClientIdentity(
+            pid: 42,
+            uid: getuid(),
+            executablePath: path,
+            signingIdentifier: bundleID,
+            teamIdentifier: "N92PMG7782",
+            codeHash: Data([1, 1, 1])
+        )
+        let newBuild = ClientIdentity(
+            pid: 43,
+            uid: getuid(),
+            executablePath: path,
+            signingIdentifier: bundleID,
+            teamIdentifier: "N92PMG7782",
+            codeHash: Data([2, 2, 2])
+        )
+        // Same path, different code hash: the old daemon must step aside after
+        // the app was replaced in place.
+        XCTAssertTrue(ClientIdentityResolver.isStaleClavisPeer(
+            oldBuild,
+            ownPath: path,
+            ownHash: Data([2, 2, 2]),
+            bundleIdentifier: bundleID
+        ))
+        // Same path and same build stays.
+        XCTAssertFalse(ClientIdentityResolver.isStaleClavisPeer(
+            newBuild,
+            ownPath: path,
+            ownHash: Data([2, 2, 2]),
+            bundleIdentifier: bundleID
+        ))
+        // Without hashes we cannot prove the same-path process is stale.
+        let unreadable = ClientIdentity(
+            pid: 42,
+            uid: getuid(),
+            executablePath: path,
+            signingIdentifier: bundleID,
+            teamIdentifier: nil,
+            codeHash: nil
+        )
+        XCTAssertFalse(ClientIdentityResolver.isStaleClavisPeer(
+            unreadable,
+            ownPath: path,
+            ownHash: Data([2, 2, 2]),
+            bundleIdentifier: bundleID
+        ))
+        // A different signing identifier is never treated as Clavis.
+        let otherApp = ClientIdentity(
+            pid: 44,
+            uid: getuid(),
+            executablePath: path,
+            signingIdentifier: "com.example.other",
+            teamIdentifier: nil,
+            codeHash: Data([3])
+        )
+        XCTAssertFalse(ClientIdentityResolver.isStaleClavisPeer(
+            otherApp,
+            ownPath: "/tmp/Clavis.app/Contents/MacOS/Clavis",
+            ownHash: Data([2]),
+            bundleIdentifier: bundleID
+        ))
     }
 
     func testClientOriginChainAndSigningDetail() {

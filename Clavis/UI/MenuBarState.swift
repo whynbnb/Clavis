@@ -24,17 +24,26 @@ final class MenuBarState {
     /// explicit user authorization. No password prompt is shown for this; the
     /// icon/banner tell the user to trigger 认证 themselves.
     private(set) var authenticationRequired = false
+    /// Both the background agent and the in-process fallback are unable to
+    /// serve signing while the user expects an agent. The menu bar icon is
+    /// forced visible so the failure and a way to quit are always reachable.
+    private(set) var unavailable = false
 
     private var needsAttention: Bool { isLocked || authenticationRequired }
+    private var pinnedByAttention: Bool {
+        unavailable || (needsAttention && keepsVisibleWhenLocked)
+    }
 
-    /// The icon is shown when the current mode wants it, or while the agent is
-    /// locked / unauthenticated and the reminder setting is on.
+    /// The icon is shown when the current mode wants it, while the agent is
+    /// locked / unauthenticated and the reminder setting is on, or whenever
+    /// the agent is completely unavailable.
     var isVisible: Bool {
         Self.isVisible(
             inserted: isInserted,
             locked: isLocked,
             keepsVisibleWhenLocked: keepsVisibleWhenLocked,
-            authenticationRequired: authenticationRequired
+            authenticationRequired: authenticationRequired,
+            unavailable: unavailable
         )
     }
 
@@ -42,9 +51,12 @@ final class MenuBarState {
         inserted: Bool,
         locked: Bool,
         keepsVisibleWhenLocked: Bool,
-        authenticationRequired: Bool = false
+        authenticationRequired: Bool = false,
+        unavailable: Bool = false
     ) -> Bool {
-        inserted || ((locked || authenticationRequired) && keepsVisibleWhenLocked)
+        unavailable
+            || inserted
+            || ((locked || authenticationRequired) && keepsVisibleWhenLocked)
     }
 
     /// Supplied by AppModel: true when it is safe to terminate the UI process.
@@ -72,12 +84,17 @@ final class MenuBarState {
             isInserted = true
             return
         }
+        if unavailable {
+            hideTask?.cancel()
+            hideTask = nil
+            return
+        }
         // Changing the lock reminder while the agent is locked or
         // unauthenticated takes effect immediately: pin the icon without
         // inserting it, or restore the normal hide/quit timer when the
         // reminder is turned off.
         if reminderChanged, needsAttention {
-            if keepsVisibleWhenLocked {
+            if pinnedByAttention {
                 hideTask?.cancel()
                 hideTask = nil
             } else {
@@ -112,9 +129,16 @@ final class MenuBarState {
         updateAttentionReminder()
     }
 
+    /// Called by AppModel when neither the background agent nor the in-process
+    /// fallback can serve signing.
+    func setUnavailable(_ unavailable: Bool) {
+        guard self.unavailable != unavailable else { return }
+        self.unavailable = unavailable
+        updateAttentionReminder()
+    }
+
     private func updateAttentionReminder() {
-        guard keepsVisibleWhenLocked else { return }
-        if needsAttention {
+        if pinnedByAttention {
             // Pause any pending hide or auto-quit so the reminder cannot
             // disappear (or terminate the interface) while attention is needed.
             hideTask?.cancel()
@@ -178,8 +202,9 @@ final class MenuBarState {
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
             // The reminder owns visibility now; setLocked(false) /
-            // setAuthenticationRequired(false) resumes this schedule.
-            guard !(self.needsAttention && self.keepsVisibleWhenLocked) else { return }
+            // setAuthenticationRequired(false) / setUnavailable(false)
+            // resumes this schedule.
+            guard !self.pinnedByAttention else { return }
             guard !self.menuOpen, self.pendingCount == 0 else {
                 self.scheduleIdle()
                 return

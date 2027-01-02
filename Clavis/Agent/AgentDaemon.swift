@@ -63,11 +63,19 @@ enum DaemonLock {
             [.posixPermissions: 0o600],
             ofItemAtPath: AppPaths.daemonPIDURL.path
         )
+        if let identity = DaemonLauncher.currentBuildIdentity {
+            try? identity.write(to: AppPaths.daemonBuildURL, atomically: true, encoding: .utf8)
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600],
+                ofItemAtPath: AppPaths.daemonBuildURL.path
+            )
+        }
         return true
     }
 
     static func release() {
         try? FileManager.default.removeItem(at: AppPaths.daemonPIDURL)
+        try? FileManager.default.removeItem(at: AppPaths.daemonBuildURL)
     }
 }
 
@@ -385,7 +393,8 @@ final class AgentDaemon {
             ControlMessage(
                 kind: .status,
                 agentRunning: server != nil,
-                locked: locked
+                locked: locked,
+                daemonBuild: DaemonLauncher.currentBuildIdentity
             )
         )
     }

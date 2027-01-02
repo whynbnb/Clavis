@@ -41,6 +41,9 @@ struct ControlMessage: Codable, Sendable {
     var message: String?
     var enabled: Bool?
     var snapshot: SettingsSnapshot?
+    /// Build identity reported by the daemon so a newly installed app can
+    /// replace a daemon left over from an older build.
+    var daemonBuild: String?
 
     init(
         kind: Kind,
@@ -56,7 +59,8 @@ struct ControlMessage: Codable, Sendable {
         detail: String? = nil,
         message: String? = nil,
         enabled: Bool? = nil,
-        snapshot: SettingsSnapshot? = nil
+        snapshot: SettingsSnapshot? = nil,
+        daemonBuild: String? = nil
     ) {
         self.kind = kind
         self.role = role
@@ -72,6 +76,7 @@ struct ControlMessage: Codable, Sendable {
         self.message = message
         self.enabled = enabled
         self.snapshot = snapshot
+        self.daemonBuild = daemonBuild
     }
 }
 
@@ -436,6 +441,10 @@ final class ControlServer: @unchecked Sendable {
 final class ControlClient {
     private(set) var connected = false
     private(set) var lastError: String?
+    /// True when the peer accepted the socket and then closed it without the
+    /// `.status` handshake reply. A healthy daemon always replies, so this
+    /// means the listener is another copy/build that rejected this UI.
+    @ObservationIgnored private(set) var lastPeerRejected = false
 
     @ObservationIgnored var onMessage: (@MainActor (ControlMessage) -> Void)?
     @ObservationIgnored var onConnect: (@MainActor () -> Void)?
@@ -452,6 +461,7 @@ final class ControlClient {
     @discardableResult
     func connect(timeout: TimeInterval = 3) async -> Bool {
         autoReconnect = false
+        lastPeerRejected = false
         disconnect(reconnect: false)
         let deadline = Date().addingTimeInterval(max(timeout, 0.1))
         while Date() < deadline {
@@ -536,10 +546,14 @@ final class ControlClient {
                 Task { @MainActor in
                     guard let self, self.channelToken == token else { return }
                     let wasConnected = self.connected
+                    let rejectedHandshake = self.handshakeContinuation != nil
                     self.channel = nil
                     self.channelToken = nil
                     self.connected = false
                     self.resolveHandshake(false)
+                    if rejectedHandshake {
+                        self.lastPeerRejected = true
+                    }
                     if wasConnected {
                         self.onDisconnect?()
                     }
@@ -577,6 +591,9 @@ final class ControlClient {
     private func resolveHandshake(_ success: Bool) {
         handshakeTimeout?.cancel()
         handshakeTimeout = nil
+        if success {
+            lastPeerRejected = false
+        }
         guard let continuation = handshakeContinuation else { return }
         handshakeContinuation = nil
         continuation.resume(returning: success)
@@ -621,13 +638,41 @@ enum DaemonLauncher {
         UnixSocketAddress.isAlive(path: AppPaths.controlSocketURL.path)
     }
 
+    /// Version + build + code directory hash of this app. The daemon writes it
+    /// next to its pid file so a later app launch can tell whether the running
+    /// daemon came from the current bundle or from a build replaced in place.
+    static var currentBuildIdentity: String? {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        guard let hash = ClientIdentityResolver.ownCodeHash, !hash.isEmpty else {
+            let fallback = "\(version)|\(build)"
+            return fallback == "|" ? nil : fallback
+        }
+        let hex = hash.map { String(format: "%02x", $0) }.joined()
+        return "\(version)|\(build)|\(hex)"
+    }
+
+    nonisolated static func isStaleBuild(recorded: String?, current: String?) -> Bool {
+        guard let recorded, let current else { return false }
+        return recorded != current
+    }
+
+    /// Wait for the stale daemon to release its sockets, pid file, and lock
+    /// before starting a new daemon. Launching too early makes the replacement
+    /// fail to acquire `DaemonLock` and exit successfully, after which launchd
+    /// will not retry it.
     /// A daemon from another copy or build of Clavis can hold the control and
     /// agent sockets. It has the same bundle identifier, so it is safe to ask
     /// it to stop and let the current app start its own agent. Only same-user
-    /// Clavis processes are eligible, and a daemon running from this exact
-    /// executable path is left alone.
+    /// Clavis processes are eligible.
+    ///
+    /// An in-place upgrade replaces the bundle while the old daemon keeps
+    /// running from the same executable path, so a path comparison alone cannot
+    /// detect it. The recorded build identity, a mismatched code hash, a
+    /// process that predates the current executable, or a rejected control
+    /// handshake (`force`) all identify the old daemon.
     @discardableResult
-    static func retireStaleDaemonIfNeeded() -> Bool {
+    static func retireStaleDaemonIfNeeded(force: Bool = false) -> Bool {
         guard let pid = daemonPID(), pid != getpid() else {
             ClavisLog.agent.info("retire: no daemon pid file")
             return false
@@ -640,35 +685,79 @@ enum DaemonLauncher {
             .resolvingSymlinksInPath()
             .standardizedFileURL
             .path
-        guard peerPath.hasSuffix("/Contents/MacOS/Clavis"),
-              let ownPath = Bundle.main.executableURL?
-                .resolvingSymlinksInPath()
-                .standardizedFileURL
-                .path,
-              peerPath != ownPath else {
+        guard let ownPath = Bundle.main.executableURL?
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path,
+              peerPath.hasSuffix("/Contents/MacOS/Clavis"),
+              let identity = ClientIdentityResolver.resolve(pid: pid) else {
             ClavisLog.agent.info("retire: skip pid=\(pid) path=\(peerPath, privacy: .public)")
             return false
         }
-        // If the signature can be read, make sure this is really a copy of
-        // Clavis and not an unrelated process that happens to use the name.
-        if let identity = ClientIdentityResolver.resolve(pid: pid),
-           let signing = identity.signingIdentifier,
+        // If the signature can be read, make sure this is really Clavis and
+        // not an unrelated process that happens to use the name.
+        if let signing = identity.signingIdentifier,
            signing != Bundle.main.bundleIdentifier {
             ClavisLog.agent.info("retire: wrong signing id \(signing, privacy: .public)")
             return false
         }
-        kill(pid, SIGTERM)
-        ClavisLog.agent.info("Asked stale agent daemon \(pid) to stop")
+
+        let samePath = peerPath == ownPath
+        let recorded = try? String(contentsOf: AppPaths.daemonBuildURL, encoding: .utf8)
+        let staleBuild = isStaleBuild(recorded: recorded, current: currentBuildIdentity)
+        let staleHash = samePath && ClientIdentityResolver.isStaleClavisPeer(
+            identity,
+            ownPath: ownPath,
+            ownHash: ClientIdentityResolver.ownCodeHash,
+            bundleIdentifier: Bundle.main.bundleIdentifier
+        )
+        let staleExecutable: Bool = {
+            guard samePath,
+                  let start = ClientIdentityResolver.processStartTime(pid: pid),
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: ownPath),
+                  let modified = attributes[.modificationDate] as? Date else {
+                return false
+            }
+            return start.addingTimeInterval(1) < modified
+        }()
+        let stale = !samePath || staleBuild || staleHash || staleExecutable || force
+        guard stale else {
+            ClavisLog.agent.info("retire: current daemon pid=\(pid)")
+            return false
+        }
+        let signaled = terminateDaemon(pid: pid)
+        ClavisLog.agent.info(
+            "Stale agent daemon \(pid) detected (build=\(staleBuild) hash=\(staleHash) old=\(staleExecutable) force=\(force) signaled=\(signaled))"
+        )
+        // Report “stale detected”, not “successfully signaled”: App Sandbox
+        // denies kill(2) to another process, so the caller lets SMAppService
+        // unregister/register stop and replace the daemon instead.
         return true
     }
 
-    /// Wait for the stale daemon to release the sockets before starting an
-    /// in-process agent. The old process also retires itself when it rejects
-    /// the control handshake, but that happens slightly after the connect.
+    /// App Sandbox denies `kill(2)` to another process even when it is the
+    /// same app's LaunchAgent. The caller replaces a stale daemon through
+    /// SMAppService unregister/register when this returns false.
+    static func terminateDaemon(pid: pid_t) -> Bool {
+        if kill(pid, SIGTERM) == 0 {
+            return true
+        }
+        ClavisLog.agent.error("kill(\(pid), SIGTERM) failed: errno \(errno)")
+        return false
+    }
+
+    /// Wait for the stale daemon to release its sockets, pid file, and lock
+    /// before starting a new daemon. Launching too early makes the replacement
+    /// fail to acquire `DaemonLock` and exit successfully, after which launchd
+    /// will not retry it.
     static func waitUntilStopped(timeout: TimeInterval) async {
         let deadline = Date().addingTimeInterval(max(timeout, 0))
         while Date() < deadline {
-            if !isRunning() { return }
+            if !isRunning(), daemonPID() == nil {
+                // Give the process a moment to close its flock descriptor.
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                return
+            }
             do {
                 try await Task.sleep(nanoseconds: 100_000_000)
             } catch {
@@ -701,8 +790,8 @@ enum DaemonLauncher {
             // Without a readable executable path we cannot verify the pid.
             return
         }
-        if kill(pid, SIGTERM) != 0 {
-            ClavisLog.agent.error("Could not stop agent daemon \(pid): errno \(errno)")
+        if !terminateDaemon(pid: pid) {
+            ClavisLog.agent.error("Could not stop agent daemon \(pid)")
         }
     }
 

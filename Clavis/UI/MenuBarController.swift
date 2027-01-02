@@ -56,6 +56,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             apply(isVisible: MenuBarState.shared.isVisible,
                   pending: MenuBarState.shared.pendingCount,
                   agentRunning: model.agentRunning,
+                  agentUnavailable: model.agentUnavailable,
                   locked: model.locked,
                   authenticationRequired: model.authenticationRequired)
         } onChange: { [weak self] in
@@ -66,9 +67,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     nonisolated static func statusSymbolName(
         agentRunning: Bool,
         locked: Bool,
-        authenticationRequired: Bool
+        authenticationRequired: Bool,
+        unavailable: Bool = false
     ) -> String {
-        if !agentRunning { return "circle.slash" }
+        if unavailable || !agentRunning { return "circle.slash" }
         if authenticationRequired { return "key.slash.fill" }
         if locked { return "exclamationmark.lock.fill" }
         return "key.horizontal.fill"
@@ -76,8 +78,12 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     nonisolated static func statusDescription(
         locked: Bool,
-        authenticationRequired: Bool
+        authenticationRequired: Bool,
+        unavailable: Bool = false
     ) -> String {
+        if unavailable {
+            return L10n.t("Clavis：Agent 不可用")
+        }
         if authenticationRequired {
             return L10n.t("Clavis：未认证，需要授权钥匙串访问")
         }
@@ -91,13 +97,15 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         isVisible: Bool,
         pending: Int,
         agentRunning: Bool,
+        agentUnavailable: Bool,
         locked: Bool,
         authenticationRequired: Bool
     ) {
         statusItem.isVisible = isVisible
         statusItem.button?.toolTip = Self.statusDescription(
             locked: locked,
-            authenticationRequired: authenticationRequired
+            authenticationRequired: authenticationRequired,
+            unavailable: agentUnavailable
         )
         guard isVisible else {
             closePopover()
@@ -105,6 +113,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         }
         statusItem.button?.image = statusImage(
             agentRunning: agentRunning,
+            agentUnavailable: agentUnavailable,
             locked: locked,
             authenticationRequired: authenticationRequired,
             pending: pending
@@ -113,6 +122,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     private func statusImage(
         agentRunning: Bool,
+        agentUnavailable: Bool,
         locked: Bool,
         authenticationRequired: Bool,
         pending: Int
@@ -120,13 +130,17 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         let symbolName = Self.statusSymbolName(
             agentRunning: agentRunning,
             locked: locked,
-            authenticationRequired: authenticationRequired
+            authenticationRequired: authenticationRequired,
+            unavailable: agentUnavailable
         )
         let description = Self.statusDescription(
             locked: locked,
-            authenticationRequired: authenticationRequired
+            authenticationRequired: authenticationRequired,
+            unavailable: agentUnavailable
         )
-        let fallbackName = authenticationRequired ? "key.slash" : "key.horizontal.fill"
+        let fallbackName = agentUnavailable
+            ? "circle.slash"
+            : (authenticationRequired ? "key.slash" : "key.horizontal.fill")
         let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: description)
             ?? NSImage(systemSymbolName: fallbackName, accessibilityDescription: description)
             ?? NSImage(size: NSSize(width: 18, height: 18))
@@ -222,6 +236,13 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         let menu = NSMenu()
         menu.appearance = model.settings.appTheme.appearance
 
+        if model.agentUnavailable {
+            menu.addItem(menuItem(
+                L10n.t("重试启动 Agent"),
+                action: #selector(retryAgent)
+            ))
+            menu.addItem(.separator())
+        }
         if model.authenticationRequired {
             menu.addItem(menuItem(
                 L10n.t("认证钥匙串访问…"),
@@ -326,6 +347,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         }
     }
 
+    @objc private func retryAgent() {
+        model.retryAgent()
+    }
+
     @objc private func toggleEnabled() {
         model.setAgentEnabled(!model.settings.agentEnabled)
     }
@@ -367,20 +392,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func quitApp() {
-        NSApp.terminate(nil)
+        model.quitApplication()
     }
 
     @objc private func quitEverything() {
-        if model.daemonConnected {
-            model.control.send(ControlMessage(kind: .shutdown))
-        } else {
-            // The control channel may be reconnecting; do not leave the agent
-            // running after the user chose “quit everything”.
-            DaemonLauncher.requestShutdown()
-        }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 200_000_000)
-            NSApp.terminate(nil)
-        }
+        model.quitEverything()
     }
 }

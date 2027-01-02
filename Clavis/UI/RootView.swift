@@ -69,7 +69,7 @@ struct RootView: View {
                 Divider()
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(model.agentRunning ? Color.green : Color.secondary)
+                        .fill(model.agentUnavailable ? Color.red : (model.agentRunning ? Color.green : Color.secondary))
                         .frame(width: 7, height: 7)
                     Text(agentStatusSummary)
                         .font(.caption)
@@ -93,6 +93,9 @@ struct RootView: View {
     /// keeps the agent alive, so the runtime mode is part of the status line.
     private var agentStatusSummary: String {
         let mode = model.settings.agentRuntimeMode.displayName
+        if model.agentUnavailable {
+            return "\(mode) · \(L10n.t("Agent 不可用"))"
+        }
         if !model.agentRunning {
             return "\(mode) · \(L10n.t("Agent 已停止"))"
         }
@@ -192,18 +195,20 @@ struct RootView: View {
     }
 
     private var statusTitle: String {
+        if model.agentUnavailable { return L10n.t("Agent 不可用") }
         if !model.agentRunning { return L10n.t("已停止") }
         if model.authenticationRequired { return L10n.t("未认证") }
         return model.locked ? L10n.t("已锁定") : L10n.t("受保护")
     }
 
     private var statusIcon: String {
-        if !model.agentRunning { return "circle.slash" }
+        if model.agentUnavailable || !model.agentRunning { return "circle.slash" }
         if model.authenticationRequired { return "key.slash.fill" }
         return model.locked ? "exclamationmark.lock.fill" : "lock.shield.fill"
     }
 
     private var statusColor: Color {
+        if model.agentUnavailable { return .red }
         if !model.agentRunning { return .secondary }
         return model.locked || model.authenticationRequired ? .orange : .green
     }

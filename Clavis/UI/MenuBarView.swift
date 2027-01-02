@@ -13,6 +13,11 @@ struct MenuBarView: View {
             header
             Divider()
 
+            if model.agentUnavailable {
+                unavailableBanner
+                Divider()
+            }
+
             if model.authenticationRequired {
                 unauthenticatedBanner
                 Divider()
@@ -48,6 +53,7 @@ struct MenuBarView: View {
 
     private var statusSubtitle: String {
         let mode = model.settings.agentRuntimeMode.displayName
+        if model.agentUnavailable { return "\(mode) · \(L10n.t("Agent 不可用"))" }
         if !model.agentRunning { return "\(mode) · \(L10n.t("Agent 已停止"))" }
         if model.authenticationRequired { return "\(mode) · \(L10n.t("未认证"))" }
         if model.locked { return "\(mode) · \(L10n.t("Agent 已锁定"))" }
@@ -58,6 +64,7 @@ struct MenuBarView: View {
     }
 
     private var headerSymbol: String {
+        if model.agentUnavailable { return "circle.slash" }
         if model.authenticationRequired { return "key.slash.fill" }
         if model.locked { return "exclamationmark.lock.fill" }
         return "key.horizontal.fill"
@@ -67,7 +74,11 @@ struct MenuBarView: View {
         HStack(spacing: 10) {
             Image(systemName: headerSymbol)
                 .font(.title2)
-                .foregroundStyle(model.locked || model.authenticationRequired ? .orange : Color.accentColor)
+                .foregroundStyle(
+                    model.agentUnavailable
+                        ? Color.red
+                        : (model.locked || model.authenticationRequired ? Color.orange : Color.accentColor)
+                )
             VStack(alignment: .leading, spacing: 2) {
                 Text("Clavis").font(.headline)
                 Text(statusSubtitle)
@@ -89,6 +100,45 @@ struct MenuBarView: View {
             .buttonStyle(.borderless)
             .font(.caption.weight(.medium))
         }
+    }
+
+    private var unavailableBanner: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("Agent 不可用"))
+                        .font(.callout.weight(.semibold))
+                    Text(model.agentUnavailableReason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 8) {
+                Button(L10n.t("重试")) {
+                    model.retryAgent()
+                }
+                .controlSize(.small)
+                .disabled(model.isBusy)
+                Spacer(minLength: 8)
+                Button(L10n.t("退出应用")) {
+                    model.quitApplication()
+                }
+                .controlSize(.small)
+                .help(L10n.t("只退出界面；后台 Agent 继续运行"))
+                Button(L10n.t("完全退出")) {
+                    model.quitEverything()
+                }
+                .controlSize(.small)
+                .tint(.red)
+                .help(L10n.t("退出界面并停止后台 Agent"))
+            }
+        }
+        .padding(10)
+        .background(.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var unauthenticatedBanner: some View {

@@ -18,6 +18,7 @@
 "3072 位（过渡）" = "3072 bits (Transition)";
 "4096 位" = "4096 bits";
 "4096 位（过渡）" = "4096 bits (Transition)";
+"Agent 不可用" = "Agent Unavailable";
 "Agent 会同时提供密钥和证书身份；服务器仍会校验证书、有效期与 CA 信任链。" = "The agent offers both the key and certificate identities; the server still validates the certificate, validity period, and CA trust chain.";
 "Agent 只在 Clavis 运行时工作。退出 Clavis 会停止签名；此模式不支持「关闭软件后继续运行」，也没有「用完自动退出」。" = "The agent runs only while Clavis is running. Quitting Clavis stops signing; this mode cannot keep running after the app closes and does not support “Quit After Use”.";
 "Agent 已停止" = "Agent Stopped";
@@ -41,6 +42,7 @@
 "Clavis 是一个本地优先的 SSH agent。它不包含遥测、更新检查或任何网络请求。" = "Clavis is a local-first SSH agent. It contains no telemetry, update checks, or network requests.";
 "Clavis 硬件密钥请求" = "Clavis Hardware Key Request";
 "Clavis 签名请求" = "Clavis Signature Request";
+"Clavis：Agent 不可用" = "Clavis: Agent unavailable";
 "Clavis：Agent 已锁定，需要解锁" = "Clavis: Agent locked, unlock required";
 "Clavis：未认证，需要授权钥匙串访问" = "Clavis: Not authenticated — keychain access required";
 "Data Protection Keychain：ACL 生效，支持 Secure Enclave。" = "Data Protection Keychain: ACLs are enforced and Secure Enclave is supported.";
@@ -293,6 +295,7 @@
 "后台 Agent 未连接：暂时保留 Clavis，连上后才会自动退出。" = "The background agent is not connected: Clavis stays open and quits after it connects.";
 "后台 Agent 正在等待你在系统设置的「登录项与扩展」中允许。" = "The background agent is waiting for you to allow Clavis in System Settings → Login Items & Extensions.";
 "后台 Agent 正在重连" = "Background agent reconnecting";
+"后台 Agent 没有运行，软件内备用 Agent 也未能启动。" = "The background agent is not running and the in-app fallback agent could not start.";
 "后台 Agent 由系统登录项启动，不打开窗口；登录时和打开 Clavis 时都会主动启动。" = "The background agent starts as a system login item without opening a window; it starts at login and whenever Clavis opens.";
 "后台 Agent 通过系统登录项独立启动，不打开窗口；切换后由系统管理。" = "The background agent starts independently as a system login item without opening a window; the system manages it after you toggle this.";
 "后台进程" = "Background Process";
@@ -726,6 +729,7 @@
 "路径：%@" = "Path: %@";
 "身份信息" = "Identity";
 "软件内 Agent 已停止" = "In-app agent stopped";
+"软件内 Agent 未能启动。" = "The in-app agent could not start.";
 "软件内 Agent 运行中" = "In-app agent running";
 "软件内运行" = "In-App";
 "软件内运行没有「关闭软件后继续运行」：退出 Clavis 会停止签名，也不支持「用完自动退出」。" = "In-app mode cannot keep running after Clavis quits: quitting stops signing, and “Quit After Use” is unavailable.";
@@ -796,6 +800,8 @@
 "重启后台 Agent，已建立的连接会短暂中断" = "Restart the background agent; active connections briefly drop.";
 "重启后生效；Remote-SSH 会读取 ~/.ssh/config。" = "Takes effect after a restart; Remote-SSH reads ~/.ssh/config.";
 "重启界面和后台 Agent" = "Restart the UI and the background agent";
+"重试" = "Retry";
+"重试启动 Agent" = "Retry Starting Agent";
 "锁定" = "Lock";
 "锁定 Agent" = "Lock Agent";
 "锁定或未认证时显示菜单栏图标" = "Show Menu Bar Icon When Locked or Not Authenticated";

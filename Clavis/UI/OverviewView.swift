@@ -73,19 +73,31 @@ struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Clavis SSH Agent")
                         .font(.system(size: 27, weight: .bold, design: .rounded))
-                    Text(model.agentRunning
-                         ? (model.locked
-                            ? L10n.t("所有签名已暂停。解锁后才能继续使用。")
-                            : L10n.t("正在保护你的 SSH 密钥。每次签名都由本机确认。"))
-                         : L10n.t("Agent 当前未运行。启动后客户端才能使用密钥。"))
+                    Text(model.agentUnavailable
+                         ? model.agentUnavailableReason
+                         : (model.agentRunning
+                            ? (model.locked
+                               ? L10n.t("所有签名已暂停。解锁后才能继续使用。")
+                               : L10n.t("正在保护你的 SSH 密钥。每次签名都由本机确认。"))
+                            : L10n.t("Agent 当前未运行。启动后客户端才能使用密钥。")))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
-                        Label(model.agentRunning ? L10n.t("运行中") : L10n.t("已停止"),
-                              systemImage: model.agentRunning ? "bolt.fill" : "pause.fill")
+                        Label(
+                            model.agentUnavailable
+                                ? L10n.t("Agent 不可用")
+                                : (model.agentRunning ? L10n.t("运行中") : L10n.t("已停止")),
+                            systemImage: model.agentUnavailable
+                                ? "exclamationmark.triangle.fill"
+                                : (model.agentRunning ? "bolt.fill" : "pause.fill")
+                        )
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(model.agentRunning ? .green : .secondary)
+                            .foregroundStyle(
+                                model.agentUnavailable
+                                    ? Color.red
+                                    : (model.agentRunning ? Color.green : Color.secondary)
+                            )
                         Text("·").foregroundStyle(.tertiary)
                         Text(model.settings.agentRuntimeMode.displayName)
                             .font(.caption)

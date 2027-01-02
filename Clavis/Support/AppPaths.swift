@@ -34,6 +34,9 @@ enum AppPaths {
 
     static var daemonLockURL: URL { supportDirectory.appendingPathComponent("agent-daemon.lock") }
     static var daemonPIDURL: URL { supportDirectory.appendingPathComponent("agent-daemon.pid") }
+    /// Build identity of the running daemon (version, build, code hash).
+    /// Lets a new app detect an old daemon left over after an in-place update.
+    static var daemonBuildURL: URL { supportDirectory.appendingPathComponent("agent-daemon.build") }
     static var uiLockURL: URL { supportDirectory.appendingPathComponent("ui.lock") }
 
     private static func socketURL(named name: String) -> URL {
