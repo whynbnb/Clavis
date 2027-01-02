@@ -32,6 +32,33 @@ final class BackupRoundTripTests: XCTestCase {
         directory = nil
     }
 
+    func testRestoresExportableKeyWithoutPrivateMaterialAsMetadata() async throws {
+        let source = KeyRecord(
+            name: "missing-seed",
+            comment: "metadata-only",
+            kind: .softwareEd25519,
+            publicKeyBlob: SSHKeyFormat.ed25519(
+                publicKey: Data(repeating: 0x5A, count: 32)
+            ),
+            protection: .userPresence,
+            accessPolicy: .ask,
+            approvalMode: .panelOnly,
+            policyEditable: false,
+            allowsExport: true,
+            needsReenrollment: true
+        )
+        let key = BackupKey(record: source, seed: nil)
+        let result = try await storeB.addRestoredKey(key)
+        guard case .imported(let needsReenrollment) = result else {
+            return XCTFail("expected restored metadata record")
+        }
+        XCTAssertTrue(needsReenrollment)
+        let fetched = await storeB.record(id: source.id)
+        let restored = try XCTUnwrap(fetched)
+        XCTAssertTrue(restored.needsReenrollment)
+        XCTAssertEqual(restored.publicKeyBlob, source.publicKeyBlob)
+    }
+
     func testEncryptedBackupRoundTripPreservesKeysAndPolicies() async throws {
         let passphrase = "correct horse battery staple"
         let ed25519 = try await storeA.addSoftwareEd25519Key(

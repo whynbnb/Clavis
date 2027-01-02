@@ -401,6 +401,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                     NSApp.terminate(nil)
                 } else {
                     _ = SingleInstanceGuard.claim()
+                    self.model.restoreAfterFailedRestart()
                 }
             }
         }

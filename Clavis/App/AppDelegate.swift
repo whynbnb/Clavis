@@ -5,6 +5,9 @@ import Darwin
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private var model: AppModel { AppModel.shared }
+    /// Incremented whenever the user or a notification explicitly reveals the
+    /// main window, so a pending background-launch hide cannot undo it.
+    private var revealGeneration: UInt64 = 0
 
     private lazy var launchedInBackground: Bool = {
         if CommandLine.arguments.contains("--show") { return false }
@@ -41,10 +44,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             // SwiftUI creates the main window after launch. Order it out (do
             // not close it) so the menu/timeout paths can still bring it back
             // and SwiftUI keeps the openWindow action alive.
+            let generation = revealGeneration
             hideMainWindows()
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 400_000_000)
-                hideMainWindows()
+                guard let self, self.revealGeneration == generation else { return }
+                self.hideMainWindows()
             }
         }
         DistributedNotificationCenter.default().addObserver(
@@ -121,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func showMainWindow() {
+        revealGeneration &+= 1
         NSApp.setActivationPolicy(.regular)
         if let window = AppWindowBridge.shared.mainWindow {
             if window.isMiniaturized { window.deminiaturize(nil) }
@@ -152,22 +158,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
+        didReceive response: UNNotificationResponse
+    ) async {
         let userInfo = response.notification.request.content.userInfo
         if NotificationService.isSuccessNotification(userInfo: userInfo) {
             // A result notification only reveals the app; it has no actions
             // and must not enter the approval or "request expired" paths.
-            Task { @MainActor [weak self] in
+            await MainActor.run { [weak self] in
                 self?.showMainWindow()
             }
-            completionHandler()
             return
         }
         let requestIDString = userInfo["requestID"] as? String
         let action = response.actionIdentifier
-        Task { @MainActor in
+        // Processing finishes before the async delegate method returns, so the
+        // system does not suspend the app before the decision is delivered.
+        await MainActor.run {
             if let requestIDString, let requestID = UUID(uuidString: requestIDString) {
                 ApprovalCenter.shared.handleNotificationAction(
                     requestID: requestID,
@@ -175,7 +181,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 )
             }
         }
-        completionHandler()
     }
 }
 

@@ -444,6 +444,8 @@ actor KeyStore {
     /// `updatePolicy` for an explicit, user-initiated policy change.
     nonisolated static func sanitizedForUpdate(_ record: KeyRecord, existing: KeyRecord) -> KeyRecord {
         var sanitized = record
+        sanitized.name = SSHKeyFormat.sanitizedComment(record.name)
+        sanitized.comment = SSHKeyFormat.sanitizedComment(record.comment)
         sanitized.id = existing.id
         sanitized.kind = existing.kind
         sanitized.publicKeyBlob = existing.publicKeyBlob
@@ -655,12 +657,14 @@ actor KeyStore {
                         )
                         try KeychainService.storeSoftwareKey(id: id, seed: seed, protection: key.protection)
                         rollbackID = id
-                    } else if key.resolvedAllowsExport {
-                        throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
-                    } else {
-                        // The key was created without export permission, so the
-                        // backup intentionally contains only public metadata.
+                    } else if key.resolvedNeedsReenrollment || !key.resolvedAllowsExport {
+                        // The source key had no private material (missing
+                        // Keychain item or export disabled), so restore its
+                        // public metadata as needing reenrollment rather than
+                        // failing the whole entry.
                         needsReenrollment = true
+                    } else {
+                        throw KeychainError.invalidImportedKey(L10n.t("备份中缺少私钥材料。"))
                     }
                 case .secureEnclaveP256:
                     let present = (try? KeychainService.secureEnclavePublicKeyBlob(id: id)) ?? nil

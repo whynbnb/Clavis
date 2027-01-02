@@ -204,7 +204,7 @@ enum SSHCertificateParser {
         var reader = SSHReader(certificateBlob)
         guard let type = try? reader.readStringUTF8() else { return nil }
         let base64 = certificateBlob.base64EncodedString()
-        let trimmed = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = SSHKeyFormat.sanitizedComment(comment)
         return trimmed.isEmpty ? "\(type) \(base64)" : "\(type) \(base64) \(trimmed)"
     }
 

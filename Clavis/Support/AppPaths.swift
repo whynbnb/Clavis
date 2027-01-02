@@ -1,5 +1,6 @@
 import Foundation
 import OSLog
+import Darwin
 
 enum ClavisLog {
     static let subsystem = "me.whynbnb.Clavis"
@@ -58,5 +59,52 @@ enum AppPaths {
 
     static var sshAuthSockExport: String {
         "export SSH_AUTH_SOCK=\"\(socketURL.path)\""
+    }
+}
+
+/// Coordinates UNIX socket startup/shutdown across the UI and the background
+/// daemon. `flock` prevents two processes from both unlinking a stale-looking
+/// socket and stealing each other's endpoint; inode checks keep `stop()` from
+/// unlinking a socket that now belongs to another server.
+struct SocketFileIdentity: Equatable, Sendable {
+    let device: dev_t
+    let inode: ino_t
+}
+
+enum SocketPathGuard {
+    static func lockURL(for socketURL: URL) -> URL {
+        socketURL.deletingLastPathComponent()
+            .appendingPathComponent(socketURL.lastPathComponent + ".lock")
+    }
+
+    static func withLock<T>(at lockURL: URL, _ body: () throws -> T) rethrows -> T {
+        try? FileManager.default.createDirectory(
+            at: lockURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let fd = open(lockURL.path, O_CREAT | O_RDWR, 0o600)
+        guard fd >= 0 else { return try body() }
+        defer {
+            flock(fd, LOCK_UN)
+            close(fd)
+        }
+        while flock(fd, LOCK_EX) != 0 {
+            if errno != EINTR { break }
+        }
+        return try body()
+    }
+
+    static func identity(atPath path: String) -> SocketFileIdentity? {
+        var info = stat()
+        guard stat(path, &info) == 0 else { return nil }
+        return SocketFileIdentity(device: info.st_dev, inode: info.st_ino)
+    }
+
+    static func unlinkIfOwned(path: String, identity: SocketFileIdentity?, lockURL: URL) {
+        guard let identity else { return }
+        withLock(at: lockURL) {
+            guard let current = Self.identity(atPath: path), current == identity else { return }
+            unlink(path)
+        }
     }
 }

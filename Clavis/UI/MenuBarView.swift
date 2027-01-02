@@ -4,7 +4,6 @@ import AppKit
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
-    @Environment(\.openWindow) private var openWindow
     @State private var approval = ApprovalCenter.shared
 
     var body: some View {
@@ -207,9 +206,16 @@ struct MenuBarView: View {
     }
 
     private func openMain() {
-        NSApp.setActivationPolicy(.regular)
-        openWindow(id: "main")
-        NSApp.activate(ignoringOtherApps: true)
+        // The popover is hosted by AppKit outside the SwiftUI Window scene, so
+        // the environment's openWindow action is not wired here. Route through
+        // the same bridge AppKit callbacks use.
+        if let delegate = NSApp.delegate as? AppDelegate {
+            delegate.showMainWindow()
+        } else if let open = AppWindowBridge.shared.openMain {
+            NSApp.setActivationPolicy(.regular)
+            open()
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 }
 

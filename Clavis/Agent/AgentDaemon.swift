@@ -94,6 +94,7 @@ final class AgentDaemon {
     private var server: AgentServer?
 
     private var locked = false
+    private var lockGeneration: UInt64 = 0
     private var agentEnabled = true
     private var shuttingDown = false
     private var startAttempts = 0
@@ -130,6 +131,7 @@ final class AgentDaemon {
             onLocked: { [weak self] in
                 await MainActor.run {
                     guard let self else { return }
+                    self.lockGeneration &+= 1
                     self.locked = true
                     self.approval?.cancelAll(detail: L10n.t("Agent 已锁定"))
                     self.sendStatus()
@@ -162,7 +164,7 @@ final class AgentDaemon {
         self.control = control
 
         approval?.send = { [weak self] message in
-            Task { @MainActor in self?.control?.send(message) }
+            _ = self?.control?.send(message)
         }
         approval?.hasUIClient = { [weak self] in
             self?.control?.hasClient ?? false
@@ -240,13 +242,12 @@ final class AgentDaemon {
     }
 
     private func lockAgent(reason: String) {
-        guard !locked, !shuttingDown else { return }
+        guard !shuttingDown else { return }
+        // Always forward the lock: an unlock may be awaiting its session
+        // cleanup while still showing locked == true, and dropping a screen
+        // lock/sleep event here would leave the agent unlocked.
         Task {
             await agentService?.setLocked(true, detail: reason)
-            await MainActor.run {
-                self.locked = true
-                self.sendStatus()
-            }
         }
     }
 
@@ -331,13 +332,30 @@ final class AgentDaemon {
                 await MainActor.run { self.notifyDataChanged() }
             }
 
+        case .clearGrants:
+            // A policy or approval-mode change must revoke existing session
+            // and “until quit” grants and cancel any auth already in flight.
+            approval?.clearGrants()
+
         case .lock:
             lockAgent(reason: L10n.t("菜单栏锁定"))
 
         case .unlock:
+            lockGeneration &+= 1
+            let generation = lockGeneration
             Task {
                 await agentService?.setLocked(false, detail: L10n.t("用户在界面认证后解锁"))
+                let superseded = await MainActor.run {
+                    self.lockGeneration != generation
+                }
+                if superseded {
+                    // A newer lock request arrived while unlock was running;
+                    // make sure the agent service ends up locked.
+                    await agentService?.setLocked(true, detail: L10n.t("屏幕锁定自动锁定"))
+                    return
+                }
                 await MainActor.run {
+                    guard self.lockGeneration == generation else { return }
                     self.locked = false
                     self.sendStatus()
                 }

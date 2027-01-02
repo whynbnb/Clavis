@@ -52,7 +52,7 @@ final class DaemonApprovalCenter {
     private var clientInFlight: [String: Int] = [:]
 
     var settings: SettingsSnapshot
-    @ObservationIgnored var send: (ControlMessage) -> Void = { _ in }
+    @ObservationIgnored var send: @MainActor (ControlMessage) -> Void = { _ in }
     @ObservationIgnored var hasUIClient: () -> Bool = { false }
 
     @ObservationIgnored private var lastWakeAttempt: Date?
@@ -67,6 +67,27 @@ final class DaemonApprovalCenter {
 
     func updateSettings(_ settings: SettingsSnapshot) {
         self.settings = settings
+        clampTimedGrants()
+    }
+
+    /// Policy relinking: changing a key's access policy or approval mode must
+    /// not leave an old automatic grant alive. Cancel any LocalAuthentication
+    /// already in progress for a previously granted request as well.
+    func clearGrants() {
+        grants.removeAll()
+        runGrants.removeAll()
+        for state in activeAuth.values {
+            state.cancelled = true
+        }
+    }
+
+    private func clampTimedGrants() {
+        if settings.sessionGrantDuration <= 0 {
+            grants.removeAll()
+            return
+        }
+        let latest = Date().addingTimeInterval(settings.sessionGrantDuration)
+        grants = grants.mapValues { min($0, latest) }
     }
 
     func cancelAll(detail: String) {
@@ -486,10 +507,8 @@ final class DaemonApprovalCenter {
         guard appURL.pathExtension == "app" else { return }
         // LaunchServices may not forward custom arguments to an app launch,
         // so also record a short-lived flag in the shared preferences.
-        UserDefaults.standard.set(
-            Date().timeIntervalSince1970,
-            forKey: "clavis.backgroundLaunchRequestedAt"
-        )
+        let timestamp = Date().timeIntervalSince1970
+        UserDefaults.standard.set(timestamp, forKey: "clavis.backgroundLaunchRequestedAt")
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.arguments = ["--background"]
         configuration.addsToRecentItems = false
@@ -497,6 +516,10 @@ final class DaemonApprovalCenter {
         NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { _, error in
             if let error {
                 ClavisLog.agent.error("Failed to wake UI: \(error.localizedDescription, privacy: .public)")
+                let defaults = UserDefaults.standard
+                if defaults.double(forKey: "clavis.backgroundLaunchRequestedAt") == timestamp {
+                    defaults.removeObject(forKey: "clavis.backgroundLaunchRequestedAt")
+                }
             }
         }
     }

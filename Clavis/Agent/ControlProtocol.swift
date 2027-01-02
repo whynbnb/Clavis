@@ -13,6 +13,7 @@ struct ControlMessage: Codable, Sendable {
         case status
         case settings
         case reloadKeys
+        case clearGrants
         case signRequest
         case approvalDecision
         case approvalResolved
@@ -143,6 +144,7 @@ final class ControlChannel: @unchecked Sendable {
     let fileDescriptor: Int32
 
     private let queue = DispatchQueue(label: "me.whynbnb.Clavis.control.channel")
+    private let queueKey = DispatchSpecificKey<UInt8>()
     private let onMessage: @Sendable (ControlMessage) -> Void
     private let onClose: @Sendable (Int32) -> Void
 
@@ -161,8 +163,9 @@ final class ControlChannel: @unchecked Sendable {
         _ = fcntl(fileDescriptor, F_SETFD, FD_CLOEXEC)
         var one: Int32 = 1
         _ = setsockopt(fileDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-        var timeout = timeval(tv_sec: 5, tv_usec: 0)
+        var timeout = timeval(tv_sec: 2, tv_usec: 0)
         _ = setsockopt(fileDescriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        queue.setSpecific(key: queueKey, value: 1)
 
         let readSource = DispatchSource.makeReadSource(fileDescriptor: fileDescriptor, queue: queue)
         readSource.setEventHandler { [weak self] in self?.readAvailable() }
@@ -171,17 +174,31 @@ final class ControlChannel: @unchecked Sendable {
         source = readSource
     }
 
-    func send(_ message: ControlMessage) {
-        guard let data = ControlFraming.encode(message) else { return }
-        queue.async { [weak self] in
-            guard let self, !self.closed else { return }
+    /// Writes synchronously and reports whether the message reached the socket,
+    /// so security-relevant commands (lock, clearGrants, approval decisions)
+    /// can react when the peer has already gone away.
+    @discardableResult
+    func send(_ message: ControlMessage) -> Bool {
+        guard let data = ControlFraming.encode(message) else { return false }
+        let work: () -> Bool = { [weak self] in
+            guard let self, !self.closed else { return false }
             if !Self.writeAll(fd: self.fileDescriptor, data: data) {
                 self.closeOnQueue()
+                return false
             }
+            return true
         }
+        if DispatchQueue.getSpecific(key: queueKey) != nil {
+            return work()
+        }
+        return queue.sync(execute: work)
     }
 
     func close() {
+        if DispatchQueue.getSpecific(key: queueKey) != nil {
+            closeOnQueue()
+            return
+        }
         queue.async { [weak self] in self?.closeOnQueue() }
     }
 
@@ -255,6 +272,7 @@ final class ControlServer: @unchecked Sendable {
     private var listenerFD: Int32 = -1
     private var source: DispatchSourceRead?
     private var clients: [Int32: ControlChannel] = [:]
+    private var boundInode: SocketFileIdentity?
 
     init(
         socketURL: URL = AppPaths.controlSocketURL,
@@ -275,6 +293,12 @@ final class ControlServer: @unchecked Sendable {
     }
 
     func start() throws {
+        try SocketPathGuard.withLock(at: SocketPathGuard.lockURL(for: socketURL)) {
+            try startLocked()
+        }
+    }
+
+    private func startLocked() throws {
         let path = socketURL.path
         guard let (address, length) = UnixSocketAddress.make(path: path) else {
             throw AgentServerError.socketPathTooLong
@@ -314,16 +338,17 @@ final class ControlServer: @unchecked Sendable {
             unlink(path)
             throw AgentServerError.system("listen", code)
         }
+        boundInode = SocketPathGuard.identity(atPath: path)
 
         let readSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         readSource.setEventHandler { [weak self] in self?.acceptPending() }
         readSource.setCancelHandler { close(fd) }
-        readSource.resume()
 
         stateLock.lock()
         listenerFD = fd
         source = readSource
         stateLock.unlock()
+        readSource.resume()
     }
 
     func stop() {
@@ -341,15 +366,25 @@ final class ControlServer: @unchecked Sendable {
 
         for client in active { client.close() }
         source?.cancel()
-        unlink(socketURL.path)
+        SocketPathGuard.unlinkIfOwned(
+            path: socketURL.path,
+            identity: boundInode,
+            lockURL: SocketPathGuard.lockURL(for: socketURL)
+        )
+        boundInode = nil
         onClientsChanged(false)
     }
 
-    func send(_ message: ControlMessage) {
+    @discardableResult
+    func send(_ message: ControlMessage) -> Bool {
         stateLock.lock()
         let active = Array(clients.values)
         stateLock.unlock()
-        for client in active { client.send(message) }
+        var delivered = false
+        for client in active where client.send(message) {
+            delivered = true
+        }
+        return delivered
     }
 
     private func acceptPending() {
@@ -465,16 +500,29 @@ final class ControlClient {
         disconnect(reconnect: false)
         let deadline = Date().addingTimeInterval(max(timeout, 0.1))
         while Date() < deadline {
+            if Task.isCancelled {
+                connected = false
+                lastError = L10n.t("后台 Agent 未运行。")
+                return false
+            }
             if open() {
+                let token = channelToken
                 let remaining = max(deadline.timeIntervalSinceNow, 0.2)
-                if await waitForHandshake(timeout: min(1.2, remaining)) {
+                let handshake = await waitForHandshake(timeout: min(1.2, remaining))
+                if Task.isCancelled {
+                    closeChannel(token: token)
+                    connected = false
+                    lastError = L10n.t("后台 Agent 未运行。")
+                    return false
+                }
+                if handshake {
                     connected = true
                     lastError = nil
                     autoReconnect = true
                     onConnect?()
                     return true
                 }
-                closeChannel()
+                closeChannel(token: token)
             }
             do {
                 try await Task.sleep(nanoseconds: 150_000_000)
@@ -493,7 +541,9 @@ final class ControlClient {
     /// in-process fallback; the UI hands over as soon as it connects).
     func beginReconnecting() {
         autoReconnect = true
-        if !connected {
+        // Never cancel a reconnect attempt already in progress: doing so can
+        // leave an orphan channel and two daemon-side clients.
+        if !connected, reconnectTask == nil {
             startReconnect()
         }
     }
@@ -518,11 +568,11 @@ final class ControlClient {
     @discardableResult
     func send(_ message: ControlMessage) -> Bool {
         guard let channel else { return false }
-        channel.send(message)
-        return true
+        return channel.send(message)
     }
 
     private func open() -> Bool {
+        closeChannel()
         guard let fd = UnixSocketAddress.connect(path: AppPaths.controlSocketURL.path) else {
             return false
         }
@@ -570,21 +620,33 @@ final class ControlClient {
         return true
     }
 
-    private func closeChannel() {
+    private func closeChannel(token: UUID? = nil) {
+        if let token, channelToken != token { return }
         channelToken = nil
         channel?.close()
         channel = nil
     }
 
     private func waitForHandshake(timeout: TimeInterval) async -> Bool {
-        await withCheckedContinuation { continuation in
-            handshakeContinuation = continuation
-            handshakeTimeout = Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(max(timeout, 0.2) * 1_000_000_000))
-                guard !Task.isCancelled else { return }
+        if Task.isCancelled { return false }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: false)
+                    return
+                }
+                handshakeContinuation = continuation
+                handshakeTimeout = Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(max(timeout, 0.2) * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
+                    self?.resolveHandshake(false)
+                }
+                _ = send(ControlMessage(kind: .hello, role: "ui", pid: getpid()))
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
                 self?.resolveHandshake(false)
             }
-            send(ControlMessage(kind: .hello, role: "ui", pid: getpid()))
         }
     }
 
@@ -609,18 +671,28 @@ final class ControlClient {
                 } catch {
                     return
                 }
-                guard let self, !self.connected else {
-                    self?.reconnectTask = nil
-                    return
-                }
-                if self.open(), await self.waitForHandshake(timeout: 1.0) {
-                    self.connected = true
-                    self.autoReconnect = true
+                guard !Task.isCancelled else { return }
+                guard let self else { return }
+                guard !self.connected else {
                     self.reconnectTask = nil
-                    self.onConnect?()
                     return
                 }
-                self.closeChannel()
+                if self.open() {
+                    let token = self.channelToken
+                    let handshake = await self.waitForHandshake(timeout: 1.0)
+                    if Task.isCancelled {
+                        self.closeChannel(token: token)
+                        return
+                    }
+                    if handshake {
+                        self.connected = true
+                        self.autoReconnect = true
+                        self.reconnectTask = nil
+                        self.onConnect?()
+                        return
+                    }
+                    self.closeChannel(token: token)
+                }
                 delay = min(delay * 2, 5_000_000_000)
             }
         }

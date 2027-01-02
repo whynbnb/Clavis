@@ -166,7 +166,9 @@ enum OpenSSHKeyParser {
             let publicKey = try privateReader.readString()
             var privateKey = try privateReader.readString()
             defer { privateKey.wipe() }
-            let comment = (try? privateReader.readStringUTF8()) ?? ""
+            let comment = SSHKeyFormat.sanitizedComment(
+                (try? privateReader.readStringUTF8()) ?? ""
+            )
             guard publicKey.count == 32, privateKey.count >= 64 else {
                 throw KeychainError.invalidImportedKey(L10n.t("Ed25519 字段长度不正确。"))
             }
@@ -202,7 +204,9 @@ enum OpenSSHKeyParser {
             let point = try privateReader.readString()
             var scalar = try privateReader.readString()
             defer { scalar.wipe() }
-            let comment = (try? privateReader.readStringUTF8()) ?? ""
+            let comment = SSHKeyFormat.sanitizedComment(
+                (try? privateReader.readStringUTF8()) ?? ""
+            )
             // OpenSSH stores the ECDSA scalar as an mpint: leading zero bytes
             // are omitted and a sign byte may be added when the high bit is
             // set. Normalize back to the fixed coordinate length before
@@ -264,7 +268,9 @@ enum OpenSSHKeyParser {
                 p.wipe()
                 q.wipe()
             }
-            let comment = (try? privateReader.readStringUTF8()) ?? ""
+            let comment = SSHKeyFormat.sanitizedComment(
+                (try? privateReader.readStringUTF8()) ?? ""
+            )
             let keyBlob = SSHKeyFormat.rsa(n: n, e: e)
             guard keyBlob == publicBlob else {
                 throw KeychainError.invalidImportedKey(L10n.t("密钥文件中的公钥部分不一致。"))
@@ -272,6 +278,14 @@ enum OpenSSHKeyParser {
             guard let bits = SSHKeyFormat.rsaModulusBits(keyBlob),
                   bits >= 2048, bits <= 4096 else {
                 throw KeychainError.invalidImportedKey(L10n.t("RSA 密钥长度必须在 2048–4096 位之间。"))
+            }
+            // Bound every private component before BigUInt long division:
+            // OpenSSH fields are length-prefixed strings up to the 1 MB input
+            // cap, so huge d/p/q values would otherwise stall the importer.
+            let modulusBytes = (bits + 7) / 8
+            let maxFieldBytes = modulusBytes + 1
+            guard [n, e, d, iqmp, p, q].allSatisfy({ !$0.isEmpty && $0.count <= maxFieldBytes }) else {
+                throw KeychainError.invalidImportedKey(L10n.t("RSA 私钥数据已损坏。"))
             }
             var der = try SSHKeyFormat.rsaPrivateKeyDER(n: n, e: e, d: d, iqmp: iqmp, p: p, q: q)
             defer { der.wipe() }
@@ -291,7 +305,9 @@ enum OpenSSHKeyParser {
             let publicKey = try privateReader.readString()
             var seed = try privateReader.readString()
             defer { seed.wipe() }
-            let comment = (try? privateReader.readStringUTF8()) ?? ""
+            let comment = SSHKeyFormat.sanitizedComment(
+                (try? privateReader.readStringUTF8()) ?? ""
+            )
             guard publicKey.count == MLDSA44.combinedPublicKeyLength,
                   seed.count == MLDSA44.combinedSeedLength else {
                 throw KeychainError.invalidImportedKey(L10n.t("ML-DSA-44 字段长度不正确。"))

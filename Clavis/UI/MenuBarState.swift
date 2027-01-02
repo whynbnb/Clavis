@@ -39,6 +39,10 @@ final class MenuBarState {
         unavailable || hasError || (needsAttention && keepsVisibleWhenLocked)
     }
 
+    /// True while the icon is being kept visible by a lock/auth reminder or an
+    /// error. Closing windows must not silently terminate the UI in this state.
+    var isPinnedByAttention: Bool { pinnedByAttention }
+
     /// The icon is shown when the current mode wants it, while the agent is
     /// locked / unauthenticated and the reminder setting is on, or whenever
     /// the agent is unavailable or has an error.
@@ -97,30 +101,30 @@ final class MenuBarState {
             hideTask = nil
             return
         }
-        // Changing the lock reminder while the agent is locked or
-        // unauthenticated takes effect immediately: pin the icon without
-        // inserting it, or restore the normal hide/quit timer when the
-        // reminder is turned off.
-        if reminderChanged, needsAttention {
-            if pinnedByAttention {
-                hideTask?.cancel()
-                hideTask = nil
-            } else {
-                scheduleIdle()
+        // Unrelated settings changes call configure() with identical values;
+        // never reveal a currently hidden icon for them.
+        guard modeChanged || durationChanged || reminderChanged else { return }
+        // Changing the lock reminder while locked/unauthenticated takes effect
+        // immediately; otherwise it is a no-op for visibility.
+        if reminderChanged {
+            if needsAttention {
+                if pinnedByAttention {
+                    hideTask?.cancel()
+                    hideTask = nil
+                } else if isInserted {
+                    scheduleIdle()
+                }
             }
             return
         }
-        guard !isInserted else {
-            if Self.shouldScheduleIdle(
-                modeChanged: modeChanged,
-                durationChanged: durationChanged,
-                isInserted: isInserted
-            ) {
-                scheduleIdle()
-            }
-            return
+        guard isInserted else { return }
+        if Self.shouldScheduleIdle(
+            modeChanged: modeChanged,
+            durationChanged: durationChanged,
+            isInserted: isInserted
+        ) {
+            scheduleIdle()
         }
-        reveal()
     }
 
     /// Called by AppModel whenever the agent lock state changes.

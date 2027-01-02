@@ -97,7 +97,8 @@ final class ApprovalCenter {
     var notificationsAuthorized = false
 
     /// Set by AppModel when the UI is connected to a background agent.
-    @ObservationIgnored var remoteOutcomeHandler: ((RemoteApprovalOutcome) -> Void)?
+    /// Returns false if the control message could not be written.
+    @ObservationIgnored var remoteOutcomeHandler: ((RemoteApprovalOutcome) -> Bool)?
 
     private init() {}
 
@@ -301,6 +302,9 @@ final class ApprovalCenter {
     /// approves; the UI only collects the decision.
     func presentRemote(_ request: SignRequest) {
         guard pending[request.id] == nil else {
+            // The daemon resends pending requests after a UI reconnect. If a
+            // previous allow could not be delivered, re-enable the panel.
+            panel.setAuthenticating(requestID: request.id, false)
             MenuBarState.shared.noteActivity()
             if panel.hasPanel(requestID: request.id) {
                 panel.focus(requestID: request.id)
@@ -316,7 +320,7 @@ final class ApprovalCenter {
             // waiting for a panel that will never appear.
             ClavisLog.ui.error("Refusing approval request: too many pending panels")
             MenuBarState.shared.noteActivity()
-            remoteOutcomeHandler?(.deny(requestID: request.id))
+            _ = remoteOutcomeHandler?(.deny(requestID: request.id))
             return
         }
         guard !ApprovalCapacity.isClientOverloaded(
@@ -325,7 +329,7 @@ final class ApprovalCenter {
         ) else {
             ClavisLog.ui.error("Refusing approval request: client queue is full")
             MenuBarState.shared.noteActivity()
-            remoteOutcomeHandler?(.deny(requestID: request.id))
+            _ = remoteOutcomeHandler?(.deny(requestID: request.id))
             return
         }
         present(request, localCompletion: nil)
@@ -457,6 +461,16 @@ final class ApprovalCenter {
         case NotificationService.denyAction, UNNotificationDismissActionIdentifier:
             deny(requestID: requestID, detail: L10n.t("通过通知拒绝"), source: .notification)
 
+        case UNNotificationDefaultActionIdentifier:
+            // Tapping the notification body opens the approval path; it must
+            // never be treated as an unknown action that denies the request.
+            NSApp.activate(ignoringOtherApps: true)
+            if !panel.hasPanel(requestID: requestID) {
+                presentPanel(for: entry.request, source: .notification)
+            }
+            panel.focus(requestID: requestID)
+            MenuBarState.shared.noteActivity()
+
         default:
             deny(requestID: requestID, detail: L10n.t("未知通知操作"), source: .notification)
         }
@@ -482,8 +496,17 @@ final class ApprovalCenter {
         // message is encoded synchronously, so the PIN can be wiped on return.
         if entry.localCompletion == nil {
             panel.setAuthenticating(requestID: requestID, true)
-            remoteOutcomeHandler?(.allow(requestID: requestID, remember: remember, pin: pinData))
+            let sent = remoteOutcomeHandler?(
+                .allow(requestID: requestID, remember: remember, pin: pinData)
+            ) ?? false
             pinData?.wipe()
+            if !sent {
+                panel.setAuthenticating(requestID: requestID, false)
+                panel.setError(
+                    requestID: requestID,
+                    message: L10n.t("后台 Agent 未连接，无法提交确认。")
+                )
+            }
             return
         }
 
@@ -584,6 +607,23 @@ final class ApprovalCenter {
         }
     }
 
+    /// Drops remote requests whose daemon channel has gone away without trying
+    /// to write a decision back over the dead channel.
+    func cancelRemotePending(detail: String) {
+        for id in Array(pending.keys) where pending[id]?.localCompletion == nil {
+            resolve(
+                requestID: id,
+                decision: ApprovalDecision(
+                    action: .deny,
+                    pin: nil,
+                    source: .automatic,
+                    detail: detail
+                ),
+                notifyDaemon: false
+            )
+        }
+    }
+
     func clearGrants() {
         grants.removeAll()
         runGrants.removeAll()
@@ -591,6 +631,12 @@ final class ApprovalCenter {
 
     func updateSettings(_ settings: SettingsSnapshot) {
         self.settings = settings
+        if settings.sessionGrantDuration <= 0 {
+            grants.removeAll()
+        } else {
+            let latest = Date().addingTimeInterval(settings.sessionGrantDuration)
+            grants = grants.mapValues { min($0, latest) }
+        }
     }
 
     // MARK: - Internals

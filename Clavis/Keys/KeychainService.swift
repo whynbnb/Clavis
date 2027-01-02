@@ -128,7 +128,9 @@ enum KeychainService {
     }
 
     private static func isMissingEntitlement(_ status: OSStatus) -> Bool {
-        status == errSecMissingEntitlement || status == errSecParam
+        // errSecParam means the requested access-control combination was
+        // rejected; retrying without it would silently downgrade protection.
+        status == errSecMissingEntitlement
     }
 
     // MARK: - Software keys

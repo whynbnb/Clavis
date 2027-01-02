@@ -160,7 +160,10 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
 
                 Toggle("锁定或未认证时显示菜单栏图标", isOn: $settings.showMenuBarWhenLocked)
-                Text("Agent 锁定或钥匙串未认证期间保持菜单栏图标可见，提醒你解锁或完成认证；恢复后按当前显示方式自动隐藏。")
+                Text("Agent 锁定或钥匙串未认证期间保持菜单栏图标可见，提醒你解锁或完成认证；恢复后按当前显示方式自动隐藏。Agent 不可用或出现错误时始终显示提示。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("隐藏模式下正常状态不显示图标；Agent 不可用、替换失败或连接错误会强制显示并暂停自动退出。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

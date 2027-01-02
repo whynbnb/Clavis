@@ -345,10 +345,26 @@ enum SSHKeyFormat {
         return "SHA256:" + base64.replacingOccurrences(of: "=", with: "")
     }
 
+    /// Comments are free-form in OpenSSH but become trailing text on one
+    /// authorized_keys line. Replace line/control characters so a crafted key
+    /// comment cannot inject another authorized key line.
+    static func sanitizedComment(_ comment: String) -> String {
+        var result = String.UnicodeScalarView()
+        for scalar in comment.unicodeScalars {
+            switch scalar.value {
+            case 0x00...0x1F, 0x7F, 0x2028, 0x2029:
+                result.append(" ")
+            default:
+                result.append(scalar)
+            }
+        }
+        return String(result).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func authorizedKeysLine(keyBlob: Data, comment: String) -> String {
         let type = algorithm(of: keyBlob)?.rawValue ?? "ssh-ed25519"
         let encoded = keyBlob.base64EncodedString()
-        let trimmed = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = sanitizedComment(comment)
         return trimmed.isEmpty ? "\(type) \(encoded)" : "\(type) \(encoded) \(trimmed)"
     }
 

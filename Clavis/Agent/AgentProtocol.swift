@@ -368,6 +368,19 @@ enum ClientIdentityResolver {
         guard peerPath.hasSuffix("/Contents/MacOS/Clavis") else { return false }
         if let signing = identity.signingIdentifier {
             guard let bundleIdentifier, signing == bundleIdentifier else { return false }
+        } else {
+            // Without a readable signature, only accept copies in an
+            // Applications folder. Keeping arbitrary paths (e.g. /tmp) out
+            // prevents a same-user binary from forcing the daemon to shut down
+            // just by mimicking the executable name.
+            let homeApplications = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Applications", isDirectory: true)
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+                .path + "/"
+            guard peerPath.hasPrefix("/Applications/") || peerPath.hasPrefix(homeApplications) else {
+                return false
+            }
         }
         if let ownPath, peerPath == canonicalPath(ownPath) {
             // Same executable path: only a different code hash proves this is

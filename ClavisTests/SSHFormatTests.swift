@@ -261,6 +261,13 @@ final class SSHFormatTests: XCTestCase {
         XCTAssertEqual(line, "ssh-ed25519 \(blob.base64EncodedString()) tom@test")
         XCTAssertEqual(SSHKeyFormat.authorizedKeysLine(keyBlob: blob, comment: "  "),
                        "ssh-ed25519 \(blob.base64EncodedString())")
+        let injected = SSHKeyFormat.authorizedKeysLine(
+            keyBlob: blob,
+            comment: "safe\nssh-ed25519 AAAA attacker@host"
+        )
+        XCTAssertFalse(injected.contains("\n"))
+        XCTAssertFalse(injected.contains("\r"))
+        XCTAssertTrue(injected.hasPrefix("ssh-ed25519 \(blob.base64EncodedString()) safe ssh-ed25519"))
     }
 
     private static func normalizedScalar(_ data: Data, length: Int = 32) throws -> Data {

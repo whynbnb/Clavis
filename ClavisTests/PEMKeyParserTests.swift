@@ -299,6 +299,16 @@ final class PEMKeyParserTests: XCTestCase {
         }
     }
 
+    func testRejectsPKCS8ECWithoutCurveParameters() throws {
+        let malformed = derSequence(
+            derInteger(0),
+            derSequence(derOID([1, 2, 840, 10045, 2, 1])),
+            derOctetString(derOctetString(Data(repeating: 0, count: 32)))
+        )
+        let pem = pemBlock(label: "PRIVATE KEY", der: malformed)
+        XCTAssertThrowsError(try PEMKeyParser.parse(pem: pem))
+    }
+
     func testImportsEd25519PKCS8() throws {
         let seed = Data((0..<32).map { UInt8($0) })
         let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
@@ -316,6 +326,25 @@ final class PEMKeyParserTests: XCTestCase {
             SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation)
         )
         XCTAssertEqual(parsed.suggestedName, OpenSSHKeyParser.suggestName(comment: "", type: "Ed25519"))
+    }
+
+    func testImportsRawEd25519PKCS8SeedStartingWithOctetStringTag() throws {
+        var seed = Data(repeating: 0x11, count: 32)
+        seed[0] = 0x04
+        let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
+        let privateKeyInfo = derSequence(
+            derInteger(0),
+            derSequence(derOID([1, 3, 101, 112])),
+            derOctetString(seed)
+        )
+        let pem = pemBlock(label: "PRIVATE KEY", der: privateKeyInfo)
+        let parsed = try OpenSSHKeyParser.parse(pem: pem)
+        XCTAssertEqual(parsed.kind, .softwareEd25519)
+        XCTAssertEqual(parsed.secret.data, seed)
+        XCTAssertEqual(
+            parsed.publicKeyBlob,
+            SSHKeyFormat.ed25519(publicKey: privateKey.publicKey.rawRepresentation)
+        )
     }
 
     func testImportsEncryptedPKCS8WithAESGCM() throws {

@@ -163,8 +163,8 @@ struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         certificate: Data? = nil
     ) {
         self.id = id
-        self.name = name
-        self.comment = comment
+        self.name = SSHKeyFormat.sanitizedComment(name)
+        self.comment = SSHKeyFormat.sanitizedComment(comment)
         self.kind = kind
         self.publicKeyBlob = publicKeyBlob
         self.createdAt = createdAt

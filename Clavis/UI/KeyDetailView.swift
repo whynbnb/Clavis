@@ -60,9 +60,7 @@ struct KeyDetailView: View {
             }
             Button(L10n.t("取消"), role: .cancel) {}
         } message: {
-            Text(record.kind.isHardwareBound
-                 ? L10n.t("YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。")
-                 : L10n.t("密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。"))
+            Text(deleteConfirmationMessage)
         }
         .onChange(of: record.accessPolicy) { _, _ in
             isEditingPolicy = false
@@ -606,6 +604,17 @@ struct KeyDetailView: View {
             Text("删除前请确认服务器上的 authorized_keys 已更新。")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var deleteConfirmationMessage: String {
+        switch record.kind {
+        case .yubikeyPIV:
+            return L10n.t("YubiKey 中的私钥不会被删除，只会从 Clavis 移除这个密钥的记录。")
+        case .secureEnclaveP256:
+            return L10n.t("Secure Enclave 中的私钥会从这台 Mac 永久删除，无法撤销。请先确认服务器上已更新 authorized_keys。")
+        case .softwareEd25519, .softwareP256, .softwareP384, .softwareP521, .softwareRSA, .softwareMLDSA44Ed25519:
+            return L10n.t("密钥会从 Keychain 中永久删除，无法撤销。请确认已有备份。")
         }
     }
 

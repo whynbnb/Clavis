@@ -77,6 +77,18 @@ actor AgentService {
         }
     }
 
+    /// Applies the UI's current lock state before a freshly started
+    /// in-process server begins accepting connections, so a daemon-to-fallback
+    /// handover cannot expose an unlocked agent while the UI shows locked.
+    func synchronizeLocked(_ value: Bool) async {
+        if value {
+            await lock(detail: L10n.t("应用内锁定"))
+        } else {
+            locked = false
+            await signer.clearSessions()
+        }
+    }
+
     func unlockWithAuthentication(reason: String) async throws {
         try await signer.authenticateStandalone(reason: reason)
         locked = false
@@ -186,8 +198,9 @@ actor AgentService {
         }
 
         // A request that was approved before a lock/cancel/revocation must not
-        // sign after the fact. Re-check state and reload the current record.
-        await keyStore.reloadIfChanged()
+        // sign after the fact. Always re-read the current record instead of
+        // relying on a modification-date heuristic for this security check.
+        await keyStore.reloadNow()
         if Task.isCancelled || locked {
             await audit.append(
                 AuditEvent(
@@ -206,7 +219,9 @@ actor AgentService {
               !requestedViaCertificate || current.validCertificate == signRequest.keyBlob,
               current.isListedInAgent,
               current.isUsable,
-              current.accessPolicy != .deny else {
+              current.accessPolicy != .deny,
+              current.accessPolicy == record.accessPolicy,
+              current.resolvedApprovalMode == record.resolvedApprovalMode else {
             await audit.append(
                 AuditEvent(
                     kind: .signDenied,

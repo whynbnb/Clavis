@@ -133,10 +133,16 @@ actor AuditLog {
     }
 
     /// Both the UI and the background agent append to the same file. Refresh
-    /// when the other process wrote something.
+    /// when the other process wrote something or cleared the shared log.
     private func reloadIfChanged() {
-        guard let date = Self.modificationDate(at: storageURL),
-              date != lastLoadedModificationDate else { return }
+        guard let date = Self.modificationDate(at: storageURL) else {
+            if lastLoadedModificationDate != nil {
+                events.removeAll()
+                lastLoadedModificationDate = nil
+            }
+            return
+        }
+        guard date != lastLoadedModificationDate else { return }
         events = Self.loadRecent(from: storageURL)
         lastLoadedModificationDate = date
     }

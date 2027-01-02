@@ -33,7 +33,7 @@
 "Agent 运行中" = "Agent Running";
 "Agent 运行中（后台重连中）" = "Agent Running (Reconnecting)";
 "Agent 运行中（应用内）" = "Agent Running (In-App)";
-"Agent 锁定或钥匙串未认证期间保持菜单栏图标可见，提醒你解锁或完成认证；恢复后按当前显示方式自动隐藏。" = "Keep the menu bar icon visible while the agent is locked or the keychain is not authenticated, reminding you to unlock or authenticate; normal auto-hide resumes afterwards.";
+"Agent 锁定或钥匙串未认证期间保持菜单栏图标可见，提醒你解锁或完成认证；恢复后按当前显示方式自动隐藏。Agent 不可用或出现错误时始终显示提示。" = "Keep the menu bar icon visible while the agent is locked or the keychain is not authenticated, reminding you to unlock or authenticate; normal auto-hide resumes afterwards. Agent errors and unavailable states are always shown.";
 "Agent 锁定期间保持菜单栏图标可见，提醒你需要解锁；解锁后按当前显示方式自动隐藏。" = "Keep the menu bar icon visible while the agent is locked, as a reminder to unlock it. After unlocking, the icon follows the display style again.";
 "Clavis 不会把备份上传到网络。应用没有网络权限，备份只写入你选择的文件。" = "Clavis never uploads backups. The app has no network access; backups are written only to the file you choose.";
 "Clavis 仍会显示确认窗口，但无法通过通知的“允许/拒绝”按钮操作。" = "Clavis still shows the approval panel, but notification Allow/Deny buttons will not work.";
@@ -138,6 +138,7 @@
 "SSH 证书格式无效。" = "Invalid SSH certificate format.";
 "SSH 配置" = "SSH Config";
 "SSH 配置（~/.ssh/config）" = "SSH Config (~/.ssh/config)";
+"Secure Enclave 中的私钥会从这台 Mac 永久删除，无法撤销。请先确认服务器上已更新 authorized_keys。" = "The private key in the Secure Enclave will be permanently deleted from this Mac. This cannot be undone. Make sure authorized_keys on the server is updated first.";
 "Secure Enclave 只支持 P-256，无法就地升级算法。" = "Secure Enclave supports only P-256, so it cannot be upgraded in place.";
 "Secure Enclave 固定使用 P-256，属于硬件限制的兼容选项。若需要更长周期，请改用 ECDSA P-384/P-521 或 ML-DSA-44 + Ed25519。" = "The Secure Enclave uses P-256, a compatibility choice limited by hardware. For a longer horizon, use ECDSA P-384/P-521 or ML-DSA-44 + Ed25519 instead.";
 "Secure Enclave 固定使用 P-256；算法本身属于兼容选项，但私钥不可导出且绑定硬件。若需要更长周期，请同时规划 P-384/P-521 或后续 ML-DSA。" = "The Secure Enclave uses P-256. The algorithm is a compatibility choice, but the private key cannot be exported and is bound to the hardware. For a longer horizon, also plan for P-384/P-521 or ML-DSA.";
@@ -289,11 +290,13 @@
 "后台 Agent 已启动" = "Background agent started";
 "后台 Agent 已暂停监听" = "Background agent stopped listening";
 "后台 Agent 已连接" = "Background agent connected";
+"后台 Agent 已连接，但 SSH 服务未在监听。" = "The background agent is connected, but its SSH service is not listening.";
 "后台 Agent 替换失败" = "Background Agent Replacement Failed";
 "后台 Agent 未就绪" = "Background agent is not ready";
 "后台 Agent 未运行" = "Background agent is not running";
 "后台 Agent 未运行。" = "The background agent is not running.";
 "后台 Agent 未连接" = "Background agent not connected";
+"后台 Agent 未连接，无法提交确认。" = "The background agent is not connected; the decision could not be submitted.";
 "后台 Agent 未连接：将保留 Clavis 在后台继续监听，不会关闭界面进程。" = "The background agent is not connected: Clavis stays in the background so signing keeps working, and the interface process will not quit.";
 "后台 Agent 未连接：暂时保留 Clavis，连上后才会自动退出。" = "The background agent is not connected: Clavis stays open and quits after it connects.";
 "后台 Agent 正在等待你在系统设置的「登录项与扩展」中允许。" = "The background agent is waiting for you to allow Clavis in System Settings → Login Items & Extensions.";
@@ -506,6 +509,7 @@
 "暂不支持 %@ 加密方式。" = "Unsupported cipher: %@.";
 "暂不支持 %@ 密钥派生方式。" = "Unsupported key derivation method: %@.";
 "暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521 与 RSA。" = "%@ is not supported yet. Ed25519, ECDSA P-256/P-384/P-521, and RSA are supported.";
+"暂不支持 %@。目前支持 Ed25519、ECDSA P-256/P-384/P-521、RSA 与 ML-DSA-44 + Ed25519。" = "%@ is not supported yet. Ed25519, ECDSA P-256/P-384/P-521, RSA, and ML-DSA-44 + Ed25519 are supported.";
 "暂不支持 PKCS#8 PRF：%@。" = "Unsupported PKCS#8 PRF: %@.";
 "暂不支持 PKCS#8 密钥算法：%@。" = "Unsupported PKCS#8 key algorithm: %@.";
 "曲线" = "Curve";
@@ -522,6 +526,7 @@
 "有 %@ 个签名请求等待确认。" = "%@ signature request(s) waiting for approval.";
 "有效期" = "Validity";
 "有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 未连接时会保留界面进程，避免中断签名。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while. If the background agent is not connected, the interface process stays alive so signing is not interrupted.";
+"有签名请求或操作时显示菜单栏图标，一段时间后关闭界面；后台 Agent 继续运行。" = "Show the menu bar icon for signature requests or actions, then quit the interface after a while; the background agent keeps running.";
 "有签名请求或操作时显示菜单栏图标，一段时间后自动隐藏。" = "Show the menu bar icon for signature requests or actions, then hide it automatically after a while.";
 "服务器和客户端也需要支持 ssh-mldsa44-ed25519；旧系统请继续使用 ECDSA P-384/P-521。" = "The server and client must also support ssh-mldsa44-ed25519; keep using ECDSA P-384/P-521 for older systems.";
 "未加密私钥的 KDF 应为 none。" = "An unencrypted private key must use the none KDF.";
@@ -585,6 +590,7 @@
 "深色" = "Dark";
 "添加" = "Add";
 "添加 ECDSA P-384、Ed25519 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。" = "Add an ECDSA P-384, Ed25519, or YubiKey PIV key and let Clavis replace ssh-agent.";
+"添加 ECDSA P-384、ML-DSA-44 或 YubiKey PIV 密钥，然后让 Clavis 代替 ssh-agent。" = "Add an ECDSA P-384, ML-DSA-44, or YubiKey PIV key and let Clavis replace ssh-agent.";
 "添加密钥" = "Add Key";
 "清空" = "Clear";
 "清空全部活动记录？" = "Clear all activity?";
@@ -806,9 +812,11 @@
 "重启界面和后台 Agent" = "Restart the UI and the background agent";
 "重试" = "Retry";
 "重试启动 Agent" = "Retry Starting Agent";
+"钥匙串访问" = "Keychain Access";
 "锁定" = "Lock";
 "锁定 Agent" = "Lock Agent";
 "锁定或未认证时显示菜单栏图标" = "Show Menu Bar Icon When Locked or Not Authenticated";
+"隐藏模式下正常状态不显示图标；Agent 不可用、替换失败或连接错误会强制显示并暂停自动退出。" = "Hidden modes keep the icon hidden while normal; unavailable states, failed replacement, and connection errors force it visible and pause auto-quit.";
 "隐藏，使用时才显示" = "Hidden Until Needed";
 "需要 PIN" = "PIN Required";
 "需要 YubiKey PIN。" = "YubiKey PIN required.";

@@ -21,7 +21,10 @@ enum BcryptPBKDF {
         guard !passphrase.isEmpty,
               !salt.isEmpty,
               rounds >= 1,
-              rounds <= 100_000,
+              // The pure-Swift Blowfish is ~1000x slower than OpenSSH's C
+              // implementation; cap the work factor so a crafted key cannot
+              // freeze import indefinitely.
+              rounds <= 256,
               length > 0,
               length <= 1024 else {
             throw BcryptPBKDFError.invalidParameters

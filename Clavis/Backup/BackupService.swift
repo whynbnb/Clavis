@@ -33,6 +33,10 @@ struct BackupKey: Codable, Sendable {
     var pivSlot: String?
     var seed: Data?
     var certificate: Data?
+    /// Records whether the source key already needed reenrollment (for
+    /// example an exportable key whose Keychain item is missing). Optional so
+    /// older backups still decode.
+    var needsReenrollment: Bool?
 
     init(record: KeyRecord, seed: Data?) {
         id = record.id
@@ -50,9 +54,11 @@ struct BackupKey: Codable, Sendable {
         pivSlot = record.pivSlot
         self.seed = seed
         certificate = record.certificate
+        needsReenrollment = record.needsReenrollment
     }
 
     var resolvedAllowsExport: Bool { allowsExport ?? true }
+    var resolvedNeedsReenrollment: Bool { needsReenrollment ?? false }
 }
 
 struct BackupPayload: Codable, Sendable {
@@ -142,6 +148,11 @@ actor BackupService {
         guard passphrase.count >= 10 else { throw BackupError.weakPassphrase }
         let records = await keyStore.all()
         var exportKeys: [BackupKey] = []
+        defer {
+            for index in exportKeys.indices {
+                exportKeys[index].seed?.wipe()
+            }
+        }
         for record in records {
             var seed: Data?
             if record.canExportPrivateKeyNow {
@@ -154,17 +165,20 @@ actor BackupService {
             seed?.wipe()
         }
 
-        let payload = BackupPayload(
+        var payload = BackupPayload(
             version: 2,
             exportedAt: Date(),
             app: "Clavis",
             keys: exportKeys
         )
+        defer {
+            for index in payload.keys.indices {
+                payload.keys[index].seed?.wipe()
+                payload.keys[index].seed = nil
+            }
+        }
         var plaintext = try JSONEncoder.clavis.encode(payload)
         defer { plaintext.wipe() }
-        for index in exportKeys.indices {
-            exportKeys[index].seed?.wipe()
-        }
 
         let salt = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
         let key = try PBKDF2.deriveKey(

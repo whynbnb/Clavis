@@ -395,6 +395,9 @@ enum PEMKeyParser {
         case "1.2.840.113549.1.1.1": // rsaEncryption
             return try parseRSAPrivateKey(der: privateKeyData)
         case "1.2.840.10045.2.1": // id-ecPublicKey
+            guard algorithmChildren.count >= 2 else {
+                throw KeychainError.invalidImportedKey(L10n.t("PKCS#8 私钥格式无效。"))
+            }
             let curve = try parseECCurve(algorithmChildren[1])
             return try parseECPrivateKey(der: privateKeyData, outerCurve: curve)
         case "1.3.101.112": // id-Ed25519
@@ -409,14 +412,17 @@ enum PEMKeyParser {
     }
 
     private static func parseEd25519PrivateKey(_ data: Data) throws -> Data {
-        if data.count == 32, data.first != 0x04 {
-            return data
-        }
+        // PKCS#8 wraps the seed in an OCTET STRING, but some encoders store the
+        // raw 32-byte seed directly. Try the wrapper first so a raw seed whose
+        // first byte happens to be 0x04 is not misclassified.
         if let node = try? ASN1.parse(data),
            node.tag == 0x04,
            let seed = node.octetString(),
            seed.count == 32 {
             return seed
+        }
+        if data.count == 32 {
+            return data
         }
         throw KeychainError.invalidImportedKey(L10n.t("Ed25519 字段长度不正确。"))
     }
@@ -552,7 +558,7 @@ enum PEMKeyParser {
               kdfParams.count >= 2,
               let salt = kdfParams[0].octetString(),
               let iterations = kdfParams[1].integerValue(),
-              iterations >= 1, iterations <= 10_000_000 else {
+              iterations >= 1, iterations <= 2_000_000 else {
             throw KeychainError.invalidImportedKey(L10n.t("PKCS#8 私钥格式无效。"))
         }
 

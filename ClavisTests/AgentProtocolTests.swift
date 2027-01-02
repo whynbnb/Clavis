@@ -140,9 +140,13 @@ final class AgentProtocolTests: XCTestCase {
         XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(
             identity(path: ownPath, signing: bundleID)
         ))
-        // A moved copy whose signature the sandbox cannot read.
+        // A moved copy in Applications whose signature the sandbox cannot read.
         XCTAssertTrue(ClientIdentityResolver.looksLikeStaleClavisPeer(
             identity(path: "/Applications/Clavis.app/Contents/MacOS/Clavis", signing: nil)
+        ))
+        // An unsigned process outside Applications cannot force retirement.
+        XCTAssertFalse(ClientIdentityResolver.looksLikeStaleClavisPeer(
+            identity(path: "/tmp/Clavis.app/Contents/MacOS/Clavis", signing: nil)
         ))
         // A moved copy whose signature is readable.
         XCTAssertTrue(ClientIdentityResolver.looksLikeStaleClavisPeer(

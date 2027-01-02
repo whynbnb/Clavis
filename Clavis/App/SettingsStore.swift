@@ -177,8 +177,8 @@ final class SettingsStore {
         didSet {
             let clamped = min(max(menuBarDisplayDuration, 5), 300)
             if clamped != menuBarDisplayDuration {
+                // Assigning inside didSet does not re-enter the observer.
                 menuBarDisplayDuration = clamped
-                return
             }
             defaults.set(menuBarDisplayDuration, forKey: Keys.menuBarDisplayDuration)
             applyMenuBarConfiguration()
@@ -222,9 +222,10 @@ final class SettingsStore {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         agentEnabled = defaults.object(forKey: Keys.agentEnabled) as? Bool ?? true
-        agentRuntimeMode = AgentRuntimeMode(
+        let runtimeMode = AgentRuntimeMode(
             rawValue: defaults.string(forKey: Keys.agentRuntimeMode) ?? ""
         ) ?? .background
+        agentRuntimeMode = runtimeMode
         appLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.appLanguage) ?? "") ?? .system
         appTheme = AppTheme(rawValue: defaults.string(forKey: Keys.appTheme) ?? "") ?? .system
         notificationsEnabled = defaults.object(forKey: Keys.notificationsEnabled) as? Bool ?? true
@@ -236,8 +237,14 @@ final class SettingsStore {
         allowPasswordFallback = defaults.object(forKey: Keys.allowPasswordFallback) as? Bool ?? true
         lockOnScreenLock = defaults.object(forKey: Keys.lockOnScreenLock) as? Bool ?? true
         lockOnSleep = defaults.object(forKey: Keys.lockOnSleep) as? Bool ?? true
-        menuBarMode = MenuBarMode(rawValue: defaults.string(forKey: Keys.menuBarMode) ?? "") ?? .always
-        menuBarDisplayDuration = defaults.object(forKey: Keys.menuBarDisplayDuration) as? Double ?? 15
+        let savedMenuBarMode = MenuBarMode(rawValue: defaults.string(forKey: Keys.menuBarMode) ?? "") ?? .always
+        menuBarMode = (runtimeMode == .inApp && savedMenuBarMode == .quitAfterUse)
+            ? .onDemand
+            : savedMenuBarMode
+        menuBarDisplayDuration = min(
+            max(defaults.object(forKey: Keys.menuBarDisplayDuration) as? Double ?? 15, 5),
+            300
+        )
         showMenuBarWhenLocked = defaults.object(forKey: Keys.showMenuBarWhenLocked) as? Bool ?? true
     }
 

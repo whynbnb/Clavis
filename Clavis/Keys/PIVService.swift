@@ -239,18 +239,25 @@ enum TLV {
         return data
     }
 
+    private static let maximumDepth = 16
+
     static func parse(_ data: Data) -> [Node] {
+        parse(data, depth: 0)
+    }
+
+    private static func parse(_ data: Data, depth: Int) -> [Node] {
+        guard depth < maximumDepth else { return [] }
         var nodes: [Node] = []
         var index = data.startIndex
         while index < data.endIndex {
-            guard let node = parseNode(data, index: &index) else { break }
+            guard let node = parseNode(data, index: &index, depth: depth) else { break }
             nodes.append(node)
         }
         return nodes
     }
 
-    private static func parseNode(_ data: Data, index: inout Data.Index) -> Node? {
-        guard index < data.endIndex else { return nil }
+    private static func parseNode(_ data: Data, index: inout Data.Index, depth: Int) -> Node? {
+        guard depth < maximumDepth, index < data.endIndex else { return nil }
         let first = data[index]
         index += 1
         var tag = UInt32(first)
@@ -278,7 +285,7 @@ enum TLV {
 
         var children: [Node] = []
         if tag == 0x7C || tag == 0x7F49 || tag == 0x7F61 {
-            children = parse(value)
+            children = parse(value, depth: depth + 1)
         }
         return Node(tag: tag, value: value, children: children)
     }

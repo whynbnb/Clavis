@@ -101,6 +101,10 @@ final class AppModel {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var loginItemDesired: [LoginItemTarget: Bool] = [:]
     @ObservationIgnored private var pendingDaemonLock = false
+    /// Authoritative lock intent across daemon/fallback handovers.
+    @ObservationIgnored private var desiredLocked = false
+    @ObservationIgnored private var forceDaemonRestart = false
+    @ObservationIgnored private var startingLocalAgent = false
     @ObservationIgnored private var appliedRuntimeMode: AgentRuntimeMode?
     @ObservationIgnored private var runtimeModeTask: Task<Void, Never>?
     @ObservationIgnored private var lastProbedSoftwareKeyIDs: [UUID] = []
@@ -110,6 +114,7 @@ final class AppModel {
     @ObservationIgnored private var daemonBuild: String?
     @ObservationIgnored private var bootstrapInFlight = false
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingClearGrants = false
 
     init() {
         #if DEBUG
@@ -226,7 +231,7 @@ final class AppModel {
         #endif
         ApprovalCenter.shared.updateSettings(settings.snapshot)
         ApprovalCenter.shared.remoteOutcomeHandler = { [weak self] outcome in
-            self?.handleRemoteOutcome(outcome)
+            self?.handleRemoteOutcome(outcome) ?? false
         }
         MenuBarState.shared.configure(
             mode: settings.menuBarMode,
@@ -267,13 +272,29 @@ final class AppModel {
 
         control.onConnect = { [weak self] in
             guard let self else { return }
+            guard Self.isCurrentDaemonBuild(
+                reported: self.daemonBuild,
+                current: DaemonLauncher.currentBuildIdentity
+            ) else {
+                // A stale daemon accepted the handshake during reconnect.
+                self.forceDaemonRestart = true
+                self.usingDaemon = false
+                self.daemonConnected = false
+                self.lastDaemonAgentRunning = nil
+                self.control.disconnect(reconnect: false)
+                self.refreshAgentUnavailable()
+                // Initial startup handles replacement in enterBackgroundRuntime;
+                // only later reconnects need a separate recovery task.
+                if self.backendStarted {
+                    self.scheduleBackgroundAgentRecovery(delay: 0)
+                }
+                return
+            }
             self.recoveryTask?.cancel()
             self.recoveryTask = nil
             self.applyDaemonSettings()
-            if self.pendingDaemonLock {
-                self.pendingDaemonLock = false
-                _ = self.control.send(ControlMessage(kind: .lock))
-                self.locked = true
+            Task { [weak self] in
+                await self?.bootstrapBackgroundAgent()
             }
         }
         control.onDisconnect = { [weak self] in
@@ -281,6 +302,10 @@ final class AppModel {
             self.daemonConnected = false
             self.lastDaemonAgentRunning = nil
             self.daemonBuild = nil
+            // Remote requests cannot be approved while the daemon channel is
+            // gone; drop their panels instead of leaving stale “authenticating”
+            // UI that can never resolve.
+            ApprovalCenter.shared.cancelRemotePending(detail: L10n.t("后台 Agent 已断开"))
             self.refreshAgentUnavailable()
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -291,7 +316,7 @@ final class AppModel {
                     self.usingDaemon = false
                     self.daemonConnected = false
                     if self.settings.agentEnabled, self.localServer == nil {
-                        self.startLocalAgent()
+                        await self.startLocalAgent()
                     }
                     self.refreshAgentUnavailable()
                     return
@@ -306,7 +331,7 @@ final class AppModel {
                 // stale daemon and re-bootstraps the LaunchAgent.
                 if self.localServer == nil {
                     self.usingDaemon = false
-                    self.startLocalAgent()
+                    await self.startLocalAgent()
                 }
                 self.control.beginReconnecting()
                 self.refreshAgentUnavailable()
@@ -550,6 +575,9 @@ final class AppModel {
             return error
         }
         if settings.agentRuntimeMode == .background {
+            if usingDaemon, daemonConnected {
+                return L10n.t("后台 Agent 已连接，但 SSH 服务未在监听。")
+            }
             if let error = control.lastError, !error.isEmpty {
                 return error
             }
@@ -588,8 +616,9 @@ final class AppModel {
         daemonConnected = false
         lastDaemonAgentRunning = nil
         daemonReplacementError = nil
+        forceDaemonRestart = false
         if settings.agentEnabled {
-            if localServer == nil { startLocalAgent() }
+            if localServer == nil { await startLocalAgent() }
         } else {
             stopLocalAgent()
         }
@@ -621,12 +650,14 @@ final class AppModel {
 
         if await control.connect(timeout: forceRestart ? 0.2 : 0.5) {
             if Task.isCancelled { return }
-            if !forceRestart, Self.isCurrentDaemonBuild(
+            if control.connected, !forceRestart, !forceDaemonRestart,
+               Self.isCurrentDaemonBuild(
                 reported: daemonBuild,
                 current: DaemonLauncher.currentBuildIdentity
             ) {
                 applyDaemonSettings()
                 markBackendStarted()
+                await bootstrapBackgroundAgent()
                 return
             }
             // The daemon accepted the handshake but is from an older build
@@ -637,6 +668,7 @@ final class AppModel {
             lastDaemonAgentRunning = nil
             control.disconnect(reconnect: false)
             forceRestart = true
+            forceDaemonRestart = true
             if DaemonLauncher.retireStaleDaemonIfNeeded(force: true) {
                 await DaemonLauncher.waitUntilStopped(timeout: 1)
                 if Task.isCancelled { return }
@@ -647,9 +679,10 @@ final class AppModel {
             // A daemon that accepted and then rejected the handshake is from
             // an incompatible copy/build (for example an older daemon left
             // behind by an in-place update). Retire it before falling back.
-            let rejected = control.lastPeerRejected
+            let rejected = control.lastPeerRejected || forceDaemonRestart
             if rejected, !forceRestart {
                 forceRestart = true
+                forceDaemonRestart = true
                 if DaemonLauncher.retireStaleDaemonIfNeeded(force: true) {
                     await DaemonLauncher.waitUntilStopped(timeout: 1)
                     if Task.isCancelled { return }
@@ -661,11 +694,11 @@ final class AppModel {
         daemonConnected = false
         lastDaemonAgentRunning = nil
         if settings.agentEnabled, localServer == nil {
-            startLocalAgent()
+            await startLocalAgent()
         }
         markBackendStarted()
         control.beginReconnecting()
-        await bootstrapBackgroundAgent(forceRestart: forceRestart)
+        await bootstrapBackgroundAgent(forceRestart: forceRestart || forceDaemonRestart)
         refreshAgentUnavailable()
     }
 
@@ -674,17 +707,14 @@ final class AppModel {
     /// being relaunched, so re-register it once to bootstrap it again.
     private func bootstrapBackgroundAgent(forceRestart: Bool = false) async {
         guard settings.agentRuntimeMode == .background else { return }
-        guard !bootstrapInFlight else {
-            if forceRestart, !control.connected {
-                daemonReplacementError = L10n.t("无法替换旧版后台 Agent，请点击重试或完全退出 Clavis。")
-            }
-            return
-        }
+        // Another bootstrap is already running and owns success/failure state.
+        guard !bootstrapInFlight else { return }
         bootstrapInFlight = true
         defer { bootstrapInFlight = false }
 
         let status = await LoginItemWorker.shared.status(.backgroundAgent)
         guard !Task.isCancelled else { return }
+        applyLoginItemStatus(.backgroundAgent, status: status)
         switch status {
         case .enabled:
             if !forceRestart, !DaemonLauncher.isRunning() {
@@ -735,16 +765,43 @@ final class AppModel {
             try? await Task.sleep(for: .milliseconds(200))
         }
         if Task.isCancelled { return }
-        if control.connected {
+        let daemonReady = control.connected && Self.isCurrentDaemonBuild(
+            reported: daemonBuild,
+            current: DaemonLauncher.currentBuildIdentity
+        )
+        if daemonReady {
             usingDaemon = true
             daemonConnected = true
             agentError = nil
             daemonReplacementError = nil
-            setLoginItemError(nil, for: .backgroundAgent)
+            forceDaemonRestart = false
+            switch backgroundAgentLoginStatus {
+            case .enabled:
+                setLoginItemError(nil, for: .backgroundAgent)
+            case .requiresApproval:
+                setLoginItemError(
+                    L10n.t("后台 Agent 正在等待你在系统设置的「登录项与扩展」中允许。"),
+                    for: .backgroundAgent
+                )
+            case .notFound:
+                setLoginItemError(
+                    L10n.t("未找到后台 Agent 登录项，请把 Clavis 放在「应用程序」文件夹后重试。"),
+                    for: .backgroundAgent
+                )
+            default:
+                break
+            }
         } else {
+            if control.connected {
+                // A daemon from another build accepted the handshake; do not
+                // leave it in control.
+                control.disconnect(reconnect: false)
+                forceDaemonRestart = true
+            }
             agentError = control.lastError ?? L10n.t("后台 Agent 未运行。")
-            if forceRestart {
+            if forceRestart || forceDaemonRestart {
                 daemonReplacementError = L10n.t("无法替换旧版后台 Agent，请点击重试或完全退出 Clavis。")
+                forceDaemonRestart = true
             }
             if DaemonLauncher.isRunning() {
                 // The socket is alive but we still could not complete a
@@ -763,10 +820,28 @@ final class AppModel {
                 await self?.enterInAppRuntime()
             }
         case .background:
-            if settings.agentEnabled {
-                scheduleBackgroundAgentRecovery(delay: 0)
-            } else {
+            guard settings.agentEnabled else {
                 refreshAgentUnavailable()
+                return
+            }
+            if usingDaemon, daemonConnected, control.connected {
+                if !agentRunning {
+                    // The control channel is healthy but the daemon's SSH
+                    // server is not listening; ask it to restart inside the
+                    // existing connection instead of returning immediately.
+                    if control.send(ControlMessage(kind: .restartAgent)) {
+                        agentError = nil
+                        refreshAgentUnavailable()
+                    } else {
+                        scheduleBackgroundAgentRecovery(delay: 0)
+                    }
+                } else {
+                    Task { [weak self] in
+                        await self?.bootstrapBackgroundAgent()
+                    }
+                }
+            } else {
+                scheduleBackgroundAgentRecovery(delay: 0)
             }
         }
     }
@@ -786,16 +861,27 @@ final class AppModel {
             }
             guard !Task.isCancelled, let self else { return }
             guard self.settings.agentRuntimeMode == .background,
-                  self.settings.agentEnabled,
-                  !self.control.connected else { return }
-            let stale = DaemonLauncher.retireStaleDaemonIfNeeded(
-                force: self.control.lastPeerRejected
-            )
+                  self.settings.agentEnabled else { return }
+            if self.control.connected {
+                guard !Self.isCurrentDaemonBuild(
+                    reported: self.daemonBuild,
+                    current: DaemonLauncher.currentBuildIdentity
+                ) else {
+                    if !self.agentRunning {
+                        _ = self.control.send(ControlMessage(kind: .restartAgent))
+                    }
+                    return
+                }
+                self.forceDaemonRestart = true
+                self.control.disconnect(reconnect: false)
+            }
+            let force = self.forceDaemonRestart || self.control.lastPeerRejected
+            let stale = DaemonLauncher.retireStaleDaemonIfNeeded(force: force)
             if stale {
                 await DaemonLauncher.waitUntilStopped(timeout: 1)
                 guard !Task.isCancelled else { return }
             }
-            await self.bootstrapBackgroundAgent(forceRestart: stale || self.control.lastPeerRejected)
+            await self.bootstrapBackgroundAgent(forceRestart: stale || force)
         }
     }
 
@@ -856,6 +942,19 @@ final class AppModel {
     }
 
     private func applyDaemonSettings() {
+        guard Self.isCurrentDaemonBuild(
+            reported: daemonBuild,
+            current: DaemonLauncher.currentBuildIdentity
+        ) else {
+            forceDaemonRestart = true
+            usingDaemon = false
+            daemonConnected = false
+            lastDaemonAgentRunning = nil
+            control.disconnect(reconnect: false)
+            scheduleBackgroundAgentRecovery(delay: 0)
+            refreshAgentUnavailable()
+            return
+        }
         usingDaemon = true
         daemonConnected = true
         if localServer != nil {
@@ -871,10 +970,22 @@ final class AppModel {
         lastDaemonAgentRunning = settings.agentEnabled
         agentError = nil
         daemonReplacementError = nil
+        forceDaemonRestart = false
         setLoginItemError(nil, for: .backgroundAgent)
         control.send(ControlMessage(kind: .settings, snapshot: settings.snapshot))
         control.send(ControlMessage(kind: .reloadKeys))
+        if pendingClearGrants,
+           control.send(ControlMessage(kind: .clearGrants)) {
+            pendingClearGrants = false
+        }
         control.send(ControlMessage(kind: .setAgentEnabled, enabled: settings.agentEnabled))
+        if desiredLocked || pendingDaemonLock {
+            if control.send(ControlMessage(kind: .lock)) {
+                pendingDaemonLock = false
+            } else {
+                pendingDaemonLock = true
+            }
+        }
         refreshAgentUnavailable()
     }
 
@@ -888,7 +999,9 @@ final class AppModel {
             agentError = nil
             return
         }
-        startLocalAgent()
+        Task { [weak self] in
+            await self?.startLocalAgent()
+        }
     }
 
     func stopAgent() {
@@ -922,10 +1035,18 @@ final class AppModel {
             return
         }
         stopLocalAgent()
-        startLocalAgent()
+        Task { [weak self] in
+            await self?.startLocalAgent()
+        }
     }
 
-    private func startLocalAgent() {
+    private func startLocalAgent() async {
+        guard localServer == nil, !startingLocalAgent else { return }
+        startingLocalAgent = true
+        defer { startingLocalAgent = false }
+        // Apply the authoritative lock state before the listener accepts its
+        // first SSH connection.
+        await agent.synchronizeLocked(desiredLocked || locked)
         guard localServer == nil else { return }
         let server = AgentServer { [agent] request, client in
             await agent.handle(request, client: client)
@@ -938,13 +1059,14 @@ final class AppModel {
             socketPath = AppPaths.socketURL.path
             Task { await audit.append(AuditEvent(kind: .agentStarted, detail: L10n.t("应用内临时 Agent 已启动"))) }
         } catch {
-            agentRunning = false
-            agentError = error.localizedDescription
             // A daemon that bound the socket while we were starting is the
-            // normal handover, not an error worth interrupting the user for.
+            // normal handover; do not turn it into an error or clear the
+            // daemon-backed running state.
             if let serverError = error as? AgentServerError, case .alreadyRunning = serverError {
                 return
             }
+            agentRunning = false
+            agentError = error.localizedDescription
             report(L10n.t("无法启动 Agent"), error.localizedDescription)
         }
     }
@@ -964,6 +1086,17 @@ final class AppModel {
         if localServer != nil {
             stopLocalAgent()
         }
+    }
+
+    /// If relaunching for “重启” fails, restore the in-process agent that was
+    /// stopped for the handover instead of leaving the app without an agent.
+    func restoreAfterFailedRestart() {
+        if !usingDaemon, settings.agentEnabled, localServer == nil {
+            Task { [weak self] in
+                await self?.startLocalAgent()
+            }
+        }
+        refreshAgentUnavailable()
     }
 
     func applySettings() {
@@ -990,7 +1123,9 @@ final class AppModel {
                 lastDaemonAgentRunning = settings.agentEnabled
             }
         } else if settings.agentEnabled, localServer == nil {
-            startLocalAgent()
+            Task { [weak self] in
+                await self?.startLocalAgent()
+            }
         } else if !settings.agentEnabled, localServer != nil {
             stopLocalAgent()
         }
@@ -1028,10 +1163,12 @@ final class AppModel {
 
     // MARK: - Control channel
 
-    private func handleRemoteOutcome(_ outcome: RemoteApprovalOutcome) {
+    private func handleRemoteOutcome(_ outcome: RemoteApprovalOutcome) -> Bool {
         switch outcome {
         case let .allow(requestID, remember, pin):
-            control.send(
+            var pin = pin
+            defer { pin?.wipe() }
+            return control.send(
                 ControlMessage(
                     kind: .approvalDecision,
                     requestID: requestID,
@@ -1041,7 +1178,7 @@ final class AppModel {
                 )
             )
         case let .deny(requestID), let .cancel(requestID):
-            control.send(
+            return control.send(
                 ControlMessage(
                     kind: .approvalDecision,
                     requestID: requestID,
@@ -1066,12 +1203,34 @@ final class AppModel {
                 if running || localServer == nil {
                     agentRunning = running
                 }
-            }
-            if let locked = message.locked {
-                if locked && !self.locked {
-                    ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
+                if running, Self.isCurrentDaemonBuild(
+                    reported: daemonBuild,
+                    current: DaemonLauncher.currentBuildIdentity
+                ) {
+                    agentError = nil
+                    daemonReplacementError = nil
+                    forceDaemonRestart = false
                 }
-                self.locked = locked
+            }
+            if let daemonLocked = message.locked {
+                if daemonLocked {
+                    if !self.locked {
+                        ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
+                    }
+                    self.desiredLocked = true
+                    self.locked = true
+                } else if self.desiredLocked || self.pendingDaemonLock {
+                    // Preserve a lock requested locally across a reconnect;
+                    // ask the daemon to apply it again.
+                    if self.control.send(ControlMessage(kind: .lock)) {
+                        self.pendingDaemonLock = false
+                    } else {
+                        self.pendingDaemonLock = true
+                    }
+                    self.locked = true
+                } else {
+                    self.locked = false
+                }
             }
             refreshAgentUnavailable()
 
@@ -1098,8 +1257,8 @@ final class AppModel {
         case .keysChanged, .auditChanged:
             scheduleRefresh()
 
-        case .settings, .hello, .reloadKeys, .approvalDecision, .lock, .unlock,
-             .restartAgent, .setAgentEnabled, .shutdown:
+        case .settings, .hello, .reloadKeys, .clearGrants, .approvalDecision,
+             .lock, .unlock, .restartAgent, .setAgentEnabled, .shutdown:
             break
         }
     }
@@ -1121,6 +1280,10 @@ final class AppModel {
 
     private func canQuitUI() -> Bool {
         guard !isBusy, ApprovalCenter.shared.pendingCount == 0 else { return false }
+        // A lock/auth reminder or an agent error is pinning the menu bar icon;
+        // keep the UI process alive so that notice cannot disappear on window
+        // close or “quit after use”.
+        guard !MenuBarState.shared.isPinnedByAttention else { return false }
         // Any visible normal-level window counts as active UI: the main
         // window, Settings, Integrations, alerts and sheets. Approval panels
         // use `.modalPanel` and the menu bar popover is not `.normal`; both
@@ -1138,19 +1301,22 @@ final class AppModel {
             agentEnabled: settings.agentEnabled,
             usingDaemon: usingDaemon,
             daemonConnected: daemonConnected,
-            agentUnavailable: agentUnavailable
+            agentUnavailable: agentUnavailable,
+            hasAgentError: hasAgentIssue
         )
     }
 
     /// Pure policy for “quit after use”. Keeping the UI process is the safe
-    /// fallback when the background agent is unavailable.
+    /// fallback when the background agent is unavailable or showing an error.
     nonisolated static func allowsAutoQuit(
         agentEnabled: Bool,
         usingDaemon: Bool,
         daemonConnected: Bool,
-        agentUnavailable: Bool = false
+        agentUnavailable: Bool = false,
+        hasAgentError: Bool = false
     ) -> Bool {
-        !agentEnabled || (!agentUnavailable && usingDaemon && daemonConnected)
+        !agentEnabled
+            || (!agentUnavailable && !hasAgentError && usingDaemon && daemonConnected)
     }
 
     /// Closing the last window only ends the UI process when the menu bar is
@@ -1171,11 +1337,19 @@ final class AppModel {
     // MARK: - Locking
 
     func lock() async {
+        desiredLocked = true
         if usingDaemon {
-            guard control.send(ControlMessage(kind: .lock)) else {
-                report(L10n.t("后台 Agent 未连接"), L10n.t("无法锁定，请稍后重试。"))
-                return
+            if control.send(ControlMessage(kind: .lock)) {
+                pendingDaemonLock = false
+            } else {
+                // Keep the intent and re-apply it as soon as the channel or
+                // in-process fallback is ready.
+                pendingDaemonLock = true
             }
+            if localServer != nil {
+                await agent.synchronizeLocked(true)
+            }
+            ApprovalCenter.shared.cancelAll(detail: L10n.t("Agent 已锁定"))
             locked = true
             await refresh()
             return
@@ -1199,6 +1373,11 @@ final class AppModel {
             } else {
                 await agent.setLocked(false, detail: L10n.t("应用内认证解锁"))
             }
+            if localServer != nil, usingDaemon {
+                await agent.synchronizeLocked(false)
+            }
+            desiredLocked = false
+            pendingDaemonLock = false
             locked = false
             await refresh()
         } catch {
@@ -1209,8 +1388,11 @@ final class AppModel {
     func handleScreenLock() {
         guard settings.lockOnScreenLock else { return }
         Task {
+            desiredLocked = true
             if usingDaemon {
-                if !control.send(ControlMessage(kind: .lock)) {
+                if control.send(ControlMessage(kind: .lock)) {
+                    pendingDaemonLock = false
+                } else {
                     // The daemon also watches screen lock itself; this is a
                     // backstop for the case where the control channel is
                     // reconnecting at the wrong moment.
@@ -1229,8 +1411,11 @@ final class AppModel {
     func handleSleep() {
         guard settings.lockOnSleep else { return }
         Task {
+            desiredLocked = true
             if usingDaemon {
-                if !control.send(ControlMessage(kind: .lock)) {
+                if control.send(ControlMessage(kind: .lock)) {
+                    pendingDaemonLock = false
+                } else {
                     pendingDaemonLock = true
                 }
             } else {
@@ -1388,7 +1573,11 @@ final class AppModel {
         policyEditable: Bool = false,
         allowsExport: Bool = false
     ) async throws {
-        let imported = try OpenSSHKeyParser.parse(pem: pem, passphrase: passphrase)
+        // Parsing (including encrypted-key KDFs) can be expensive; keep it off
+        // the main actor so a crafted or slow key cannot freeze the UI.
+        let imported = try await Task.detached(priority: .userInitiated) {
+            try OpenSSHKeyParser.parse(pem: pem, passphrase: passphrase)
+        }.value
         let record = try await keyStore.addImportedKey(
             imported,
             name: name,
@@ -1466,6 +1655,14 @@ final class AppModel {
                     + "\(record.resolvedApprovalMode.displayName) → \(approvalMode.displayName)"
             )
         )
+        // The stricter policy must apply to the next request, even if the
+        // client had a timed or “until quit” grant under the old policy.
+        ApprovalCenter.shared.clearGrants()
+        pendingClearGrants = true
+        if usingDaemon,
+           control.send(ControlMessage(kind: .clearGrants)) {
+            pendingClearGrants = false
+        }
         await refresh()
         notifyKeysChanged()
     }

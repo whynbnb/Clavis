@@ -18,11 +18,28 @@ final class MenuBarAndControlTests: XCTestCase {
         store.menuBarDisplayDuration = 30
         store.showMenuBarWhenLocked = false
         store.menuBarMode = .always
+        store.menuBarDisplayDuration = 9_999
+        XCTAssertEqual(store.menuBarDisplayDuration, 300)
+        XCTAssertEqual(defaults.double(forKey: "clavis.menuBarDisplayDuration"), 300)
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.menuBarMode, .always)
-        XCTAssertEqual(reloaded.menuBarDisplayDuration, 30)
+        XCTAssertEqual(reloaded.menuBarDisplayDuration, 300)
         XCTAssertFalse(reloaded.showMenuBarWhenLocked)
+    }
+
+    @MainActor
+    func testInAppRuntimeNormalizesStaleQuitAfterUseMode() {
+        let suiteName = "ClavisRuntimeNormalizeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set(AgentRuntimeMode.inApp.rawValue, forKey: "clavis.agentRuntimeMode")
+        defaults.set(MenuBarMode.quitAfterUse.rawValue, forKey: "clavis.menuBarMode")
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.agentRuntimeMode, .inApp)
+        XCTAssertEqual(store.menuBarMode, .onDemand)
     }
 
     @MainActor
@@ -388,6 +405,13 @@ final class MenuBarAndControlTests: XCTestCase {
             usingDaemon: true,
             daemonConnected: true,
             agentUnavailable: true
+        ))
+        // Errors outrank “quit after use” even when the daemon channel is up.
+        XCTAssertFalse(AppModel.allowsAutoQuit(
+            agentEnabled: true,
+            usingDaemon: true,
+            daemonConnected: true,
+            hasAgentError: true
         ))
     }
 

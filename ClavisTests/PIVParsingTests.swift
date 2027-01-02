@@ -17,6 +17,15 @@ final class PIVParsingTests: XCTestCase {
         XCTAssertNil(nodes.find(tag: 0x82))
     }
 
+    func testDeeplyNestedTLVIsBounded() {
+        var data = Data([0x5A])
+        for _ in 0..<100 {
+            data = TLV.encode(tag: 0x7C, value: data)
+        }
+        let nodes = TLV.parse(data)
+        XCTAssertEqual(nodes.count, 1)
+    }
+
     func testNestedTemplateParsingKeepsChildren() {
         let signature = Data(repeating: 0x11, count: 64)
         let template = TLV.encode(tag: 0x7C, value: TLV.encode(tag: 0x82, value: signature))

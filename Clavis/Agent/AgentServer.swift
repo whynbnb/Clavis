@@ -30,6 +30,7 @@ final class AgentServer: @unchecked Sendable {
     private var source: DispatchSourceRead?
     private var connections: [Int32: AgentConnection] = [:]
     private var running = false
+    private var boundInode: SocketFileIdentity?
 
     private let maxConnections = 32
 
@@ -51,6 +52,12 @@ final class AgentServer: @unchecked Sendable {
     }
 
     func start() throws {
+        try SocketPathGuard.withLock(at: SocketPathGuard.lockURL(for: socketURL)) {
+            try startLocked()
+        }
+    }
+
+    private func startLocked() throws {
         stateLock.lock()
         if running {
             stateLock.unlock()
@@ -66,7 +73,7 @@ final class AgentServer: @unchecked Sendable {
         )
 
         // Refuse to steal a live socket. A stale socket fails connect() and is
-        // safe to unlink.
+        // safe to unlink. The file lock serializes this check across processes.
         if FileManager.default.fileExists(atPath: path) {
             if canConnect(to: path) {
                 throw AgentServerError.alreadyRunning
@@ -106,6 +113,7 @@ final class AgentServer: @unchecked Sendable {
             unlink(path)
             throw AgentServerError.system("listen", code)
         }
+        boundInode = SocketPathGuard.identity(atPath: path)
 
         let readSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: acceptQueue)
         readSource.setEventHandler { [weak self] in
@@ -114,13 +122,13 @@ final class AgentServer: @unchecked Sendable {
         readSource.setCancelHandler {
             close(fd)
         }
-        readSource.resume()
 
         stateLock.lock()
         listenerFD = fd
         source = readSource
         running = true
         stateLock.unlock()
+        readSource.resume()
         ClavisLog.agent.info("Agent listening at \(path, privacy: .public)")
     }
 
@@ -142,7 +150,12 @@ final class AgentServer: @unchecked Sendable {
             connection.close()
         }
         source?.cancel()
-        unlink(socketURL.path)
+        SocketPathGuard.unlinkIfOwned(
+            path: socketURL.path,
+            identity: boundInode,
+            lockURL: SocketPathGuard.lockURL(for: socketURL)
+        )
+        boundInode = nil
         ClavisLog.agent.info("Agent stopped")
     }
 
